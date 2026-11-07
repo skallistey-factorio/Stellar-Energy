@@ -1,8 +1,8 @@
 *.zip
 *.log
 *.tmp
-*.md
 *.bak
 Thumbs.db
 desktop.ini
+Stellar-Energy-Documentation.md
 .DS_Store
