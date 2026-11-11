@@ -4,6 +4,52 @@
 
 Формат версий: `MAJOR.MINOR.PATCH`.
 
+## [0.0.2] — 2026-11-11
+
+### Русский
+
+- Реализована первая рабочая ветка Plasma Power с четырьмя реакторами, нагревателями и турбинами.
+- Использован исходный Reactor MK1 из `Stellar_Energy_Reactor_MK1`; слои сохранены в порядке корпуса, плазмы и передних катушек.
+- Добавлен замкнутый жидкостный цикл холодной/горячей плазмы через реальные трубы.
+- Нагреватель реализован как `boiler` с жидкостным energy source, возвратом `spent_fluid` и производством пара 500 °C.
+- Steam Turbine скопирована через `table.deepcopy` и увеличена до промышленного footprint 6×6.
+- Размеры: реактор 10×10, нагреватель 8×8, турбина 6×6.
+- Добавлены четыре топлива, стартовые рецепты плазмы, рецепты оборудования и технологии с прогрессией по Space Age.
+- Качество не масштабирует производительность; для оборудования Plasma Power различается только максимальная прочность зданий.
+- Добавлены русская и английская локализации, расчёты баланса и документация Plasma Power.
+- Stellar Power оставлена будущей спецификацией и исключена из рабочей части и релизного архива.
+- Исправлена совместимость с Factorio 2.1.20+: устаревшее одиночное поле категории топлива заменено массивом `fuel_categories`.
+- Исправлена совместимость рецептов с Factorio 2.1: одиночная категория заменена массивом `categories`.
+- Обновлена графика Plasma Power: реактор разделён на слои `base-back`, `auxiliary-tanks` и `base-front`, добавлены отдельные иконки горячей и холодной плазмы.
+- Переработана графика нагревателя 8×8 и выровнены четыре трубных подключения: hot plasma слева, water сверху, steam справа, cold plasma снизу.
+- Добавлена двуязычная статусная панель для реакторов, нагревателей и турбин без замены стандартного GUI; обновление выполняется раз в 15 тиков.
+- Удалены четыре пустые прямоугольные панели вокруг реактора; вместо них добавлены компактные цистерны, трубопроводы и технические индикаторы.
+- Добавлена отдельная иконка твёрдой плазменной топливной ячейки `graphics/icons/plasma-fuel-cell-mk1.png`.
+- GUI переведён на уникальные имена `se_*`, добавлены настоящие progressbar-ы для жидкостей и топлива, а значения читаются из FluidBox и fuel inventory.
+- Исправлена ошибка открытия GUI `Invalid name "entity"`.
+
+### English
+
+- Implemented the first working Plasma Power branch with four reactors, heaters and turbines.
+- Reused the supplied Reactor MK1 artwork and preserved the body/plasma/front-coil layer order.
+- Added a real closed cold/hot plasma fluid loop using Factorio pipes.
+- Implemented the heater as a `boiler` with a fluid energy source, `spent_fluid` return and 500°C steam output.
+- Cloned the Steam Turbine with `table.deepcopy` and enlarged it to a 6×6 industrial footprint.
+- Building sizes are 10×10 for reactors, 8×8 for heaters and 6×6 for turbines.
+- Added four fuels, plasma seed recipes, equipment recipes and Space Age progression technologies.
+- Quality does not scale production; Plasma Power equipment differs by quality only through maximum building health.
+- Added Russian and English localization, balance calculations and Plasma Power documentation.
+- Stellar Power remains a future specification and is excluded from the working code and release archive.
+- Fixed Factorio 2.1.20+ compatibility by replacing the obsolete single fuel-category field with `fuel_categories`.
+- Fixed Factorio 2.1 recipe compatibility by replacing the obsolete single category field with `categories`.
+- Updated Plasma Power graphics with `base-back`, `auxiliary-tanks` and `base-front` reactor layers plus separate hot/cold plasma icons.
+- Reworked the 8×8 heater artwork and aligned four pipe connections: hot plasma left, water top, steam right, cold plasma bottom.
+- Added a bilingual status panel for reactors, heaters and turbines without replacing the standard GUI; it updates every 15 ticks.
+- Removed the four empty rectangular reactor panels and replaced them with compact tanks, pipework and technical indicators.
+- Added a separate solid plasma fuel-cell icon at `graphics/icons/plasma-fuel-cell-mk1.png`.
+- Switched the GUI to unique `se_*` names and added real progress bars for fluids and fuel, reading values from FluidBox and the fuel inventory.
+- Fixed the `Invalid name "entity"` GUI opening error.
+
 ---
 
 ## [0.0.1] — 2026-11-07

@@ -1,0 +1,46 @@
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$version = '0.0.2'
+$modFolder = "stellar-energy_$version"
+$stagingRoot = Join-Path $root '.release-staging'
+$stagingMod = Join-Path $stagingRoot $modFolder
+$dist = Join-Path $root 'dist'
+$archive = Join-Path $dist "$modFolder.zip"
+
+if (Test-Path $stagingRoot) { Remove-Item -LiteralPath $stagingRoot -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $stagingMod, $dist | Out-Null
+
+$files = @(
+  'info.json', 'settings.lua', 'data.lua', 'data-updates.lua', 'data-final-fixes.lua', 'control.lua',
+  'README.md', 'CHANGELOG.md', 'changelog.txt'
+)
+$directories = @('prototypes', 'scripts', 'locale', 'graphics\entities', 'graphics\icons', 'graphics\fluids', 'docs')
+
+foreach ($file in $files) {
+  Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $stagingMod $file) -Force
+}
+foreach ($directory in $directories) {
+  $parent = Split-Path $directory -Parent
+  if ($parent) { New-Item -ItemType Directory -Force -Path (Join-Path $stagingMod $parent) | Out-Null }
+  Copy-Item -LiteralPath (Join-Path $root $directory) -Destination (Join-Path $stagingMod $directory) -Recurse -Force
+}
+
+if (Test-Path $archive) { Remove-Item -LiteralPath $archive -Force }
+Compress-Archive -Path $stagingMod -DestinationPath $archive -CompressionLevel Optimal
+
+$zip = [System.IO.Compression.ZipFile]::OpenRead($archive)
+try {
+  $names = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+  if ('stellar-energy_0.0.2/info.json' -notin $names) { throw 'info.json is missing from the archive root' }
+  if ('stellar-energy_0.0.2/graphics/fluids/hot-plasma.png' -notin $names) { throw 'hot-plasma.png is missing from the archive' }
+  if ('stellar-energy_0.0.2/graphics/fluids/cold-plasma.png' -notin $names) { throw 'cold-plasma.png is missing from the archive' }
+  if ('stellar-energy_0.0.2/graphics/icons/plasma-fuel-cell-mk1.png' -notin $names) { throw 'plasma-fuel-cell-mk1.png is missing from the archive' }
+  if ('stellar-energy_0.0.2/graphics/icons/plasma-fuel.png' -in $names) { throw 'obsolete plasma-fuel.png leaked into the archive' }
+  if ($names -match 'development/future-stellar-power') { throw 'Future Stellar Power leaked into the release archive' }
+  if ($names -match 'graphics/previews') { throw 'Preview-only graphics leaked into the release archive' }
+} finally {
+  $zip.Dispose()
+}
+
+Remove-Item -LiteralPath $stagingRoot -Recurse -Force
+Write-Output $archive
