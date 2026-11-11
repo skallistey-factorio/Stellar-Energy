@@ -14,9 +14,9 @@ local levels = {
 local function sprite(filename, extra)
   local result = {
     filename = graphics_path .. filename,
-    width = 384,
-    height = 384,
-    scale = 0.72,
+    width = 640,
+    height = 640,
+    scale = 0.5,
     priority = "high"
   }
   if extra then
@@ -27,31 +27,11 @@ end
 
 local function structure()
   local layers = {
-    sprite("shadow.png", {draw_as_shadow = true}),
-    sprite("base-back.png"),
-    sprite("auxiliary-tanks.png"),
-    sprite("plasma-sheet.png", {
-      line_length = 8,
-      frame_count = 32,
-      animation_speed = 0.5,
-      draw_as_glow = true,
-      blend_mode = "additive"
-    }),
-    -- The steel coil layer intentionally follows the plasma layer so the
-    -- front yokes occlude the core and keep it visually inside the chamber.
+    -- The supplied base already contains the complete metal shell with the
+    -- plasma and copper winding regions removed.
+    sprite("reactor-base-no-plasma-coils.png"),
+    -- The extracted copper windings sit above the dynamic plasma layer.
     sprite("coils.png"),
-    -- The four side auxiliary tanks come from auxiliary-tanks.png; the lower
-    -- center protective guard remains in base-front.png.
-    sprite("base-front.png"),
-    sprite("coils-glow-sheet.png", {
-      width = 384,
-      height = 384,
-      line_length = 8,
-      frame_count = 16,
-      animation_speed = 0.5,
-      draw_as_glow = true,
-      blend_mode = "additive"
-    })
   }
   return {
     north = {layers = table.deepcopy(layers)},

@@ -1,7 +1,10 @@
 Add-Type -AssemblyName System.Drawing
 
+# Reactor assets are copied exclusively by integrate-reactor-graphics.ps1 from
+# the external reactor-mk1 package. This script only regenerates shared
+# non-reactor assets and the heater/turbine QA previews.
+
 $root = Split-Path -Parent $PSScriptRoot
-$sourceDir = Join-Path $root 'Stellar_Energy_Reactor_MK1'
 $reactorDir = Join-Path $root 'graphics\entities\reactor'
 $heaterDir = Join-Path $root 'graphics\entities\heater'
 $fluidDir = Join-Path $root 'graphics\fluids'
@@ -121,66 +124,6 @@ Save-Bitmap (New-DropIcon $true) (Join-Path $fluidDir 'hot-plasma.png')
 Save-Bitmap (New-DropIcon $false) (Join-Path $fluidDir 'cold-plasma.png')
 Save-Bitmap (New-FuelCellIcon) (Join-Path $iconDir 'plasma-fuel-cell-mk1.png')
 
-# Keep the supplied Reactor MK1 body as the back layer; the source directory is untouched.
-Copy-Item -LiteralPath (Join-Path $sourceDir 'base.png') -Destination (Join-Path $reactorDir 'base-back.png') -Force
-Copy-Item -LiteralPath (Join-Path $sourceDir 'shadow.png') -Destination (Join-Path $reactorDir 'shadow.png') -Force
-Copy-Item -LiteralPath (Join-Path $sourceDir 'coils.png') -Destination (Join-Path $reactorDir 'coils.png') -Force
-Copy-Item -LiteralPath (Join-Path $sourceDir 'coils-glow-sheet.png') -Destination (Join-Path $reactorDir 'coils-glow-sheet.png') -Force
-Copy-Item -LiteralPath (Join-Path $sourceDir 'plasma-sheet.png') -Destination (Join-Path $reactorDir 'plasma-sheet.png') -Force
-
-function New-ReactorAuxiliaryLayer {
-  # Add compact industrial tanks and pipes without the four empty side frames.
-  $canvas = New-Canvas 384 384
-  $bitmap = $canvas.Bitmap
-  $graphics = $canvas.Graphics
-  $tank = New-Brush 245 38 53 63
-  $tankEdge = New-Pen 255 155 175 184 3
-  $tankGlow = New-Pen 180 76 205 231 3
-  $pipe = New-Pen 255 109 132 145 7
-  $pipeHi = New-Pen 220 92 220 242 2
-  $warning = New-Brush 230 232 153 54
-  $dark = New-Brush 230 21 29 36
-  $bands = New-Pen 190 93 111 121 2
-  foreach ($tankSpec in @(@(18, 110, 34, 58), @(332, 110, 34, 58), @(30, 274, 40, 34), @(314, 274, 40, 34))) {
-    $x = $tankSpec[0]; $y = $tankSpec[1]; $w = $tankSpec[2]; $h = $tankSpec[3]
-    $graphics.FillEllipse($tank, $x, $y, $w, $h)
-    $graphics.DrawEllipse($tankEdge, $x, $y, $w, $h)
-    $graphics.DrawLine($tankGlow, $x + ($w / 2), $y + 7, $x + ($w / 2), $y + $h - 7)
-    $graphics.DrawLine($bands, $x + 5, $y + ($h / 2), $x + $w - 5, $y + ($h / 2))
-  }
-  foreach ($line in @(@(35, 134, 92, 151), @(349, 134, 292, 151), @(70, 291, 108, 276), @(314, 291, 276, 276))) {
-    $graphics.DrawLine($pipe, $line[0], $line[1], $line[2], $line[3])
-    $graphics.DrawLine($pipeHi, $line[0], $line[1], $line[2], $line[3])
-  }
-  foreach ($point in @(@(88, 134), @(88, 250), @(296, 134), @(296, 250))) {
-    $graphics.FillEllipse($dark, $point[0] - 10, $point[1] - 10, 20, 20)
-    $graphics.FillEllipse($warning, $point[0] - 5, $point[1] - 5, 10, 10)
-  }
-  $tank.Dispose(); $tankEdge.Dispose(); $tankGlow.Dispose(); $pipe.Dispose(); $pipeHi.Dispose(); $warning.Dispose(); $dark.Dispose(); $bands.Dispose(); $graphics.Dispose()
-  return $bitmap
-}
-
-function New-ReactorFrontLayer {
-  # Preserve the lower center protective guard from the in-game reference.
-  $canvas = New-Canvas 384 384
-  $bitmap = $canvas.Bitmap
-  $graphics = $canvas.Graphics
-  $metal = New-Pen 255 117 133 143 12
-  $metalHi = New-Pen 255 213 224 227 4
-  $dark = New-Brush 235 30 39 46
-  $graphics.DrawArc($metal, 104, 128, 176, 176, 18, 144)
-  $graphics.DrawArc($metalHi, 108, 132, 168, 168, 20, 138)
-  $graphics.FillRectangle($dark, 138, 286, 108, 22)
-  $graphics.DrawRectangle($metalHi, 138, 286, 108, 22)
-  $metal.Dispose(); $metalHi.Dispose(); $dark.Dispose(); $graphics.Dispose()
-  return $bitmap
-}
-
-$auxPath = Join-Path $reactorDir 'auxiliary-tanks.png'
-$frontPath = Join-Path $reactorDir 'base-front.png'
-Save-Bitmap (New-ReactorAuxiliaryLayer) $auxPath
-Save-Bitmap (New-ReactorFrontLayer) $frontPath
-
 function New-HeaterImage {
   $canvas = New-Canvas 512 512
   $bitmap = $canvas.Bitmap
@@ -254,26 +197,6 @@ function New-HeaterImage {
 $heaterPath = Join-Path $heaterDir 'plasma-heater.png'
 Save-Bitmap (New-HeaterImage) $heaterPath
 
-function New-ReactorComposite {
-  $sourcePreview = [System.Drawing.Image]::FromFile((Join-Path $sourceDir 'preview-active.png'))
-  $canvas = New-Object System.Drawing.Bitmap($sourcePreview.Width, $sourcePreview.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-  $graphics = [System.Drawing.Graphics]::FromImage($canvas)
-  $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-  $graphics.Clear([System.Drawing.Color]::Transparent)
-  $graphics.DrawImage($sourcePreview, 0, 0, $sourcePreview.Width, $sourcePreview.Height)
-  $aux = [System.Drawing.Image]::FromFile($auxPath)
-  $front = [System.Drawing.Image]::FromFile($frontPath)
-  $graphics.DrawImage($aux, 0, 0, $canvas.Width, $canvas.Height)
-  $graphics.DrawImage($front, 0, 0, $canvas.Width, $canvas.Height)
-  $aux.Dispose(); $front.Dispose(); $sourcePreview.Dispose(); $graphics.Dispose()
-  return $canvas
-}
-
-$reactorPreviewPath = Join-Path $reactorDir 'preview.png'
-$reactorFinalPreviewPath = Join-Path $previewDir 'reactor-final-preview.png'
-Save-Bitmap (New-ReactorComposite) $reactorPreviewPath
-Copy-Item -LiteralPath $reactorPreviewPath -Destination $reactorFinalPreviewPath -Force
-
 function New-GridPreview($path, $title, $box, $imagePath) {
   $canvas = New-Object System.Drawing.Bitmap(900, 650, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $draw = [System.Drawing.Graphics]::FromImage($canvas)
@@ -304,6 +227,5 @@ function New-GridPreview($path, $title, $box, $imagePath) {
   $draw.Dispose(); $canvas.Dispose()
 }
 
-New-GridPreview (Join-Path $previewDir 'reactor-geometry-preview.png') 'Stellar Plasma Reactor MK1' '10 x 10 tiles' $reactorFinalPreviewPath
 New-GridPreview (Join-Path $previewDir 'heater-geometry-preview.png') 'Stellar Plasma Heater MK1' '8 x 8 tiles; hot/water/steam/cold ports' $heaterPath
 New-GridPreview (Join-Path $previewDir 'turbine-geometry-preview.png') 'Stellar Plasma Turbine MK1' '6 x 6 tiles' $null

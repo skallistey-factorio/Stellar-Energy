@@ -27,6 +27,9 @@
 - Добавлена отдельная иконка твёрдой плазменной топливной ячейки `graphics/icons/plasma-fuel-cell-mk1.png`.
 - GUI переведён на уникальные имена `se_*`, добавлены настоящие progressbar-ы для жидкостей и топлива, а значения читаются из FluidBox и fuel inventory.
 - Исправлена ошибка открытия GUI `Invalid name "entity"`.
+- Интегрирован готовый пакет графики из `reactor-mk1` для всех реакторов MK1–MK4.
+- Добавлены три визуальных состояния реактора: пустая камера, idle-плазма и активная генерация.
+- Анимации плазмы и свечения катушек переключаются по фактическому состоянию LuaEntity; игровая механика и FluidBox не изменены.
 
 ### English
 
@@ -49,6 +52,9 @@
 - Added a separate solid plasma fuel-cell icon at `graphics/icons/plasma-fuel-cell-mk1.png`.
 - Switched the GUI to unique `se_*` names and added real progress bars for fluids and fuel, reading values from FluidBox and the fuel inventory.
 - Fixed the `Invalid name "entity"` GUI opening error.
+- Integrated the supplied `reactor-mk1` graphics package for all MK1–MK4 reactors.
+- Added three reactor visual states: empty chamber, idle plasma and active generation.
+- Plasma and coil-glow animations switch from actual LuaEntity state; gameplay mechanics and FluidBox definitions remain unchanged.
 
 ---
 

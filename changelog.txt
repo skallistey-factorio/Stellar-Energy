@@ -17,6 +17,8 @@ Date: 2026-11-11
     - [ru] Добавлена отдельная иконка твёрдой плазменной топливной ячейки.
     - [ru] В GUI добавлены реальные progressbar-ы жидкостей и топлива и безопасные имена элементов с префиксом se_.
     - [ru] Исправлена ошибка открытия GUI Invalid name "entity".
+    - [ru] Интегрирован внешний пакет графики reactor-mk1 для реакторов MK1–MK4.
+    - [ru] Добавлены состояния пустой камеры, спокойной плазмы и активной генерации с отдельным свечением катушек.
     - [en] Implemented four Plasma Power reactors, heaters and steam turbines.
     - [en] Added a closed hot/cold plasma loop using real pipes.
     - [en] Heaters produce 500°C steam and return cold plasma.
@@ -31,6 +33,8 @@ Date: 2026-11-11
     - [en] Added a separate solid plasma fuel-cell icon.
     - [en] Added real fluid and fuel progress bars with safe se_-prefixed GUI element names.
     - [en] Fixed the Invalid name "entity" GUI opening error.
+    - [en] Integrated the external reactor-mk1 graphics package for MK1–MK4 reactors.
+    - [en] Added empty, idle-plasma and active-generation states with independent coil glow.
 
   Changes:
     - [ru] Добавлены четыре топливные цепочки, стартовые рецепты плазмы, технологии и локализации.

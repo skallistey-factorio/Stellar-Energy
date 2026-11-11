@@ -36,6 +36,21 @@ try {
   if ('stellar-energy_0.0.2/graphics/fluids/cold-plasma.png' -notin $names) { throw 'cold-plasma.png is missing from the archive' }
   if ('stellar-energy_0.0.2/graphics/icons/plasma-fuel-cell-mk1.png' -notin $names) { throw 'plasma-fuel-cell-mk1.png is missing from the archive' }
   if ('stellar-energy_0.0.2/graphics/icons/plasma-fuel.png' -in $names) { throw 'obsolete plasma-fuel.png leaked into the archive' }
+  foreach ($required in @(
+    'stellar-energy_0.0.2/graphics/entities/reactor/reactor-base-no-plasma-coils.png',
+    'stellar-energy_0.0.2/graphics/entities/reactor/coils.png',
+    'stellar-energy_0.0.2/graphics/entities/reactor/coils-glow-sheet.png',
+    'stellar-energy_0.0.2/graphics/entities/reactor/plasma-empty.png',
+    'stellar-energy_0.0.2/graphics/entities/reactor/plasma-idle-sheet.png',
+    'stellar-energy_0.0.2/graphics/entities/reactor/plasma-generating-sheet.png',
+    'stellar-energy_0.0.2/scripts/reactor/visuals.lua',
+    'stellar-energy_0.0.2/prototypes/reactors/plasma-reactor-animations.lua'
+  )) {
+    if ($required -notin $names) { throw "Required reactor integration file is missing: $required" }
+  }
+  foreach ($obsolete in @('base-back.png', 'base-front.png', 'auxiliary-tanks.png', 'plasma-sheet.png', 'shadow.png')) {
+    if ($names -contains "stellar-energy_0.0.2/graphics/entities/reactor/$obsolete") { throw "Obsolete reactor asset leaked into the archive: $obsolete" }
+  }
   if ($names -match 'development/future-stellar-power') { throw 'Future Stellar Power leaked into the release archive' }
   if ($names -match 'graphics/previews') { throw 'Preview-only graphics leaked into the release archive' }
 } finally {
