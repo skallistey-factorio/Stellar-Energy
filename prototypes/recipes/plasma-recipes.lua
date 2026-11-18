@@ -1,14 +1,14 @@
 local equipment = {
-  {level = 1, reactor = "stellar-plasma-reactor-mk1", heater = "stellar-plasma-heater-mk1", turbine = "stellar-plasma-turbine-mk1", fuel = "stellar-plasma-fuel-mk1", cold = "stellar-plasma-cold-mk1", ingredients = {
+  {level = 1, reactor = "stellar-plasma-reactor-mk1", heater = "stellar-plasma-heater-mk1", turbine = "stellar-plasma-turbine-mk1", generator = "stellar-plasma-generator-mk1", turbines_required = 172, fuel = "stellar-plasma-fuel-mk1", cold = "stellar-plasma-cold-mk1", ingredients = {
     {type = "item", name = "steel-plate", amount = 120}, {type = "item", name = "processing-unit", amount = 40}, {type = "item", name = "low-density-structure", amount = 40}, {type = "item", name = "engine-unit", amount = 20}
   }},
-  {level = 2, reactor = "stellar-plasma-reactor-mk2", heater = "stellar-plasma-heater-mk2", turbine = "stellar-plasma-turbine-mk2", fuel = "stellar-plasma-fuel-mk2", cold = "stellar-plasma-cold-mk2", ingredients = {
+  {level = 2, reactor = "stellar-plasma-reactor-mk2", heater = "stellar-plasma-heater-mk2", turbine = "stellar-plasma-turbine-mk2", generator = "stellar-plasma-generator-mk2", turbines_required = 430, fuel = "stellar-plasma-fuel-mk2", cold = "stellar-plasma-cold-mk2", ingredients = {
     {type = "item", name = "steel-plate", amount = 180}, {type = "item", name = "processing-unit", amount = 80}, {type = "item", name = "superconductor", amount = 30}, {type = "item", name = "low-density-structure", amount = 80}
   }},
-  {level = 3, reactor = "stellar-plasma-reactor-mk3", heater = "stellar-plasma-heater-mk3", turbine = "stellar-plasma-turbine-mk3", fuel = "stellar-plasma-fuel-mk3", cold = "stellar-plasma-cold-mk3", ingredients = {
+  {level = 3, reactor = "stellar-plasma-reactor-mk3", heater = "stellar-plasma-heater-mk3", turbine = "stellar-plasma-turbine-mk3", generator = "stellar-plasma-generator-mk3", turbines_required = 1074, fuel = "stellar-plasma-fuel-mk3", cold = "stellar-plasma-cold-mk3", ingredients = {
     {type = "item", name = "tungsten-plate", amount = 160}, {type = "item", name = "processing-unit", amount = 160}, {type = "item", name = "superconductor", amount = 80}, {type = "item", name = "carbon-fiber", amount = 80}
   }},
-  {level = 4, reactor = "stellar-plasma-reactor-mk4", heater = "stellar-plasma-heater-mk4", turbine = "stellar-plasma-turbine-mk4", fuel = "stellar-plasma-fuel-mk4", cold = "stellar-plasma-cold-mk4", ingredients = {
+  {level = 4, reactor = "stellar-plasma-reactor-mk4", heater = "stellar-plasma-heater-mk4", turbine = "stellar-plasma-turbine-mk4", generator = "stellar-plasma-generator-mk4", turbines_required = 2685, fuel = "stellar-plasma-fuel-mk4", cold = "stellar-plasma-cold-mk4", ingredients = {
     {type = "item", name = "tungsten-plate", amount = 260}, {type = "item", name = "quantum-processor", amount = 120}, {type = "item", name = "supercapacitor", amount = 100}, {type = "item", name = "cryogenic-plant", amount = 20}
   }}
 }
@@ -40,6 +40,11 @@ for _, entry in ipairs(equipment) do
     {type = "item", name = "pipe", amount = 20 + entry.level * 10},
     {type = "item", name = "processing-unit", amount = 10 + entry.level * 10}
   }, 12 + entry.level * 4)
+  -- The industrial generator is the compact replacement for the full
+  -- matching bank of standard plasma turbines documented for this tier.
+  add_item_recipe(entry.generator, {
+    {type = "item", name = entry.turbine, amount = entry.turbines_required}
+  }, 30 + entry.level * 10)
 
   local fuel_ingredients = {
     {type = "item", name = entry.level == 1 and "uranium-235" or "stellar-plasma-fuel-mk" .. (entry.level - 1), amount = 1},

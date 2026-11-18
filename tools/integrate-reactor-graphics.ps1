@@ -18,7 +18,6 @@ foreach ($file in $obsoleteReactorFiles) {
 }
 
 $copies = @{
-  'body\reactor-base-no-plasma-coils.png' = 'reactor-base-no-plasma-coils.png'
   'coils\coils.png' = 'coils.png'
   'coils\coils-glow-sheet.png' = 'coils-glow-sheet.png'
   'plasma\plasma-empty.png' = 'plasma-empty.png'
@@ -31,6 +30,11 @@ foreach ($entry in $copies.GetEnumerator()) {
   if (-not (Test-Path -LiteralPath $from)) { throw "Missing source asset: $from" }
   Copy-Item -LiteralPath $from -Destination $to -Force
 }
+
+# The base platform is a user-supplied pipe-alignment test image and must not
+# be overwritten by the old external reactor package.
+$baseTarget = Join-Path $reactorDir 'reactor-base-no-plasma-coils.png'
+if (-not (Test-Path -LiteralPath $baseTarget)) { throw "Test platform image not found: $baseTarget" }
 
 $previewCopies = @{
   'preview\reactor-inactive.png' = 'reactor-off-preview.png'

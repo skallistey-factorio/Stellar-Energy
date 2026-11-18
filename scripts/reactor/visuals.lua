@@ -1,125 +1,197 @@
 local visuals = {}
 
 local CHECK_INTERVAL = 15
-local MAX_FLUID_BOXES = 4
 local REACTOR_PATTERN = "^stellar%-plasma%-reactor%-mk[1-4]$"
 
+-- 20 pixels upward (Factorio: 32 pixels per tile).
+-- The release archive used a decimal comma here; Lua requires a dot.
+local CORE_VERTICAL_OFFSET = -0.625
+
 local ANIMATIONS = {
-  empty = "stellar-energy-reactor-plasma-empty",
-  idle = "stellar-energy-reactor-plasma-idle",
-  generating = "stellar-energy-reactor-plasma-generating",
-  glow = "stellar-energy-reactor-coils-glow"
+  core = "stellar-energy-reactor-plasma-core"
 }
 
 local function is_reactor(entity)
-  return entity and entity.valid and entity.type == "fusion-reactor" and entity.name:match(REACTOR_PATTERN) ~= nil
+  return entity
+    and entity.valid
+    and entity.type == "fusion-reactor"
+    and entity.name:match(REACTOR_PATTERN) ~= nil
 end
 
+-- Returns the amount of the requested fluid inside the reactor.
 local function fluid_amount_by_name(entity, expected)
-  for index = 1, MAX_FLUID_BOXES do
-    local filter_ok, filter = pcall(function() return entity.get_fluid_filter(index) end)
-    if filter_ok and filter and filter.name == expected then
-      local fluid_ok, fluid = pcall(function() return entity.get_fluid(index) end)
-      if fluid_ok and fluid then return fluid.amount, index end
-      return 0, index
-    end
+  local ok, contents = pcall(function()
+    return entity.get_fluid_contents()
+  end)
+
+  if not ok or not contents then
+    return 0
   end
-  return 0, nil
+
+  return contents[expected] or 0
 end
 
-local function is_blocked(entity)
-  local statuses = defines.entity_status or {}
-  local status = entity.status
-  return status == statuses.no_power
-    or status == statuses.no_fuel
-    or status == statuses.no_input_fluid
-    or status == statuses.no_output_fluid
-    or status == statuses.disabled
-end
-
-local function detect_state(entity, record)
+-- STRICT CONDITION:
+-- 1. Cold plasma must be present.
+-- 2. Burner fuel must actually be burning.
+-- 3. Reactor must have the working status.
+local function is_reactor_operating(entity)
   local suffix = entity.name:match("(mk[1-4])$")
-  local cold_amount = fluid_amount_by_name(entity, "stellar-plasma-cold-" .. suffix)
-  local hot_amount = fluid_amount_by_name(entity, "stellar-plasma-hot-" .. suffix)
-  local previous_hot = record.hot_amount
-  record.hot_amount = hot_amount
-
-  if cold_amount <= 0 and hot_amount <= 0 then
-    return "empty"
+  if not suffix then
+    return false, "unknown-reactor-level"
   end
 
-  -- A working, active reactor with actual cold plasma in its input storage is
-  -- converting plasma. Fuel or an already-filled output alone is not enough.
-  local working = entity.active and not is_blocked(entity) and cold_amount > 0
-  local hot_increased = previous_hot and hot_amount > previous_hot + 0.001
-  if working and (hot_increased or entity.status == defines.entity_status.working) then
-    return "generating"
+  -- Check cold plasma.
+  local cold_amount = fluid_amount_by_name(
+    entity,
+    "stellar-plasma-cold-" .. suffix
+  )
+
+  if cold_amount <= 0 then
+    return false, "no-cold-plasma"
   end
-  return "idle"
+
+  -- Check actual fuel combustion.
+  local burner_ok, is_burning = pcall(function()
+    return entity.burner ~= nil
+      and entity.burner.currently_burning ~= nil
+  end)
+
+  if not burner_ok or not is_burning then
+    return false, "fuel-not-burning"
+  end
+
+  -- Check that the reactor is actually working.
+  if entity.status ~= defines.entity_status.working then
+    return false, "status-" .. tostring(entity.status)
+  end
+
+  return true, "working"
 end
 
 local function destroy_object(object_id)
-  if not object_id then return end
-  local ok, object = pcall(function() return rendering.get_object_by_id(object_id) end)
-  if ok and object and object.valid then object.destroy() end
+  if not object_id then
+    return
+  end
+
+  local ok, object = pcall(function()
+    return rendering.get_object_by_id(object_id)
+  end)
+
+  if ok and object and object.valid then
+    object.destroy()
+  end
 end
 
 local function clear_visuals(record)
   for _, object_id in pairs(record.render_ids or {}) do
     destroy_object(object_id)
   end
+
   record.render_ids = {}
 end
 
+-- Creates the plasma animation attached to the reactor.
 local function draw_animation(entity, animation, render_layer)
   local ok, object = pcall(function()
     return rendering.draw_animation{
       animation = animation,
-      target = entity,
+
+      target = {
+        entity = entity,
+        offset = {0, CORE_VERTICAL_OFFSET}
+      },
+
       surface = entity.surface,
-      -- The supplied reactor art has a fixed left/right port orientation;
-      -- do not rotate or mirror the runtime overlay with the entity.
+
       x_scale = 1,
       y_scale = 1,
+
       render_layer = render_layer,
       animation_speed = 0.5
     }
   end)
-  if ok and object and object.valid then return object.id end
+
+  if ok and object and object.valid then
+    return object.id
+  end
+
+  if not ok then
+    log(
+      "Stellar Energy: failed to draw plasma core: "
+      .. tostring(object)
+    )
+  end
+
   return nil
 end
 
-local function draw_state(entity, state)
-  local render_ids = {plasma = draw_animation(entity, ANIMATIONS[state], "lower-object")}
-  if state == "generating" then
-    render_ids.glow = draw_animation(entity, ANIMATIONS.glow, "higher-object-above")
-  end
-  return render_ids
+local function draw_core(entity)
+  return {
+    core = draw_animation(
+      entity,
+      ANIMATIONS.core,
+      "higher-object-above"
+    )
+  }
 end
 
 local function objects_valid(record)
-  for _, object_id in pairs(record.render_ids or {}) do
-    local ok, object = pcall(function() return rendering.get_object_by_id(object_id) end)
-    if not ok or not object or not object.valid then return false end
+  if not record.render_ids or not record.render_ids.core then
+    return false
   end
-  return record.render_ids and record.render_ids.plasma ~= nil
+
+  local ok, object = pcall(function()
+    return rendering.get_object_by_id(record.render_ids.core)
+  end)
+
+  return ok and object ~= nil and object.valid
 end
 
 local function update_entity(entity)
-  if not is_reactor(entity) or not entity.unit_number then return end
+  if not is_reactor(entity) or not entity.unit_number then
+    return
+  end
+
   local records = storage.stellar_energy_reactor_visuals
   local key = entity.unit_number
   local record = records[key]
+
   if not record then
-    record = {entity = entity, state = nil, hot_amount = nil, render_ids = {}}
+    record = {
+      entity = entity,
+      state = nil,
+      render_ids = {}
+    }
+
     records[key] = record
   end
+
   record.entity = entity
-  local state = detect_state(entity, record)
-  if record.state ~= state or not objects_valid(record) then
+
+  -- Sphere is visible ONLY while both cold plasma and
+  -- actual fuel combustion are present and the reactor works.
+  local operating, reason = is_reactor_operating(entity)
+  if record.last_diagnostic ~= reason then
+    log("Stellar Energy: reactor " .. tostring(key) .. " visual condition: " .. tostring(reason))
+    record.last_diagnostic = reason
+  end
+
+  if not operating then
+    if record.state ~= "hidden" or next(record.render_ids or {}) then
+      clear_visuals(record)
+    end
+
+    record.state = "hidden"
+    return
+  end
+
+  -- Reactor is operating: create the sphere if necessary.
+  if record.state ~= "working" or not objects_valid(record) then
     clear_visuals(record)
-    record.render_ids = draw_state(entity, state)
-    record.state = state
+
+    record.render_ids = draw_core(entity)
+    record.state = "working"
   end
 end
 
@@ -138,17 +210,26 @@ function visuals.rebuild()
   for _, record in pairs(storage.stellar_energy_reactor_visuals or {}) do
     clear_visuals(record)
   end
+
   storage.stellar_energy_reactor_visuals = {}
+
   for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered{type = "fusion-reactor"}) do
-      if is_reactor(entity) then update_entity(entity) end
+    for _, entity in pairs(
+      surface.find_entities_filtered{
+        type = "fusion-reactor"
+      }
+    ) do
+      if is_reactor(entity) then
+        update_entity(entity)
+      end
     end
   end
 end
 
 function visuals.register()
-  storage.stellar_energy_reactor_visuals = storage.stellar_energy_reactor_visuals or {}
   script.on_nth_tick(CHECK_INTERVAL, update_all)
+  log("Stellar Energy: reactor visual handlers registered")
+
   script.on_event({
     defines.events.on_built_entity,
     defines.events.on_robot_built_entity,
@@ -156,7 +237,10 @@ function visuals.register()
     defines.events.on_entity_cloned
   }, function(event)
     local entity = event.entity or event.destination
-    if is_reactor(entity) then update_entity(entity) end
+
+    if is_reactor(entity) then
+      update_entity(entity)
+    end
   end)
 end
 

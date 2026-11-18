@@ -1,0 +1,1 @@
+-- No global quality or energy rebalance is performed here.

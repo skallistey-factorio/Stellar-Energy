@@ -4,6 +4,31 @@
 
 Формат версий: `MAJOR.MINOR.PATCH`.
 
+## [0.0.5] — 2026-11-17
+
+### Русский
+- Добавлены промышленные генераторы MK1–MK4 на базе `generator`.
+- Размер корпуса — 15×7 клеток при графике 480×224 и масштабе 1.0.
+- Пар 500 °C подключается слева, вода 15 °C после конденсации выходит справа.
+- Добавлена предоставленная графика генератора 480×224; боковые трубные подключения выровнены по фактической оси патрубков (Y = +0.203125).
+- Мощность генераторов: 2 / 10 / 50 / 250 GW; расход рассчитан из теплоёмкости пара Factorio.
+- Промышленный генератор заменяет соответствующий банк из 172 / 430 / 1 074 / 2 685 малых турбин; малые турбины оставлены.
+- Добавлены рецепты, предметы, технологии, локализация и отдельная GUI-панель генератора.
+- Минимальная зависимость base повышена до 2.1.7 из-за `GeneratorPrototype.output_fluid_box` и `spent_fluid`.
+- В архиве 0.0.4 отсутствовал `graphics/entities/generator/generator.png`; исходник 480×224 требуется добавить перед игровым запуском.
+
+### English
+- Added MK1–MK4 industrial generators using the `generator` prototype.
+- Building footprint is 15×7 tiles with 480×224 artwork at scale 1.0.
+- 500°C steam enters on the left; condensed 15°C water exits on the right.
+- Generator outputs are 2 / 10 / 50 / 250 GW, with steam usage calculated from Factorio steam heat capacity.
+- Each industrial generator replaces the corresponding bank of 172 / 430 / 1,074 / 2,685 small turbines; the small turbines remain available.
+- Added recipes, items, technology unlocks, localization and a dedicated generator GUI panel.
+- Raised the minimum base dependency to 2.1.7 for `GeneratorPrototype.output_fluid_box` and `spent_fluid`.
+- Added the supplied 480×224 generator artwork and aligned both side pipe connections to the visible port centerline (Y = +0.203125).
+
+---
+
 ## [0.0.2] — 2026-11-11
 
 ### Русский
@@ -30,6 +55,11 @@
 - Интегрирован готовый пакет графики из `reactor-mk1` для всех реакторов MK1–MK4.
 - Добавлены три визуальных состояния реактора: пустая камера, idle-плазма и активная генерация.
 - Анимации плазмы и свечения катушек переключаются по фактическому состоянию LuaEntity; игровая механика и FluidBox не изменены.
+- Реактор переведён на один абсолютный вход холодной плазмы слева и один абсолютный выход горячей плазмы справа; остальные FluidBox-соединения удалены, вращение запрещено.
+- Подправлены видимые патрубки реактора: левый вход поднят и выведен к левому краю, правый выход вытянут к правому краю; абсолютные подключения синхронизированы с графикой.
+- Подготовлена графика платформы из исходного JPG: обрезан внешний холст, создан PNG 640×640 без растяжения платформы; реактор переведён на 20×20 и нижние конекты выставлены по фактическим отверстиям.
+- Добавлено центральное плазменное ядро из 64 кадров 128×128; оно размещается по центру камеры и проигрывается отдельным runtime-анимационным слоем.
+- Ядро поднято на 30 пикселей; при отсутствии топлива его рендер-объект скрывается, а при наличии топлива снова появляется.
 
 ### English
 
@@ -55,6 +85,11 @@
 - Integrated the supplied `reactor-mk1` graphics package for all MK1–MK4 reactors.
 - Added three reactor visual states: empty chamber, idle plasma and active generation.
 - Plasma and coil-glow animations switch from actual LuaEntity state; gameplay mechanics and FluidBox definitions remain unchanged.
+- Reactors now use one absolute cold-plasma input on the left and one absolute hot-plasma output on the right; all other FluidBox connections were removed and rotation is disabled.
+- Adjusted the visible reactor ports: the left input is raised and extended toward the left edge, the right output is extended toward the right edge, and the absolute connections are synchronized with the artwork.
+- Prepared the platform artwork from the source JPG: removed the outer canvas, created a 640×640 PNG without stretching the platform, switched the reactor to 20×20, and aligned the bottom connections to the actual openings.
+- Added the 64-frame 128×128 plasma core; it is centered in the chamber and played as a separate runtime animation layer.
+- Raised the core by 30 pixels; its render object is hidden without fuel and restored when fuel is present.
 
 ---
 
@@ -82,3 +117,31 @@
 ---
 
 [0.0.1]: https://github.com/
+
+## 0.0.3
+
+- Зарегистрированы обработчики runtime-событий при загрузке `control.lua`, а не только в `on_init` и `on_configuration_changed`.
+- Инициализировано постоянное хранилище в lifecycle-обработчиках.
+- Добавлена диагностика переходов условий видимости плазменного ядра.
+
+### English
+
+- Register runtime event handlers during `control.lua` loading, not only during `on_init` and `on_configuration_changed`.
+- Initialize persistent storage in lifecycle callbacks.
+- Add transition-only diagnostics for plasma-core visibility conditions.
+
+## 0.0.4
+
+### Русский
+
+- Добавлена новая графика теплообменника `heat_exchanger_480x320.png` размером 480×320 пикселей.
+- Теплообменник переведён на footprint 15×10 клеток с `scale = 1.0`.
+- Определены четыре внешних патрубка по изображению: два слева и два справа.
+- Для игрового теста все четыре патрубка подключены как входы воды; внешние соединения плазмы и пара временно отключены.
+
+### English
+
+- Added the supplied 480×320 heat-exchanger artwork.
+- Switched the exchanger footprint to 15×10 tiles with `scale = 1.0`.
+- Mapped four external terminals from the artwork: two on the left and two on the right.
+- For the gameplay alignment test, all four terminals are water inputs; external plasma and steam connections are temporarily disabled.

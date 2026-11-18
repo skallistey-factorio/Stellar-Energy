@@ -1,3 +1,4 @@
+
 local source = data.raw.boiler and data.raw.boiler.boiler
 assert(source, "Stellar Energy requires the base boiler prototype")
 
@@ -13,94 +14,180 @@ local levels = {
 
 local directions = {"north", "east", "south", "west"}
 
-local function big_picture()
-  return {filename = picture, width = 512, height = 512, scale = 0.5, priority = "high"}
+local HEATER_WIDTH = 480
+local HEATER_HEIGHT = 320
+local HEATER_SCALE = 1.0
+
+-- Pipe connection helper.
+local function pipe_connection(flow_direction, direction, position)
+  return {
+    {
+      flow_direction = flow_direction,
+      direction = direction,
+      position = position
+    }
+  }
 end
 
-local function connections(list)
-  local result = {}
-  for _, connection in ipairs(list) do
-    result[#result + 1] = {
-      flow_direction = connection.flow_direction,
-      direction = connection.direction,
-      position = connection.position
-    }
-  end
-  return result
+local function big_picture()
+  return {
+    filename = picture,
+    width = HEATER_WIDTH,
+    height = HEATER_HEIGHT,
+    scale = HEATER_SCALE,
+    priority = "high"
+  }
 end
 
 local heaters = {}
+
 for _, level in ipairs(levels) do
   local suffix = "mk" .. level.level
   local hot = "stellar-plasma-hot-" .. suffix
   local cold = "stellar-plasma-cold-" .. suffix
+
   local heater = table.deepcopy(source)
+
   heater.name = "stellar-plasma-heater-" .. suffix
   heater.icon = icon
   heater.icon_size = 128
   heater.minable = {mining_time = 1.5, result = heater.name}
   heater.max_health = level.health
-  heater.collision_box = {{-3.9, -3.9}, {3.9, 3.9}}
-  heater.selection_box = {{-4, -4}, {4, 4}}
-  heater.tile_width = 8
-  heater.tile_height = 8
+
+  heater.collision_box = {{-7.4, -4.9}, {7.4, 4.9}}
+  heater.selection_box = {{-7.5, -5}, {7.5, 5}}
+
+  heater.tile_width = 15
+  heater.tile_height = 10
   heater.fast_replaceable_group = "stellar-plasma-heater"
+
+  heater.flags = table.deepcopy(heater.flags or {})
+
+  local rotatable_flag_present = false
+
+  for _, flag in pairs(heater.flags) do
+    if flag == "not-rotatable" then
+      rotatable_flag_present = true
+    end
+  end
+
+  if not rotatable_flag_present then
+    heater.flags[#heater.flags + 1] = "not-rotatable"
+  end
+
   heater.show_fluid_visualization_when_in_cursor = true
+
+  -- =====================================================
+  -- WATER INPUT
+  -- West side, upper connection.
+  -- Moved 5 pixels upward.
+  -- =====================================================
+
   heater.fluid_box = {
     production_type = "input",
     volume = 10000,
     filter = "water",
-    pipe_covers = pipecoverspictures(),
-    pipe_connections = connections({
-      {flow_direction = "input", direction = defines.direction.north, position = {0, -3.75}}
-    })
+    pipe_connections = pipe_connection(
+      "input",
+      defines.direction.west,
+      {-7.375, -2.53125}
+    )
   }
+
+  -- =====================================================
+  -- STEAM OUTPUT
+  -- East side, upper connection.
+  -- Temperature: 500 C.
+  -- Moved 5 pixels upward.
+  -- =====================================================
+
   heater.output_fluid_box = {
     production_type = "output",
     volume = 10000,
     filter = "steam",
-    pipe_covers = pipecoverspictures(),
-    pipe_connections = connections({
-      {flow_direction = "output", direction = defines.direction.east, position = {3.75, 0}}
-    })
+    pipe_connections = pipe_connection(
+      "output",
+      defines.direction.east,
+      {7.375, -2.53125}
+    )
   }
+
+  -- =====================================================
+  -- PLASMA ENERGY SOURCE
+  -- =====================================================
+
   heater.energy_source = {
     type = "fluid",
+
+    -- HOT PLASMA INPUT
+    -- West side, lower connection.
+    -- Moved 10 pixels upward.
+
     fluid_box = {
       type = "input",
       volume = 10000,
       filter = hot,
-      pipe_covers = pipecoverspictures(),
-      pipe_connections = connections({
-        {flow_direction = "input", direction = defines.direction.west, position = {-3.75, 0}}
-      })
+      pipe_connections = pipe_connection(
+        "input",
+        defines.direction.west,
+        {-7.375, 1.4375}
+      )
     },
+
+    -- COLD PLASMA OUTPUT
+    -- East side, lower connection.
+    -- Moved 10 pixels upward.
+
     output_fluid_box = {
       volume = 10000,
       filter = cold,
-      pipe_covers = pipecoverspictures(),
-      pipe_connections = connections({
-        {flow_direction = "output", direction = defines.direction.south, position = {0, 3.75}}
-      })
+      pipe_connections = pipe_connection(
+        "output",
+        defines.direction.east,
+        {7.375, 1.4375}
+      )
     },
+
     effectivity = 1,
     burns_fluid = false,
     scale_fluid_usage = true,
     destroy_non_fuel_fluid = false,
+
     minimum_input_temperature = level.hot_temperature - 500,
     maximum_input_temperature = level.hot_temperature,
+
     fluid_usage_per_tick = level.plasma_per_tick,
-    spent_fluid = {name = cold, amount = 1, temperature = 300}
+
+    spent_fluid = {
+      name = cold,
+      amount = 1,
+      temperature = 300
+    }
   }
+
+  -- =====================================================
+  -- HEATER SETTINGS
+  -- =====================================================
+
   heater.energy_consumption = level.power
+
   heater.mode = "output-to-separate-pipe"
   heater.target_temperature = 500
+
   heater.minimum_input_temperature = 15
   heater.maximum_input_temperature = 100
+
   heater.burning_cooldown = 0
+
   heater.fire_flicker_enabled = false
   heater.fire_glow_flicker_enabled = false
+
   heater.water_reflection = nil
+
+  -- =====================================================
+  -- GRAPHICS
+  -- =====================================================
+
   for _, direction in ipairs(directions) do
     if heater.pictures[direction] then
       heater.pictures[direction].structure = big_picture()
@@ -108,6 +195,7 @@ for _, level in ipairs(levels) do
       heater.pictures[direction].fire_glow = nil
     end
   end
+
   heaters[#heaters + 1] = heater
 end
 

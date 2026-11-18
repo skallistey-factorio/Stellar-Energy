@@ -1,0 +1,6 @@
+-- Intentionally disabled design placeholder.
+-- Do not rename this file to .lua until Stellar Power is implemented and tested.
+return {
+  status = "future-specification-only",
+  released = false
+}

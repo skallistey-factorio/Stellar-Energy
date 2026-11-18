@@ -49,6 +49,7 @@ for _, tech in ipairs(techs) do
       {type = "unlock-recipe", recipe = "stellar-plasma-reactor-" .. suffix},
       {type = "unlock-recipe", recipe = "stellar-plasma-heater-" .. suffix},
       {type = "unlock-recipe", recipe = "stellar-plasma-turbine-" .. suffix},
+      {type = "unlock-recipe", recipe = "stellar-plasma-generator-" .. suffix},
       {type = "unlock-recipe", recipe = "stellar-plasma-fuel-" .. suffix},
       {type = "unlock-recipe", recipe = "stellar-plasma-seed-" .. suffix}
     },

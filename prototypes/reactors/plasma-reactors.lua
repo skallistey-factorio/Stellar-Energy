@@ -3,6 +3,8 @@ assert(source, "Stellar Energy requires the Space Age fusion-reactor prototype")
 
 local reactor_icon = "__stellar-energy__/graphics/icons/reactor.png"
 local graphics_path = "__stellar-energy__/graphics/entities/reactor/"
+local TEST_PLATFORM_SIZE = 640
+local TEST_PLATFORM_SCALE = 1.0
 
 local levels = {
   { level = 1, max_temperature = 12000, power_input = "25MW", fuel = "stellar-plasma-fuel-mk1", fuel_categories = {"stellar-fusion-mk1"}, max_fluid_usage = 0.2845, health = 5000 },
@@ -14,9 +16,9 @@ local levels = {
 local function sprite(filename, extra)
   local result = {
     filename = graphics_path .. filename,
-    width = 640,
-    height = 640,
-    scale = 0.5,
+    width = TEST_PLATFORM_SIZE,
+    height = TEST_PLATFORM_SIZE,
+    scale = TEST_PLATFORM_SCALE,
     priority = "high"
   }
   if extra then
@@ -27,11 +29,9 @@ end
 
 local function structure()
   local layers = {
-    -- The supplied base already contains the complete metal shell with the
-    -- plasma and copper winding regions removed.
-    sprite("reactor-base-no-plasma-coils.png"),
-    -- The extracted copper windings sit above the dynamic plasma layer.
-    sprite("coils.png"),
+    -- Temporary pipe-alignment test platform. No coils or plasma layers are
+    -- drawn in this build so the two bottom pipe ports remain unobstructed.
+    sprite("reactor-base-no-plasma-coils.png")
   }
   return {
     north = {layers = table.deepcopy(layers)},
@@ -62,12 +62,18 @@ for _, level in ipairs(levels) do
   reactor.icon_size = 128
   reactor.minable = {mining_time = 2, result = reactor.name}
   reactor.max_health = level.health
-  reactor.collision_box = {{-4.9, -4.9}, {4.9, 4.9}}
-  reactor.selection_box = {{-5, -5}, {5, 5}}
-  reactor.tile_width = 10
-  reactor.tile_height = 10
+  reactor.collision_box = {{-9.9, -9.9}, {9.9, 9.9}}
+  reactor.selection_box = {{-10, -10}, {10, 10}}
+  reactor.tile_width = 20
+  reactor.tile_height = 20
   reactor.fast_replaceable_group = "stellar-plasma-reactor"
   reactor.two_direction_only = false
+  reactor.flags = table.deepcopy(reactor.flags or {})
+  local rotatable_flag_present = false
+  for _, flag in pairs(reactor.flags) do
+    if flag == "not-rotatable" then rotatable_flag_present = true end
+  end
+  if not rotatable_flag_present then reactor.flags[#reactor.flags + 1] = "not-rotatable" end
   reactor.neighbour_connectable = nil
   reactor.neighbour_bonus = nil
   reactor.graphics_set = {
@@ -78,16 +84,12 @@ for _, level in ipairs(levels) do
     plasma_category = "stellar-plasma"
   }
   reactor.input_fluid_box = fluid_box(cold, "input", {
-    {flow_direction = "input", direction = defines.direction.west, position = {-4.5, -2.5}},
-    {flow_direction = "input", direction = defines.direction.west, position = {-4.5, 2.5}},
-    {flow_direction = "input", direction = defines.direction.east, position = {4.5, -2.5}},
-    {flow_direction = "input", direction = defines.direction.east, position = {4.5, 2.5}}
+    -- Test platform: the actual left bottom pipe opening is near cell 5.
+    {flow_direction = "input", direction = defines.direction.south, position = {-4.5, 9.5}}
   }, 2000)
   reactor.output_fluid_box = fluid_box(hot, "output", {
-    {flow_direction = "output", direction = defines.direction.north, position = {-2.5, -4.5}},
-    {flow_direction = "output", direction = defines.direction.north, position = {2.5, -4.5}},
-    {flow_direction = "output", direction = defines.direction.south, position = {-2.5, 4.5}},
-    {flow_direction = "output", direction = defines.direction.south, position = {2.5, 4.5}}
+    -- Test platform: the actual right bottom pipe opening is near cell 15.
+    {flow_direction = "output", direction = defines.direction.south, position = {4.5, 9.5}}
   }, 2000)
   reactor.energy_source = {type = "electric", usage_priority = "primary-input"}
   reactor.power_input = level.power_input

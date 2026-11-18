@@ -1,4 +1,35 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.0.5
+Date: 2026-11-17
+
+  Features:
+    - [ru] Добавлены промышленные генераторы MK1–MK4 размером 15x7.
+    - [ru] Вход пара 500 C расположен слева, выход воды 15 C — справа.
+    - [ru] Мощность составляет 2 / 10 / 50 / 250 GW; расход пара рассчитан по теплоёмкости жидкости.
+    - [ru] Добавлены рецепты из комплектов соответствующих малых турбин, предметы, технологии, локализация и GUI.
+    - [en] Added MK1–MK4 industrial generators with a 15x7 footprint.
+    - [en] 500 C steam enters on the left; 15 C water exits on the right.
+    - [en] Power outputs are 2 / 10 / 50 / 250 GW with heat-capacity-based steam usage.
+    - [en] Added recipes, items, technology unlocks, localization and GUI.
+
+  Changes:
+    - [ru] Минимальная версия Factorio Base повышена до 2.1.7 для output_fluid_box и spent_fluid.
+    - [en] Minimum Factorio Base version raised to 2.1.7 for output_fluid_box and spent_fluid.
+
+---------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------
+Version: 0.0.4
+Date: 2026-11-17
+
+  Features:
+    - [ru] Добавлена графика теплообменника 480x320 пикселей с footprint 15x10 и scale 1.0.
+    - [ru] Четыре видимых патрубка сопоставлены с Lua-координатами: два слева и два справа.
+    - [ru] На время теста точности все четыре патрубка являются входами воды.
+    - [en] Added the supplied 480x320 heat-exchanger artwork with a 15x10 footprint and scale 1.0.
+    - [en] Mapped four visible terminals to Lua coordinates, two on each side.
+    - [en] All four terminals are water inputs during the alignment test.
+
+---------------------------------------------------------------------------------------------------
 Version: 0.0.2
 Date: 2026-11-11
 
@@ -19,6 +50,8 @@ Date: 2026-11-11
     - [ru] Исправлена ошибка открытия GUI Invalid name "entity".
     - [ru] Интегрирован внешний пакет графики reactor-mk1 для реакторов MK1–MK4.
     - [ru] Добавлены состояния пустой камеры, спокойной плазмы и активной генерации с отдельным свечением катушек.
+    - [ru] Оставлены только абсолютные подключения cold plasma слева и hot plasma справа; вращение реактора запрещено.
+    - [ru] Левый патрубок реактора поднят и выведен к краю, правый вытянут к краю; Lua-конекты синхронизированы с графикой.
     - [en] Implemented four Plasma Power reactors, heaters and steam turbines.
     - [en] Added a closed hot/cold plasma loop using real pipes.
     - [en] Heaters produce 500°C steam and return cold plasma.
@@ -35,6 +68,14 @@ Date: 2026-11-11
     - [en] Fixed the Invalid name "entity" GUI opening error.
     - [en] Integrated the external reactor-mk1 graphics package for MK1–MK4 reactors.
     - [en] Added empty, idle-plasma and active-generation states with independent coil glow.
+    - [en] Kept only absolute cold-plasma input on the left and hot-plasma output on the right; reactor rotation is disabled.
+    - [en] Raised and extended the left reactor port, extended the right port, and synchronized the Lua connections with the artwork.
+    - [ru] Из исходного JPG подготовлен PNG 640x640 без пустого холста и растяжения; реактор переведён на 20x20, конекты совмещены с фактическими нижними отверстиями.
+    - [en] Prepared a 640x640 PNG from the source JPG without the empty canvas or stretching; switched the reactor to 20x20 and aligned connections with the actual bottom openings.
+    - [ru] Добавлено центральное плазменное ядро: 64 кадра 128x128, отдельная runtime-анимация поверх камеры.
+    - [en] Added a centered plasma core: 64 frames at 128x128 with a separate runtime animation over the chamber.
+    - [ru] Ядро поднято на 30 пикселей и скрывается при отсутствии топлива.
+    - [en] Raised the core by 30 pixels and hide it when no fuel is present.
 
   Changes:
     - [ru] Добавлены четыре топливные цепочки, стартовые рецепты плазмы, технологии и локализации.
