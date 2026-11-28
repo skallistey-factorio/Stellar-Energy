@@ -1,0 +1,10 @@
+Report:
+- Created folder: E:\factorio mods\Stellar-Energy\graphics\entities\reactor
+- Copied images:
+  * reactor-base-no-plasma-coils-MK2.png (from reactor-base-no-plasma-coils-MK2.jpg)
+  * reactor-base-no-plasma-coils-MK3.png (from reactor-base-no-plasma-coils-MK3.jpg)
+  * reactor-base-no-plasma-coils-MK4.png (from reactor-base-no-plasma-coils-MK4.jpg)
+- Modified file: E:\factorio mods\Stellar-Energy\prototypes\reactors\plasma-reactors.lua
+  * function structure(suffix) added suffix parameter
+  * sprite call changed to sprite("reactor-base-no-plasma-coils-" .. suffix)
+  * loop now passes suffix to structure(suffix)

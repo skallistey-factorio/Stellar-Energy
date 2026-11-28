@@ -18,6 +18,13 @@ local HEATER_WIDTH = 480
 local HEATER_HEIGHT = 320
 local HEATER_SCALE = 1.0
 
+local level_pictures = {
+  [1] = "__stellar-energy__/graphics/entities/heater/heater-1.png",
+  [2] = "__stellar-energy__/graphics/entities/heater/heater-2.png",
+  [3] = "__stellar-energy__/graphics/entities/heater/heater-3.png",
+  [4] = "__stellar-energy__/graphics/entities/heater/heater-4.png"
+}
+
 -- Pipe connection helper.
 local function pipe_connection(flow_direction, direction, position)
   return {
@@ -29,9 +36,9 @@ local function pipe_connection(flow_direction, direction, position)
   }
 end
 
-local function big_picture()
+local function big_picture(filename)
   return {
-    filename = picture,
+    filename = filename or picture,
     width = HEATER_WIDTH,
     height = HEATER_HEIGHT,
     scale = HEATER_SCALE,
@@ -188,13 +195,13 @@ for _, level in ipairs(levels) do
   -- GRAPHICS
   -- =====================================================
 
-  for _, direction in ipairs(directions) do
-    if heater.pictures[direction] then
-      heater.pictures[direction].structure = big_picture()
-      heater.pictures[direction].fire = nil
-      heater.pictures[direction].fire_glow = nil
-    end
+for _, direction in ipairs(directions) do
+  if heater.pictures[direction] then
+    heater.pictures[direction].structure = big_picture(level_pictures[level.level])
+    heater.pictures[direction].fire = nil
+    heater.pictures[direction].fire_glow = nil
   end
+end
 
   heaters[#heaters + 1] = heater
 end

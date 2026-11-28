@@ -27,18 +27,22 @@ local function sprite(filename, extra)
   return result
 end
 
-local function structure()
-  local layers = {
-    -- Temporary pipe-alignment test platform. No coils or plasma layers are
-    -- drawn in this build so the two bottom pipe ports remain unobstructed.
-    sprite("reactor-base-no-plasma-coils.png")
-  }
-  return {
-    north = {layers = table.deepcopy(layers)},
-    east = {layers = table.deepcopy(layers)},
-    south = {layers = table.deepcopy(layers)},
-    west = {layers = table.deepcopy(layers)}
-  }
+local function structure_for_level(level)
+    local sprite_filename = "reactor-base-no-plasma-coils.png"
+    if level.level == 2 then
+        sprite_filename = "reactor-base-no-plasma-coils-mk2.png"
+    elseif level.level == 3 then
+        sprite_filename = "reactor-base-no-plasma-coils-mk3.png"
+    elseif level.level == 4 then
+        sprite_filename = "reactor-base-no-plasma-coils-mk4.png"
+    end
+    local layers = { sprite(sprite_filename) }
+    return {
+        north = {layers = table.deepcopy(layers)},
+        east = {layers = table.deepcopy(layers)},
+        south = {layers = table.deepcopy(layers)},
+        west = {layers = table.deepcopy(layers)},
+    }
 end
 
 local function fluid_box(name, production_type, connections, volume)
@@ -77,7 +81,7 @@ for _, level in ipairs(levels) do
   reactor.neighbour_connectable = nil
   reactor.neighbour_bonus = nil
   reactor.graphics_set = {
-    structure = structure(),
+    structure = structure_for_level(level),
     render_layer = "object",
     default_fuel_glow_color = {0.2, 0.8, 1.0},
     use_fuel_glow_color = false,
