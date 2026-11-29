@@ -91,4 +91,82 @@ function ReactorData.get_temperature(entity)
   return entity.temperature or 0
 end
 
+-- Get fuel burning state and progress from entity burner
+function ReactorData.get_fuel_burning_state(entity)
+  if not (entity and entity.valid) then
+    return {
+      state = "unknown",
+      burning_name = nil,
+      remaining_energy = 0,
+      max_energy = 0,
+      progress = 0
+    }
+  end
+
+  local burner_ok, burner = pcall(function()
+    return entity.burner
+  end)
+
+  if not burner_ok or not burner then
+    return {
+      state = "no_burner",
+      burning_name = nil,
+      remaining_energy = 0,
+      max_energy = 0,
+      progress = 0
+    }
+  end
+
+  local currently_burning = nil
+  local burning_ok, burning = pcall(function()
+    return burner.currently_burning
+  end)
+  if burning_ok and burning then
+    currently_burning = burning
+  end
+
+  if not currently_burning then
+    return {
+      state = "waiting",
+      burning_name = nil,
+      remaining_energy = 0,
+      max_energy = 0,
+      progress = 0
+    }
+  end
+
+  local remaining_energy = 0
+  local remaining_ok, remaining = pcall(function()
+    return burner.remaining_burning_fuel
+  end)
+  if remaining_ok and type(remaining) == "number" then
+    remaining_energy = remaining
+  end
+
+  -- currently_burning is ItemIDAndQualityIDPair:
+  -- currently_burning.name is LuaItemPrototype (not string)
+  -- currently_burning.quality is LuaQualityPrototype
+  -- Get string name and fuel_value from the prototype directly
+  local item_proto = currently_burning.name
+  local item_name = nil
+  local max_energy = 0
+  if item_proto and item_proto.valid then
+    item_name = item_proto.name
+    max_energy = item_proto.fuel_value or 0
+  end
+
+  local progress = 0
+  if max_energy > 0 then
+    progress = math.max(0, math.min(1, 1 - (remaining_energy / max_energy)))
+  end
+
+  return {
+    state = "burning",
+    burning_name = item_name,
+    remaining_energy = remaining_energy,
+    max_energy = max_energy,
+    progress = progress
+  }
+end
+
 return ReactorData

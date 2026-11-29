@@ -1,2 +1,0 @@
--- Reserved for compatibility changes. Plasma Power is prototype-driven and
--- deliberately does not modify prototypes belonging to other mods.

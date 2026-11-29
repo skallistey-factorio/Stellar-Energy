@@ -1,8 +1,25 @@
-*.zip
-*.log
-*.tmp
-*.bak
-Thumbs.db
-desktop.ini
-Stellar-Energy-Documentation.md
-.DS_Store
+# ==========================================
+# Stellar Energy — repository allowlist
+# ==========================================
+
+# Ignore everything in the repository root
+/*
+
+# Keep .gitignore
+!/.gitignore
+
+# Allowed directories (including all contents)
+!/graphics/
+!/locale/
+!/prototypes/
+!/scripts/
+
+# Allowed root files
+!/changelog.txt
+!/control.lua
+!/data-final-fixes.lua
+!/data-updates.lua
+!/data.lua
+!/info.json
+!/README.md
+!/settings.lua

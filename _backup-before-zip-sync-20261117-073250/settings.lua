@@ -1,2 +1,0 @@
--- Stellar Energy 0.0.2 intentionally has no gameplay settings.
--- The Plasma Power balance is fixed and quality affects only building health.

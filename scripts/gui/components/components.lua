@@ -2,6 +2,7 @@ local Components = {}
 
 local Constants = require("scripts.gui.core.constants")
 local Utils = require("scripts.gui.core.utils")
+local ReactorData = require("scripts.gui.data_providers.reactor")
 
 function Components.create_header_bar(parent, entity, config)
   local header = parent.add{
@@ -257,6 +258,7 @@ end
 function Components.create_fuel_section(parent, entity)
   local frame_width = Constants.DEFAULT_FRAME_WIDTH - 20
 
+  -- Section: Fuel (native inventory + progress bar)
   local heading = parent.add{
     type = "flow",
     name = "se_fuel_heading",
@@ -286,55 +288,6 @@ function Components.create_fuel_section(parent, entity)
   line2.style.horizontally_stretchable = true
   line2.style.minimal_width = 60
 
-  local fuel_name = nil
-  local amount = 0
-  local capacity = 0
-  local burning_name = nil
-  local expected_fuel = Utils.expected_fuel(entity)
-
-  local inventory_ok, inventory = pcall(function()
-    return entity.get_fuel_inventory()
-  end)
-
-  if inventory_ok and inventory and inventory.valid then
-    local contents_ok, contents = pcall(function()
-      return inventory.get_contents()
-    end)
-    if contents_ok and type(contents) == "table" then
-      for _, stack in pairs(contents) do
-        if stack and type(stack.name) == "string" then
-          fuel_name = fuel_name or stack.name
-          amount = amount + (tonumber(stack.count) or 0)
-        end
-      end
-    end
-    local size = #inventory
-    local stack_size = 1
-    if fuel_name and prototypes.item[fuel_name] then
-      stack_size = prototypes.item[fuel_name].stack_size or 1
-    end
-    capacity = size * stack_size
-  end
-
-  local burner_ok, burner = pcall(function()
-    return entity.burner
-  end)
-  if burner_ok and burner then
-    local burning_ok, burning = pcall(function()
-      return burner.currently_burning
-    end)
-    if burning_ok and burning then
-      local name_ok, name = pcall(function()
-        return burning.name
-      end)
-      if name_ok and type(name) == "string" then
-        burning_name = name
-      end
-    end
-  end
-
-  if burning_name then fuel_name = burning_name end
-
   local flow = parent.add{
     type = "flow",
     name = "se_fuel_row",
@@ -343,169 +296,88 @@ function Components.create_fuel_section(parent, entity)
   flow.style.horizontal_align = "left"
   flow.style.vertically_stretchable = false
   flow.style.minimal_width = frame_width
-  flow.style.top_padding = 2
-  flow.style.bottom_padding = 2
+  flow.style.top_padding = 4
+  flow.style.bottom_padding = 4
 
-  local sprite = flow.add{
-    type = "sprite",
-    name = "se_fuel_sprite",
-    sprite = "item/" .. (fuel_name or expected_fuel),
-    visible = fuel_name ~= nil
-  }
-  sprite.style.minimal_width = 32
-  sprite.style.minimal_height = 32
-  sprite.style.maximal_width = 32
-  sprite.style.maximal_height = 32
-  sprite.style.right_padding = 4
+  -- Native fuel inventory element bound to entity.burner.inventory
+  -- Create first, then explicitly assign inventory property
+  local burner_ok, burner = pcall(function() return entity.burner end)
+  if burner_ok and burner and burner.inventory and burner.inventory.valid then
+    local inventory_element = flow.add{
+      type = "inventory",
+      name = "se_fuel_inventory",
+    }
+    -- Explicitly bind to the real burner inventory
+    inventory_element.inventory = burner.inventory
+    -- Vanilla-style fuel slot: 40x40 with proper styling
+    inventory_element.style.minimal_width = 44
+    inventory_element.style.minimal_height = 44
+    inventory_element.style.maximal_width = 44
+    inventory_element.style.maximal_height = 44
+    inventory_element.style.right_padding = 12
+  end
 
-  local info = flow.add{
-    type = "label",
-    name = "se_fuel_info",
-    caption = ""
-  }
-  info.style.minimal_width = 110
-  info.style.top_padding = 6
-  info.style.right_padding = 8
-  info.style.font_color = {r = 0.85, g = 0.85, b = 0.5}
+  -- Burn progress bar (long horizontal bar like vanilla)
+  local burning_state = ReactorData.get_fuel_burning_state(entity)
 
-  local bar = flow.add{
+  local burning_bar = flow.add{
     type = "progressbar",
-    name = "se_fuel_bar",
+    name = "se_burning_bar",
     value = 0
   }
-  bar.style.horizontally_stretchable = true
-  bar.style.minimal_width = 180
-  bar.style.maximal_width = 240
-  bar.style.top_padding = 4
-  bar.style.right_padding = 8
+  burning_bar.style.horizontally_stretchable = true
+  burning_bar.style.minimal_width = 200
+  burning_bar.style.maximal_width = 400
+  burning_bar.style.top_padding = 8
+  burning_bar.style.bottom_padding = 8
+  burning_bar.style.right_padding = 8
 
-  local burning_label = flow.add{
+  -- Progress percentage label
+  local burning_detail = flow.add{
     type = "label",
-    name = "se_fuel_burning",
+    name = "se_burning_detail",
     caption = ""
   }
-  burning_label.style.minimal_width = 140
-  burning_label.style.top_padding = 6
-  burning_label.style.font_color = {r = 0.7, g = 0.9, b = 0.5}
+  burning_detail.style.minimal_width = 60
+  burning_detail.style.top_padding = 8
+  burning_detail.style.font_color = {r = 0.85, g = 0.85, b = 0.85}
 
-  if fuel_name then
-    info.caption = {
-      "stellar-energy.gui-fuel-entry",
-      {"item-name." .. fuel_name},
-      amount,
-      Utils.format_amount(capacity)
-    }
-  else
-    info.caption = {
-      "stellar-energy.gui-fuel-entry",
-      "-",
-      amount,
-      Utils.format_amount(capacity)
-    }
-  end
-
-  Utils.set_progress(bar, amount, capacity, Constants.FLUID_COLORS.fuel)
-
-  if burning_name then
-    burning_label.caption = {"stellar-energy.gui-fuel-burning", {"item-name." .. burning_name}}
-  end
+  Components.update_fuel_burning_row(flow, burning_state)
 
   return {heading = heading, flow = flow}
 end
 
+function Components.update_fuel_burning_row(fuel_flow, burning_state)
+  if not (fuel_flow and fuel_flow.valid) then return end
+
+  local bar = fuel_flow["se_burning_bar"]
+  if bar and bar.valid then
+    local color = Constants.FLUID_COLORS.fuel
+    if burning_state.state == "burning" then
+      color = {r = 0.95, g = 0.7, b = 0.15}
+    else
+      color = {r = 0.4, g = 0.4, b = 0.4}
+    end
+    Utils.set_progress(bar, burning_state.progress, 1, color)
+  end
+
+  local detail = fuel_flow["se_burning_detail"]
+  if detail and detail.valid then
+    if burning_state.state == "burning" and burning_state.max_energy > 0 then
+      local progress_pct = math.floor(burning_state.progress * 100 + 0.5)
+      detail.caption = string.format("%d%%", progress_pct)
+    else
+      detail.caption = ""
+    end
+  end
+end
+
 function Components.update_fuel_section(parent, entity)
-  local heading = parent["se_fuel_heading"]
-  local flow = parent["se_fuel_row"]
-  if not (flow and flow.valid) then return end
-
-  local fuel_name = nil
-  local amount = 0
-  local capacity = 0
-  local burning_name = nil
-  local expected_fuel = Utils.expected_fuel(entity)
-
-  local inventory_ok, inventory = pcall(function()
-    return entity.get_fuel_inventory()
-  end)
-
-  if inventory_ok and inventory and inventory.valid then
-    local contents_ok, contents = pcall(function()
-      return inventory.get_contents()
-    end)
-    if contents_ok and type(contents) == "table" then
-      for _, stack in pairs(contents) do
-        if stack and type(stack.name) == "string" then
-          fuel_name = fuel_name or stack.name
-          amount = amount + (tonumber(stack.count) or 0)
-        end
-      end
-    end
-    local size = #inventory
-    local stack_size = 1
-    if fuel_name and prototypes.item[fuel_name] then
-      stack_size = prototypes.item[fuel_name].stack_size or 1
-    end
-    capacity = size * stack_size
-  end
-
-  local burner_ok, burner = pcall(function()
-    return entity.burner
-  end)
-  if burner_ok and burner then
-    local burning_ok, burning = pcall(function()
-      return burner.currently_burning
-    end)
-    if burning_ok and burning then
-      local name_ok, name = pcall(function()
-        return burning.name
-      end)
-      if name_ok and type(name) == "string" then
-        burning_name = name
-      end
-    end
-  end
-
-  if burning_name then fuel_name = burning_name end
-
-  local sprite = flow["se_fuel_sprite"]
-  if sprite and sprite.valid then
-    if fuel_name and prototypes.item[fuel_name] then
-      sprite.sprite = "item/" .. fuel_name
-      sprite.visible = true
-    else
-      sprite.visible = false
-    end
-  end
-
-  local info = flow["se_fuel_info"]
-  if info and info.valid then
-    if fuel_name then
-      info.caption = {
-        "stellar-energy.gui-fuel-entry",
-        {"item-name." .. fuel_name},
-        amount,
-        Utils.format_amount(capacity)
-      }
-    else
-      info.caption = {
-        "stellar-energy.gui-fuel-entry",
-        "-",
-        amount,
-        Utils.format_amount(capacity)
-      }
-    end
-  end
-
-  local bar = flow["se_fuel_bar"]
-  Utils.set_progress(bar, amount, capacity, Constants.FLUID_COLORS.fuel)
-
-  local burning_label = flow["se_fuel_burning"]
-  if burning_label and burning_label.valid then
-    if burning_name then
-      burning_label.caption = {"stellar-energy.gui-fuel-burning", {"item-name." .. burning_name}}
-    else
-      burning_label.caption = ""
-    end
+  -- Update burn progress bar (in se_fuel_row flow)
+  local fuel_flow = parent["se_fuel_row"]
+  if fuel_flow and fuel_flow.valid then
+    local burning_state = ReactorData.get_fuel_burning_state(entity)
+    Components.update_fuel_burning_row(fuel_flow, burning_state)
   end
 end
 
