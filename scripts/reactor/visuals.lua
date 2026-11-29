@@ -244,4 +244,6 @@ function visuals.register()
   end)
 end
 
+visuals.is_reactor_operating = is_reactor_operating
+
 return visuals
