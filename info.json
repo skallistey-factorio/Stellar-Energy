@@ -1,14 +1,14 @@
 {
   "name": "stellar-energy",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "title": "Stellar Energy",
   "author": "Stellar Energy Team",
   "contact": "",
-  "homepage": "",
+  "homepage": "https://github.com/skallistey-factorio/Stellar-Energy",
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1.7",
     "space-age >= 2.1.0"
   ],
-  "description": "Plasma reactors, heaters, industrial steam generators and turbines for Factorio 2.1 + Space Age."
+  "description": "Four-tier closed-loop plasma power system with reactors, heaters, fuel cells and industrial steam generators for Factorio 2.1 + Space Age."
 }
