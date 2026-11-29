@@ -1,86 +1,123 @@
-# Stellar Energy 0.0.5-dev
+# Stellar Energy 0.1.0
 
-Stellar Energy — мод для Factorio 2.1 + Space Age. В версии 0.0.5-dev сохранена рабочая ветка Plasma Power и добавлен промышленный генератор с отдельной входной и выходной трубами.
+**Stellar Energy** is a Factorio **2.1 + Space Age** mod that adds a four-tier plasma power system: plasma reactors, plasma heaters, fuel cells and industrial steam generators.
 
-## Plasma Power
+Version **0.1.0** marks the first release after completion of the core Plasma Power implementation and the transition to a unified device GUI.
 
-Энергетика работает через настоящий трубопроводный цикл:
+## Features
+
+- Four technology and equipment tiers: **MK1–MK4**.
+- Plasma reactors with tier-specific fuel categories and fuel cells.
+- Separate hot and cold plasma fluids for each tier, circulating in a closed pipe loop.
+- Plasma heaters that convert water into **500 °C steam** and return cold plasma.
+- Industrial generators that consume 500 °C steam to produce electricity and return **15 °C water**.
+- Tier-specific building graphics and icons.
+- Unified GUI for reactors, heaters and generators, showing operating state and fluid information.
+- English and Russian localization.
+
+## How Plasma Power works
+
+The power block consists of three connected fluid loops:
 
 ```text
-топливная ячейка + электрический старт
-  -> плазменный реактор
-  -> горячая плазма
-  -> плазменный нагреватель + вода
-  -> холодная плазма обратно в реактор
-  -> steam 500 °C
-  -> промышленный генератор МК1–МК4
-  -> электричество + вода 15 °C обратно в нагреватель
+Cold plasma + matching fuel cell + electrical startup power
+                         |
+                         v
+                    Plasma reactor
+                         |
+                     Hot plasma
+                         |
+                         v
+                     Plasma heater <--- Water at 15 °C
+                       |       ^
+                 Cold plasma   |
+                       |       |
+                       v       |
+                 back to reactor
+                               |
+                         Steam at 500 °C
+                               |
+                               v
+                    Industrial generator
+                               |
+                          Electricity
+                               |
+                         Water at 15 °C
+                               |
+                               +---- back to the heater
 ```
 
-Плазма циркулирует и не расходуется. Для запуска каждого уровня один раз создаётся стартовая порция холодной плазмы; далее расходуются топливные ячейки, вода и электричество реактора.
+- **Reactor:** consumes a matching fuel cell, cold plasma and electrical startup power, then outputs hot plasma.
+- **Heater:** uses hot plasma and water to produce 500 °C steam and return cold plasma to the loop.
+- **Generator:** consumes 500 °C steam to generate electricity. Its spent fluid output is water at 15 °C, which can be returned to the heater.
+- Plasma is the working fluid in a closed loop; it is not consumed like solid fuel. Fuel cells are consumed by the reactor.
 
-## Промышленный генератор
+Each tier has a separate recipe for creating the initial cold-plasma charge required to start the loop.
 
-Добавлен отдельный генератор с графикой `graphics/entities/generator/generator.png` размером 480×224 пикселя. При `scale = 1.0` footprint равен 15×7 клеток. Для каждого уровня MK1–MK4 создаётся своя сущность; она может заменить соответствующий комплект из 172 / 430 / 1 074 / 2 685 маленьких турбин. Старые турбины остаются в моде.
+## Equipment tiers
 
-Пар 500 °C входит слева через `{-7.375, 0}`. Справа через `{7.375, 0}` выходит вода 15 °C, которую можно вернуть во вход воды нагревателя. Это конденсат после снятия энергии, а не второй выход пара 500 °C.
+| Tier | Plasma temperature | Reactor electrical input | Heater thermal power | Generator output | Fuel cell energy |
+|---|---:|---:|---:|---:|---:|
+| MK1 | 12,000 °C | 25 MW | 2 GW | 2 GW | 1 GJ |
+| MK2 | 14,000 °C | 100 MW | 10 GW | 10 GW | 5 GJ |
+| MK3 | 16,000 °C | 250 MW | 50 GW | 50 GW | 25 GJ |
+| MK4 | 18,000 °C | 500 MW | 250 GW | 250 GW | 100 GJ |
 
-| Уровень | Максимальный выход генератора | Пар при 500 °C |
-|---|---:|---:|
-| MK1 | 2 GW | около 20 619 единиц/с |
-| MK2 | 10 GW | около 103 093 единиц/с |
-| MK3 | 50 GW | около 515 464 единиц/с |
-| MK4 | 250 GW | около 2 577 320 единиц/с |
+These are prototype configuration values. Actual output depends on continuous plasma, water and steam supply and on unobstructed fluid outputs.
 
-Рецепт промышленного генератора использует количество соответствующих маленьких турбин из исходного расчёта. Это сохраняет стоимость прежнего комплекта, но заменяет множество сущностей одним крупным зданием.
+### Building footprints
 
-## Четыре уровня
+| Building | Footprint |
+|---|---:|
+| Plasma reactor MK1–MK4 | 20×20 |
+| Plasma heater MK1–MK4 | 15×10 |
+| Industrial generator MK1–MK4 | 15×7 |
 
-| Уровень | Реактор | Нагреватель | Маленькая турбина | Промышленный генератор | Чистый номинал блока* |
-|---|---|---|---|---|---:|
-| MK1 | 10×10 | 15×10 | 6×6 | 15×7 | 1.975 GW |
-| MK2 | 10×10 | 15×10 | 6×6 | 15×7 | 9.900 GW |
-| MK3 | 10×10 | 15×10 | 6×6 | 15×7 | 49.750 GW |
-| MK4 | 10×10 | 15×10 | 6×6 | 15×7 | 249.500 GW |
+Buildings cannot be rotated. Plan pipe routing around the fixed connection positions: reactors connect to the cold/hot plasma loop; heaters accept water and hot plasma and output steam and cold plasma; generators accept steam and return water.
 
-\* Номинал после вычета электрического потребления реактора. Нагреватель питается горячей плазмой; его тепловая нагрузка уже учтена в плазменном балансе.
+## Device GUI
 
-Реальное количество турбин определяется потоком пара: 172 / 430 / 1 074 / 2 685 соответственно. Это не фиксированное соотношение 1:8.
+Opening a supported device displays the Stellar Energy unified GUI in place of the standard entity window.
 
-## Качество
+The interface provides:
+- Device name and current status.
+- A reason/status message when required input is missing.
+- Input and output fluid rows with icons, amounts, capacities and temperatures.
+- For reactors, the native fuel inventory slot and a fuel burn progress bar.
+- For generators, current and maximum electrical output.
+- Automatic refresh every 15 game ticks.
 
-Качество оборудования в 0.0.5-dev меняет только максимальную прочность здания. Скорость, расход топлива, температуры, потоки плазмы, производство пара и мощность одинаковы для Normal и всех доступных качеств. Мод не изменяет глобальные Quality prototypes, уровни качества, модули или маяки.
+The GUI is organized into shared components, device-specific views and data providers, allowing each device interface to evolve independently while retaining a common layout.
 
-## Графика и статусная панель
+## Technology progression
 
-- Для текущей проверки реактора используется платформа `graphics/entities/reactor/reactor-base-no-plasma-coils.png` размером 640×640 с `scale = 1.0` под footprint 20×20; поверх центра добавлено 64-кадровое плазменное ядро 128×128.
-- Реактор автоматически показывает пустую камеру, спокойную плазму или активную генерацию; четыре уровня MK1–MK4 используют один общий комплект.
-- Для теста подключения вход cold plasma находится снизу около 5-й клетки `{-5.0, 9.875}`, выход hot plasma — снизу около 15-й клетки `{5.0, 9.875}`; левый порт является входом, правый — выходом. Установка реактора запрещена к вращению.
-- Добавлены одинаковые по форме, но визуально различимые иконки горячей и холодной плазмы.
-- Теплообменник использует `graphics/entities/heater/plasma-heater.png` размером 480×320 с `scale = 1.0`, поэтому здание занимает 15×10 клеток. Четыре видимых патрубка находятся слева и справа; в тестовой версии все они являются входами воды, а вращение запрещено.
-- Для плазменной топливной ячейки используется отдельная иконка `graphics/icons/plasma-fuel-cell-mk1.png`, а не изображение реактора.
-- При открытии реактора, нагревателя или турбины рядом со стандартным интерфейсом появляется компактная панель: иконки, progressbar-ы жидкостей и топлива, количества, ёмкости, температуры, мощность, статус и причина остановки. Панель локализована на русском и английском и обновляется не каждый тик.
+- **MK1** requires Nuclear Power.
+- **MK2** requires MK1 and Space Science.
+- **MK3** requires MK2 and discovery of Vulcanus, Fulgora and Gleba.
+- **MK4** requires MK3 and discovery of Aquilo.
 
-## Требования и установка
+Each tier has its own reactor, heater, generator, fuel-cell and plasma-seed recipes. Higher tiers use advanced Space Age materials.
 
-- Factorio 2.1.x.
-- Space Age включён.
-- Дополнительные моды качества, планеты и большие сборки не требуются для запуска.
+## Requirements
 
-Графика промышленного генератора `graphics/entities/generator/generator.png` (480×224) включена в архив. Оба боковых трубных подключения выровнены по видимой оси патрубков; входной пар ограничен температурой ровно 500 °C. Выходной FluidBox возвращает воду 15 °C как отработавшую жидкость. Для выходного FluidBox и возврата отработавшей жидкости используется API Factorio 2.1.7 или новее.
+- Factorio **2.1.7 or later**.
+- **Space Age** expansion.
+- Space Age planets and technologies are used by the MK3 and MK4 progression.
 
-## Известные ограничения
+No third-party mods are required for the core mod functionality.
 
-В рабочей среде не обнаружена доступная `Factorio.exe`, поэтому фактический запуск игры, тестовое сохранение и длительный прогон в пользовательской сборке пока не выполнены. В отчёте не заявляются как пройденные проверки то, что не удалось запустить.
+## Installation
 
-Все уровни используют общую платформу и центральную 64-кадровую анимацию плазменного ядра.
+1. Download `stellar-energy_0.1.0.zip` from the repository's **Releases** section.
+2. Place the archive in Factorio's mods directory, or install it through the in-game mod portal if the release is published there.
+3. Enable **Stellar Energy** and **Space Age** in the mod list.
+4. Restart the game.
 
-## Stellar Power
+Source repository:  
+https://github.com/skallistey-factorio/Stellar-Energy
 
-Stellar Power — будущая отдельная ветка проекта: звёздные коллекторы, орбитальные передатчики, планетарные приёмники, зеркала, потери передачи, обслуживание и вспышки. Она не реализована в текущей версии, не загружается рабочими Lua-файлами и не входит в архив релиза. Полная сохранённая спецификация находится в [docs/Future-Stellar-Power.md](docs/Future-Stellar-Power.md).
+## Scope of this release
 
-## Документация
+Version 0.1.0 implements the **Plasma Power** branch.
 
-- [Plasma Power](docs/Plasma-Power.md) — схема, прототипы, баланс, качество и ограничения.
-- [Future Stellar Power](docs/Future-Stellar-Power.md) — исходная полная будущая спецификация.
-- `E:\factorio mods\reactor-mk1\` — внешний исходный пакет новой графики; он не изменяется и не включается в архив мода.
+**Stellar Power** is a separate future direction for the project. Its planned features include stellar energy collection, orbital transmission and planetary infrastructure. These systems are not implemented in this release and are not available as gameplay features.
