@@ -1,4 +1,43 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-11-29
+
+  Features:
+    - [ru] Добавлена единая система GUI для плазменных реакторов, нагревателей и промышленных генераторов.
+    - [ru] Интерфейс разделён на общие GUI-компоненты, отдельные представления устройств и поставщики данных.
+    - [ru] Добавлено отображение входных и выходных жидкостей, их количества, ёмкости и температуры.
+    - [ru] Для реактора добавлены реальный топливный инвентарь и полоса прогресса горения топлива.
+    - [ru] Для промышленного генератора добавлено отображение текущей и максимальной электрической мощности.
+    - [ru] Добавлены обновление панели устройств каждые 15 тиков, обработка открытия и закрытия GUI и переключение между устройствами.
+    - [ru] Обновлена графика и иконки оборудования MK1–MK4: нагревателей, промышленных генераторов и топливных ячеек.
+    - [en] Added a unified GUI system for plasma reactors, heaters and industrial generators.
+    - [en] Split the interface into shared GUI components, device-specific views and data providers.
+    - [en] Added input/output fluid displays with amounts, capacities and temperatures.
+    - [en] Added the reactor's native fuel inventory and fuel burn progress bar.
+    - [en] Added current and maximum electrical output information for industrial generators.
+    - [en] Added 15-tick GUI refresh, device GUI open/close handling and device switching.
+    - [en] Updated graphics and icons for MK1–MK4 heaters, industrial generators and fuel cells.
+
+  Changes:
+    - [ru] Обновлена архитектура GUI: прежняя реализация заменена общей системой устройств.
+    - [ru] Поставщики данных GUI приведены к Runtime API Factorio 2.1 для чтения состояния реактора, топлива, жидкостей и мощности.
+    - [ru] Исправлено получение данных горящего топлива через прототип предмета и вычисление прогресса с учётом его энергетической ёмкости.
+    - [ru] Для расхода плазмы реактора добавлен резервный источник значений, если Runtime API не предоставляет нужный параметр.
+    - [ru] Репозиторий очищен от резервных копий, временных отчётов, исходных графических экспериментов и вспомогательных инструментов сборки.
+    - [en] Replaced the previous GUI implementation with a shared device GUI architecture.
+    - [en] Updated GUI data providers to use the Factorio 2.1 Runtime API for reactor, fuel, fluid and power state.
+    - [en] Corrected burning-fuel data access through the item prototype and calculated burn progress using its fuel value.
+    - [en] Added a fallback for reactor plasma-throughput values when the Runtime API does not expose the required prototype setting.
+    - [en] Cleaned the repository by removing backups, temporary reports, source artwork experiments and helper build tools.
+
+  Notes:
+    - [ru] Версия 0.1.0 фиксирует завершение основной реализации Plasma Power и обновление пользовательского интерфейса.
+    - [ru] Stellar Power остаётся будущим направлением и не входит в этот релиз.
+    - [en] Version 0.1.0 marks the completed core Plasma Power implementation and the updated device interface.
+    - [en] Stellar Power remains a future project direction and is not included in this release.
+
+---------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------
 Version: 0.0.5
 Date: 2026-11-17
 
@@ -6,7 +45,7 @@ Date: 2026-11-17
     - [ru] Добавлены промышленные генераторы MK1–MK4 размером 15x7.
     - [ru] Вход пара 500 C расположен слева, выход воды 15 C — справа.
     - [ru] Мощность составляет 2 / 10 / 50 / 250 GW; расход пара рассчитан по теплоёмкости жидкости.
-    - [ru] Добавлены рецепты из комплектов соответствующих малых турбин, предметы, технологии, локализация и GUI.
+    - [ru] Добавлены рецепты, предметы, технологии, локализация и GUI.
     - [en] Added MK1–MK4 industrial generators with a 15x7 footprint.
     - [en] 500 C steam enters on the left; 15 C water exits on the right.
     - [en] Power outputs are 2 / 10 / 50 / 250 GW with heat-capacity-based steam usage.
@@ -44,38 +83,24 @@ Date: 2026-11-11
     - [ru] Обновлена многослойная графика реактора, добавлены отдельные иконки горячей и холодной плазмы.
     - [ru] Нагреватель получил четыре выровненных порта: горячая плазма слева, вода сверху, пар справа, холодная плазма снизу.
     - [ru] Добавлена двуязычная статусная панель с жидкостями, температурами, топливом, мощностью и причиной остановки.
-    - [ru] Четыре пустые панели реактора заменены компактными цистернами, трубами и техническими индикаторами.
     - [ru] Добавлена отдельная иконка твёрдой плазменной топливной ячейки.
-    - [ru] В GUI добавлены реальные progressbar-ы жидкостей и топлива и безопасные имена элементов с префиксом se_.
+    - [ru] В GUI добавлены progressbar-ы жидкостей и топлива и безопасные имена элементов с префиксом se_.
     - [ru] Исправлена ошибка открытия GUI Invalid name "entity".
     - [ru] Интегрирован внешний пакет графики reactor-mk1 для реакторов MK1–MK4.
     - [ru] Добавлены состояния пустой камеры, спокойной плазмы и активной генерации с отдельным свечением катушек.
-    - [ru] Оставлены только абсолютные подключения cold plasma слева и hot plasma справа; вращение реактора запрещено.
-    - [ru] Левый патрубок реактора поднят и выведен к краю, правый вытянут к краю; Lua-конекты синхронизированы с графикой.
-    - [en] Implemented four Plasma Power reactors, heaters and steam turbines.
-    - [en] Added a closed hot/cold plasma loop using real pipes.
-    - [en] Heaters produce 500°C steam and return cold plasma.
-    - [en] Reused layered Reactor MK1 artwork; building footprints are 10x10, 8x8 and 6x6.
-    - [en] Quality affects maximum building health only.
-    - [en] Fixed Factorio 2.1.20+ compatibility by replacing the obsolete single fuel-category field with fuel_categories.
-    - [en] Fixed Factorio 2.1 recipe compatibility by replacing category with categories.
-    - [en] Updated the layered reactor artwork and added separate hot/cold plasma icons.
-    - [en] Added four aligned heater ports: hot plasma left, water top, steam right and cold plasma bottom.
-    - [en] Added a bilingual status panel with fluids, temperatures, fuel, power and stop reason.
-    - [en] Replaced the four empty reactor panels with compact tanks, pipework and technical indicators.
-    - [en] Added a separate solid plasma fuel-cell icon.
-    - [en] Added real fluid and fuel progress bars with safe se_-prefixed GUI element names.
-    - [en] Fixed the Invalid name "entity" GUI opening error.
-    - [en] Integrated the external reactor-mk1 graphics package for MK1–MK4 reactors.
-    - [en] Added empty, idle-plasma and active-generation states with independent coil glow.
-    - [en] Kept only absolute cold-plasma input on the left and hot-plasma output on the right; reactor rotation is disabled.
-    - [en] Raised and extended the left reactor port, extended the right port, and synchronized the Lua connections with the artwork.
-    - [ru] Из исходного JPG подготовлен PNG 640x640 без пустого холста и растяжения; реактор переведён на 20x20, конекты совмещены с фактическими нижними отверстиями.
-    - [en] Prepared a 640x640 PNG from the source JPG without the empty canvas or stretching; switched the reactor to 20x20 and aligned connections with the actual bottom openings.
+    - [ru] Реактор переведён на размер 20x20; подключения синхронизированы с графикой.
     - [ru] Добавлено центральное плазменное ядро: 64 кадра 128x128, отдельная runtime-анимация поверх камеры.
-    - [en] Added a centered plasma core: 64 frames at 128x128 with a separate runtime animation over the chamber.
-    - [ru] Ядро поднято на 30 пикселей и скрывается при отсутствии топлива.
-    - [en] Raised the core by 30 pixels and hide it when no fuel is present.
+    - [en] Implemented the Plasma Power branch with four reactors, heaters and steam turbines.
+    - [en] Added a closed hot/cold plasma loop using pipes.
+    - [en] Heaters produce 500°C steam and return cold plasma.
+    - [en] Added separate hot/cold plasma icons and a solid plasma fuel-cell icon.
+    - [en] Added a bilingual status panel with fluids, temperatures, fuel, power and stop reason.
+    - [en] Added fluid and fuel progress bars with safe se_-prefixed GUI element names.
+    - [en] Fixed the Invalid name "entity" GUI opening error.
+    - [en] Integrated reactor-mk1 artwork for MK1–MK4 reactors.
+    - [en] Added empty, idle-plasma and active-generation visual states with independent coil glow.
+    - [en] Changed the reactor footprint to 20x20 and aligned its pipe connections with the artwork.
+    - [en] Added a centered 64-frame plasma core animation at 128x128.
 
   Changes:
     - [ru] Добавлены четыре топливные цепочки, стартовые рецепты плазмы, технологии и локализации.
