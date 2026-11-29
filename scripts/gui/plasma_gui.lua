@@ -1,6 +1,5 @@
 local reactor_gui = require("scripts.gui.reactor_gui")
 local heater_gui = require("scripts.gui.heater_gui")
-local turbine_gui = require("scripts.gui.generator_gui")
 local industrial_generator_gui = require("scripts.gui.industrial_generator_gui")
 local Common = require("scripts.gui.gui_common")
 
@@ -12,14 +11,12 @@ local gui = {}
 local modules = {
   reactor_gui,
   heater_gui,
-  turbine_gui,
   industrial_generator_gui
 }
 
 local modules_by_kind = {
   reactor = reactor_gui,
   heater = heater_gui,
-  turbine = turbine_gui,
   generator = industrial_generator_gui
 }
 

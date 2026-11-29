@@ -47,6 +47,14 @@ local SCALE = 1.0
 -- Image priority.
 local GRAPHICS_PRIORITY = "high"
 
+-- Generator icons: MK1-MK4
+local GENERATOR_ICONS = {
+  [1] = "__stellar-energy__/graphics/icons/generator-icon-mk1.png",
+  [2] = "__stellar-energy__/graphics/icons/generator-icon-mk2.png",
+  [3] = "__stellar-energy__/graphics/icons/generator-icon-mk3.png",
+  [4] = "__stellar-energy__/graphics/icons/generator-icon-mk4.png"
+}
+
 -- Each level has its own image.
 -- To replace an image, change its filename here.
 local GENERATOR_IMAGES = {
@@ -330,10 +338,9 @@ for _, level in ipairs(levels) do
 
   generator.name = name
 
-  generator.icon =
-    "__base__/graphics/icons/steam-turbine.png"
+  generator.icon = GENERATOR_ICONS[level.level]
 
-  generator.icon_size = 64
+  generator.icon_size = 128
 
   generator.minable = {
     mining_time = 2,

@@ -14,8 +14,13 @@ local heater_icons = {
   [4] = "__stellar-energy__/graphics/icons/heater-icon-mk4.png"
 }
 
-local turbine_icon = "__base__/graphics/icons/steam-turbine.png"
-local generator_icon = "__base__/graphics/icons/steam-turbine.png"
+-- Generator icons: MK1-MK4
+local generator_icons = {
+  [1] = "__stellar-energy__/graphics/icons/generator-icon-mk1.png",
+  [2] = "__stellar-energy__/graphics/icons/generator-icon-mk2.png",
+  [3] = "__stellar-energy__/graphics/icons/generator-icon-mk3.png",
+  [4] = "__stellar-energy__/graphics/icons/generator-icon-mk4.png"
+}
 
 local items = {}
 
@@ -46,24 +51,12 @@ for level = 1, 4 do
     stack_size = 1
   }
 
-  -- PLASMA TURBINE
-  items[#items + 1] = {
-    type = "item",
-    name = "stellar-plasma-turbine-" .. suffix,
-    icon = turbine_icon,
-    icon_size = 64,
-    subgroup = "stellar-energy",
-    order = "c[plasma-turbine]-" .. level,
-    place_result = "stellar-plasma-turbine-" .. suffix,
-    stack_size = 10
-  }
-
   -- PLASMA GENERATOR
   items[#items + 1] = {
     type = "item",
     name = "stellar-plasma-generator-" .. suffix,
-    icon = generator_icon,
-    icon_size = 64,
+    icon = generator_icons[level],
+    icon_size = 128,
     subgroup = "stellar-energy",
     order = "d[plasma-generator]-" .. level,
     place_result = "stellar-plasma-generator-" .. suffix,

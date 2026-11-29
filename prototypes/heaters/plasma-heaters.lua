@@ -2,7 +2,12 @@
 local source = data.raw.boiler and data.raw.boiler.boiler
 assert(source, "Stellar Energy requires the base boiler prototype")
 
-local icon = "__stellar-energy__/graphics/icons/plasma-heater.png"
+local heater_icons = {
+  [1] = "__stellar-energy__/graphics/icons/heater-icon-mk1.png",
+  [2] = "__stellar-energy__/graphics/icons/heater-icon-mk2.png",
+  [3] = "__stellar-energy__/graphics/icons/heater-icon-mk3.png",
+  [4] = "__stellar-energy__/graphics/icons/heater-icon-mk4.png"
+}
 local picture = "__stellar-energy__/graphics/entities/heater/plasma-heater.png"
 
 local levels = {
@@ -56,7 +61,7 @@ for _, level in ipairs(levels) do
   local heater = table.deepcopy(source)
 
   heater.name = "stellar-plasma-heater-" .. suffix
-  heater.icon = icon
+  heater.icon = heater_icons[level.level]
   heater.icon_size = 128
   heater.minable = {mining_time = 1.5, result = heater.name}
   heater.max_health = level.health

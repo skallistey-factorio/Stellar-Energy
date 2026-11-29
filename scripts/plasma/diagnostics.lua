@@ -10,7 +10,6 @@ function diagnostics.register()
         result[#result + 1] = {
           reactor = "stellar-plasma-reactor-" .. suffix,
           heater = "stellar-plasma-heater-" .. suffix,
-          turbine = "stellar-plasma-turbine-" .. suffix,
           cold = "stellar-plasma-cold-" .. suffix,
           hot = "stellar-plasma-hot-" .. suffix
         }

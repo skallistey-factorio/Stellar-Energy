@@ -1,7 +1,12 @@
 local source = data.raw["fusion-reactor"] and data.raw["fusion-reactor"]["fusion-reactor"]
 assert(source, "Stellar Energy requires the Space Age fusion-reactor prototype")
 
-local reactor_icon = "__stellar-energy__/graphics/icons/reactor.png"
+local reactor_icons = {
+  [1] = "__stellar-energy__/graphics/icons/reactor.png",
+  [2] = "__stellar-energy__/graphics/icons/reactor-MK2.png",
+  [3] = "__stellar-energy__/graphics/icons/reactor-MK3.png",
+  [4] = "__stellar-energy__/graphics/icons/reactor-MK4.png"
+}
 local graphics_path = "__stellar-energy__/graphics/entities/reactor/"
 local TEST_PLATFORM_SIZE = 640
 local TEST_PLATFORM_SCALE = 1.0
@@ -62,7 +67,7 @@ for _, level in ipairs(levels) do
   local hot = "stellar-plasma-hot-" .. suffix
   local reactor = table.deepcopy(source)
   reactor.name = "stellar-plasma-reactor-" .. suffix
-  reactor.icon = reactor_icon
+  reactor.icon = reactor_icons[level.level]
   reactor.icon_size = 128
   reactor.minable = {mining_time = 2, result = reactor.name}
   reactor.max_health = level.health
