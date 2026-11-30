@@ -5,18 +5,12 @@
 -- ============================================================
 --
 -- Each generator level uses its own graphical image.
---
--- MK1: generator-1.png
--- MK2: generator-2.png
--- MK3: generator-3.png
--- MK4: generator-4.png
---
 -- All generators are based on the vanilla steam-turbine prototype.
 --
--- IMPORTANT:
--- Graphical settings are separated from mechanical settings.
--- Changing an image does not change generator performance.
---
+-- Balance values (power, health, steam temperatures, steam energy)
+-- come from config.balance. Steam consumption is DERIVED from the
+-- configured electrical output and the steam energy constants; it is
+-- never edited independently.
 -- ============================================================
 
 
@@ -32,6 +26,8 @@ assert(
   "Stellar Energy requires the base steam-turbine prototype"
 )
 
+local balance = require("config.balance")
+
 
 -- ============================================================
 -- 2. GRAPHICS SETTINGS
@@ -44,10 +40,8 @@ local WIDTH = 480
 local HEIGHT = 224
 local SCALE = 1.0
 
--- Image priority.
 local GRAPHICS_PRIORITY = "high"
 
--- Generator icons: MK1-MK4
 local GENERATOR_ICONS = {
   [1] = "__stellar-energy__/graphics/icons/generator-icon-mk1.png",
   [2] = "__stellar-energy__/graphics/icons/generator-icon-mk2.png",
@@ -55,8 +49,6 @@ local GENERATOR_ICONS = {
   [4] = "__stellar-energy__/graphics/icons/generator-icon-mk4.png"
 }
 
--- Each level has its own image.
--- To replace an image, change its filename here.
 local GENERATOR_IMAGES = {
   [1] = "generator-1.png",
   [2] = "generator-2.png",
@@ -70,16 +62,8 @@ local GENERATOR_IMAGES = {
 -- ============================================================
 --
 -- These coordinates correspond to the existing artwork.
--- Do not change them when replacing graphics unless the
--- actual in-game pipe connections are intentionally redesigned.
---
 -- Factorio tiles: 32 x 32 pixels.
---
--- PIPE_X = 7.375
--- PIPE_Y = 0.203125
---
--- Left:  Steam input (500 C)
--- Right: Water output (15 C)
+-- Left:  Steam input.  Right: Water output.
 -- ============================================================
 
 local PIPE_X = 7.375
@@ -87,153 +71,31 @@ local PIPE_Y = 0.203125
 
 
 -- ============================================================
--- 4. STEAM ENERGY CALCULATION
+-- 4. STEAM ENERGY (from config)
 -- ============================================================
 --
--- Factorio steam:
--- 0.2 kJ per unit per degree Celsius.
---
--- Reference temperature: 15 C
--- Working temperature: 500 C
---
--- Energy per steam unit:
--- (500 - 15) * 0.2 kJ = 97 kJ
---
--- Energy per unit per tick:
--- 97 kJ * 60 ticks = 5.82 MW
---
--- This calculation determines how much steam each generator
--- consumes to produce its configured electrical output.
---
--- Changing steam temperature requires reviewing this formula.
+-- Steam energy per unit and power per unit per tick are derived in
+-- config.balance from steam temperature, reference temperature and
+-- heat capacity. Changing steam temperature in the config updates
+-- the consumption automatically.
 -- ============================================================
 
-local STEAM_REFERENCE_TEMPERATURE = 15
-local STEAM_WORKING_TEMPERATURE = 500
-local STEAM_HEAT_CAPACITY = 0.2
-
-local STEAM_ENERGY_PER_UNIT =
-  (
-    STEAM_WORKING_TEMPERATURE
-    - STEAM_REFERENCE_TEMPERATURE
-  )
-  * STEAM_HEAT_CAPACITY
-  * 1000
-
-local STEAM_POWER_PER_UNIT_PER_TICK =
-  STEAM_ENERGY_PER_UNIT * 60
+local STEAM_WORKING_TEMPERATURE = balance.steam.temperature
+local STEAM_POWER_PER_UNIT_PER_TICK = balance.steam.power_per_unit_per_tick
 
 
 -- ============================================================
--- 5. GENERATOR LEVEL SETTINGS
--- ============================================================
---
--- IMPORTANT SETTINGS FOR BALANCING:
---
--- power:
---   Maximum electrical output.
---
--- power_watts:
---   Numerical power output in watts.
---   MUST correspond to the value in power.
---
--- health:
---   Generator durability.
---
--- turbine_count:
---   Informational value. Not used in power calculations.
---
--- To balance generator performance, edit the values below.
+-- 5. GRAPHICS GENERATION
 -- ============================================================
 
-local levels = {
+local function picture_animation(index)
 
-  -- ----------------------------------------------------------
-  -- MK1
-  -- ----------------------------------------------------------
-
-  {
-    level = 1,
-
-    -- ELECTRICITY OUTPUT:
-    power = "2GW",
-    power_watts = 2000000000,
-
-    -- BUILDING HEALTH:
-    health = 4000,
-
-    turbine_count = 172
-  },
-
-
-  -- ----------------------------------------------------------
-  -- MK2
-  -- ----------------------------------------------------------
-
-  {
-    level = 2,
-
-    -- ELECTRICITY OUTPUT:
-    power = "10GW",
-    power_watts = 10000000000,
-
-    -- BUILDING HEALTH:
-    health = 5500,
-
-    turbine_count = 430
-  },
-
-
-  -- ----------------------------------------------------------
-  -- MK3
-  -- ----------------------------------------------------------
-
-  {
-    level = 3,
-
-    -- ELECTRICITY OUTPUT:
-    power = "50GW",
-    power_watts = 50000000000,
-
-    -- BUILDING HEALTH:
-    health = 7500,
-
-    turbine_count = 1074
-  },
-
-
-  -- ----------------------------------------------------------
-  -- MK4
-  -- ----------------------------------------------------------
-
-  {
-    level = 4,
-
-    -- ELECTRICITY OUTPUT:
-    power = "250GW",
-    power_watts = 250000000000,
-
-    -- BUILDING HEALTH:
-    health = 10000,
-
-    turbine_count = 2685
-  }
-
-}
-
-
--- ============================================================
--- 6. GRAPHICS GENERATION
--- ============================================================
-
-local function picture_animation(level)
-
-  local filename = GENERATOR_IMAGES[level.level]
+  local filename = GENERATOR_IMAGES[index]
 
   assert(
     filename,
     "Stellar Energy: missing generator image for MK"
-      .. tostring(level.level)
+      .. tostring(index)
   )
 
   return {
@@ -252,19 +114,13 @@ local function picture_animation(level)
 end
 
 
-local function pictures(level)
+local function pictures(index)
 
   local function direction_picture()
     return {
-      animation = picture_animation(level)
+      animation = picture_animation(index)
     }
   end
-
-  -- The artwork is fixed side-facing.
-  -- Rotation is disabled for these generators.
-  --
-  -- All directions are defined to provide a complete
-  -- graphics structure for the prototype.
 
   return {
     north = direction_picture(),
@@ -277,7 +133,7 @@ end
 
 
 -- ============================================================
--- 7. FLUID BOX GENERATION
+-- 6. FLUID BOX GENERATION
 -- ============================================================
 
 local function pipe_box(
@@ -292,7 +148,7 @@ local function pipe_box(
 
     production_type = production_type,
 
-    volume = 10000,
+    volume = balance.plasma.generator_min_buffer_volume,
 
     filter = fluid_name,
 
@@ -317,28 +173,23 @@ end
 
 
 -- ============================================================
--- 8. GENERATOR PROTOTYPE CREATION
+-- 7. GENERATOR PROTOTYPE CREATION
 -- ============================================================
 
 local generators = {}
 
-for _, level in ipairs(levels) do
+for index, suffix in ipairs(balance.level_order) do
 
-  local suffix = "mk" .. level.level
+  local level = balance.generators[suffix]
 
   local name =
     "stellar-plasma-generator-" .. suffix
-
-
-  -- ----------------------------------------------------------
-  -- Create prototype from vanilla steam turbine.
-  -- ----------------------------------------------------------
 
   local generator = table.deepcopy(source)
 
   generator.name = name
 
-  generator.icon = GENERATOR_ICONS[level.level]
+  generator.icon = GENERATOR_ICONS[index]
 
   generator.icon_size = 128
 
@@ -349,14 +200,7 @@ for _, level in ipairs(levels) do
 
   generator.max_health = level.health
 
-
-  -- ----------------------------------------------------------
-  -- BUILDING GEOMETRY
-  -- ----------------------------------------------------------
-  --
-  -- 15 x 7 tiles.
-  -- These values must remain unchanged when changing graphics.
-  -- ----------------------------------------------------------
+  -- BUILDING GEOMETRY (15 x 7 tiles, fixed).
 
   generator.collision_box = {
     {-7.4, -3.4},
@@ -374,10 +218,7 @@ for _, level in ipairs(levels) do
   generator.fast_replaceable_group =
     "stellar-plasma-generator"
 
-
-  -- ----------------------------------------------------------
-  -- ROTATION
-  -- ----------------------------------------------------------
+  -- ROTATION (disabled).
 
   generator.flags =
     table.deepcopy(generator.flags or {})
@@ -400,46 +241,15 @@ for _, level in ipairs(levels) do
 
   generator.two_direction_only = false
 
-
-  -- ----------------------------------------------------------
-  -- GRAPHICS
-  -- ----------------------------------------------------------
-  --
-  -- Each level receives its own PNG.
-  --
-  -- MK1 -> generator-1.png
-  -- MK2 -> generator-2.png
-  -- MK3 -> generator-3.png
-  -- MK4 -> generator-4.png
-  --
-  -- To change graphics dimensions, edit WIDTH, HEIGHT,
-  -- and SCALE in section 2.
-  -- ----------------------------------------------------------
+  -- GRAPHICS.
 
   generator.show_fluid_visualization_when_in_cursor = true
 
   generator.water_reflection = nil
 
-  generator.pictures = pictures(level)
+  generator.pictures = pictures(index)
 
-
-  -- ==========================================================
-  -- 9. STEAM INPUT
-  -- ==========================================================
-  --
-  -- STEAM CONSUMPTION SETTINGS:
-  --
-  -- The actual consumption is calculated in section 10
-  -- using power_watts and steam temperature.
-  --
-  -- To change the input fluid, temperature or connection,
-  -- edit the relevant settings here.
-  --
-  -- Input:
-  --   Fluid: steam
-  --   Temperature: 500 C
-  --   Position: left side
-  -- ==========================================================
+  -- STEAM INPUT (left side).
 
   generator.fluid_box = pipe_box(
     "input",
@@ -449,23 +259,7 @@ for _, level in ipairs(levels) do
     -PIPE_X
   )
 
-
-  -- ==========================================================
-  -- 10. WATER OUTPUT
-  -- ==========================================================
-  --
-  -- SPENT FLUID SETTINGS:
-  --
-  -- Exhaust steam is condensed into water.
-  --
-  -- Output:
-  --   Fluid: water
-  --   Temperature: 15 C
-  --   Position: right side
-  --
-  -- To change the returned fluid or its temperature,
-  -- edit spent_fluid below.
-  -- ==========================================================
+  -- WATER OUTPUT (right side, 15 C).
 
   generator.output_fluid_box = pipe_box(
     "output",
@@ -478,33 +272,21 @@ for _, level in ipairs(levels) do
   generator.spent_fluid = {
     name = "water",
     amount = 1,
-    temperature = 15
+    temperature = balance.water.temperature
   }
 
-
   -- ==========================================================
-  -- 11. STEAM CONSUMPTION / ELECTRICITY OUTPUT
+  -- STEAM CONSUMPTION / ELECTRICITY OUTPUT
   -- ==========================================================
   --
-  -- IMPORTANT BALANCING SECTION.
+  -- ELECTRICITY OUTPUT: level.power (string) and level.power_watts
+  --   (derived in config.balance).
   --
-  -- ELECTRICITY OUTPUT:
-  --   Controlled by level.power and level.power_watts.
-  --
-  -- STEAM CONSUMPTION:
-  --   Automatically calculated from power_watts and
-  --   STEAM_POWER_PER_UNIT_PER_TICK.
-  --
-  -- Increasing electrical output also increases steam demand.
-  --
-  -- Do not edit fluid_usage_per_tick manually unless you
-  -- intentionally want to change the energy balance.
-  --
-  -- FORMULA:
+  -- STEAM CONSUMPTION: derived from power_watts and the steam
+  --   energy per unit per tick. Increasing output raises demand.
   --
   -- fluid_usage_per_tick =
   --   electrical_output_watts / steam_power_per_unit_per_tick
-  --
   -- ==========================================================
 
   generator.fluid_usage_per_tick =
@@ -512,16 +294,7 @@ for _, level in ipairs(levels) do
 
   generator.max_power_output = level.power
 
-
-  -- ==========================================================
-  -- 12. TEMPERATURE SETTINGS
-  -- ==========================================================
-  --
-  -- Required steam temperature: 500 C.
-  --
-  -- To change the operating temperature, also review
-  -- the steam energy calculation in section 4.
-  -- ==========================================================
+  -- TEMPERATURE SETTINGS (from config).
 
   generator.maximum_temperature = STEAM_WORKING_TEMPERATURE
 
@@ -531,10 +304,7 @@ for _, level in ipairs(levels) do
   generator.maximum_input_temperature =
     STEAM_WORKING_TEMPERATURE
 
-
-  -- ==========================================================
-  -- 13. EFFICIENCY AND FLUID BEHAVIOUR
-  -- ==========================================================
+  -- EFFICIENCY AND FLUID BEHAVIOUR.
 
   generator.effectivity = 1
 
@@ -544,30 +314,16 @@ for _, level in ipairs(levels) do
 
   generator.destroy_non_fuel_fluid = false
 
-
-  -- ==========================================================
-  -- 14. FLUID BUFFER CAPACITY
-  -- ==========================================================
-  --
-  -- Buffer holds approximately 10 ticks of full-rate
-  -- fluid consumption, with a minimum volume of 10000.
-  --
-  -- This is calculated automatically.
-  -- ==========================================================
+  -- FLUID BUFFER CAPACITY (derived).
 
   local fluid_volume = math.max(
-    10000,
-    math.ceil(generator.fluid_usage_per_tick * 10)
+    balance.plasma.generator_min_buffer_volume,
+    math.ceil(generator.fluid_usage_per_tick * balance.plasma.generator_buffer_ticks)
   )
 
   generator.fluid_box.volume = fluid_volume
 
   generator.output_fluid_box.volume = fluid_volume
-
-
-  -- ----------------------------------------------------------
-  -- Add completed generator prototype.
-  -- ----------------------------------------------------------
 
   generators[#generators + 1] = generator
 
@@ -575,11 +331,7 @@ end
 
 
 -- ============================================================
--- 15. REGISTER GENERATORS
+-- 8. REGISTER GENERATORS
 -- ============================================================
 
 data:extend(generators)
-
--- ============================================================
--- END OF STELLAR ENERGY GENERATORS
--- ============================================================

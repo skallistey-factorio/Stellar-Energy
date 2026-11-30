@@ -6,99 +6,41 @@ local technology_icons = {
   [4] = "__stellar-energy__/graphics/icons/reactor-MK4.png"
 }
 
-local techs = {
-  {
-    level = 1,
-    name = "stellar-plasma-mk1",
-    prerequisites = {"nuclear-power"},
-    count = 1000,
-    time = 30,
-    ingredients = {
-      {"automation-science-pack", 1},
-      {"logistic-science-pack", 1},
-      {"military-science-pack", 1},
-      {"chemical-science-pack", 1},
-      {"production-science-pack", 1},
-      {"utility-science-pack", 1}
-    }
+local balance = require("config.balance")
+
+-- Unlock / dependency sequence stays here so progression order is
+-- explicit. Science pack counts, research time and pack composition
+-- come from config.balance.technologies.
+local prerequisites = {
+  mk1 = {"nuclear-power"},
+  mk2 = {"stellar-plasma-mk1", "space-science-pack"},
+  mk3 = {
+    "stellar-plasma-mk2",
+    "planet-discovery-vulcanus",
+    "planet-discovery-fulgora",
+    "planet-discovery-gleba"
   },
-  {
-    level = 2,
-    name = "stellar-plasma-mk2",
-    prerequisites = {"stellar-plasma-mk1", "space-science-pack"},
-    count = 1500,
-    time = 45,
-    ingredients = {
-      {"automation-science-pack", 1},
-      {"logistic-science-pack", 1},
-      {"chemical-science-pack", 1},
-      {"production-science-pack", 1},
-      {"utility-science-pack", 1},
-      {"space-science-pack", 1}
-    }
-  },
-  {
-    level = 3,
-    name = "stellar-plasma-mk3",
-    prerequisites = {
-      "stellar-plasma-mk2",
-      "planet-discovery-vulcanus",
-      "planet-discovery-fulgora",
-      "planet-discovery-gleba"
-    },
-    count = 2500,
-    time = 60,
-    ingredients = {
-      {"automation-science-pack", 1},
-      {"logistic-science-pack", 1},
-      {"chemical-science-pack", 1},
-      {"production-science-pack", 1},
-      {"utility-science-pack", 1},
-      {"space-science-pack", 1},
-      {"metallurgic-science-pack", 1},
-      {"electromagnetic-science-pack", 1},
-      {"agricultural-science-pack", 1}
-    }
-  },
-  {
-    level = 4,
-    name = "stellar-plasma-mk4",
-    prerequisites = {
-      "stellar-plasma-mk3",
-      "planet-discovery-aquilo"
-    },
-    count = 4000,
-    time = 60,
-    ingredients = {
-      {"automation-science-pack", 1},
-      {"logistic-science-pack", 1},
-      {"chemical-science-pack", 1},
-      {"production-science-pack", 1},
-      {"utility-science-pack", 1},
-      {"space-science-pack", 1},
-      {"metallurgic-science-pack", 1},
-      {"electromagnetic-science-pack", 1},
-      {"agricultural-science-pack", 1},
-      {"cryogenic-science-pack", 1}
-    }
+  mk4 = {
+    "stellar-plasma-mk3",
+    "planet-discovery-aquilo"
   }
 }
 
 local technologies = {}
 
-for _, tech in ipairs(techs) do
-  local suffix = "mk" .. tech.level
+for index, suffix in ipairs(balance.level_order) do
+  local config = balance.technologies[suffix]
 
   technologies[#technologies + 1] = {
     type = "technology",
-    name = tech.name,
+    name = "stellar-plasma-" .. suffix,
 
     -- Индивидуальная иконка технологии по уровню MK1-MK4
-    icon = technology_icons[tech.level],
+    icon = technology_icons[index],
     icon_size = 128,
 
-    order = "z[stellar-energy]-" .. tech.level,
-    prerequisites = tech.prerequisites,
+    order = "z[stellar-energy]-" .. index,
+    prerequisites = prerequisites[suffix],
 
     effects = {
       {type = "unlock-recipe", recipe = "stellar-plasma-reactor-" .. suffix},
@@ -109,9 +51,9 @@ for _, tech in ipairs(techs) do
     },
 
     unit = {
-      count = tech.count,
-      ingredients = tech.ingredients,
-      time = tech.time
+      count = config.count,
+      ingredients = config.ingredients,
+      time = config.time
     }
   }
 end

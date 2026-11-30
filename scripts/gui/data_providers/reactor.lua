@@ -1,5 +1,8 @@
 local ReactorData = {}
 
+local balance = require("config.balance")
+local Utils = require("scripts.gui.core.utils")
+
 -- Check if reactor is operating (cold plasma + fuel burning + working status)
 function ReactorData.get_reactor_state(entity)
   if not (entity and entity.valid) then
@@ -42,21 +45,19 @@ function ReactorData.get_reactor_state(entity)
   return true, "working"
 end
 
--- Get reactor power input from config
+-- Get reactor power input from the central config.
 function ReactorData.get_power_input(entity_name)
-  local power_map = {
-    ["stellar-plasma-reactor-mk1"] = "25 MW",
-    ["stellar-plasma-reactor-mk2"] = "100 MW",
-    ["stellar-plasma-reactor-mk3"] = "250 MW",
-    ["stellar-plasma-reactor-mk4"] = "500 MW"
-  }
-  return power_map[entity_name] or "-"
+  local suffix = tostring(entity_name):match("(mk[1-4])$")
+  if not suffix then return "-" end
+  local level = balance.reactors[suffix]
+  if not level then return "-" end
+  return Utils.format_power_text(level.power_input)
 end
 
 -- Get max fluid usage per tick from prototype.
 -- LuaEntityPrototype does not expose max_fluid_usage in Factorio 2.1 Runtime API
 -- (it is a prototype-definition field only). Try the runtime method first;
--- fall back to the mod's reactor configuration (prototypes/reactors/plasma-reactors.lua).
+-- fall back to the mod's central configuration (config.balance).
 -- The method is called without arguments: passing a LuaEntityPrototype as the first
 -- argument is interpreted as a quality identifier and raises
 -- "Invalid QualityID: expected LuaQualityPrototype or string." in Factorio 2.1.
@@ -70,15 +71,12 @@ function ReactorData.get_max_fluid_usage(prototype)
     end
   end
 
-  -- Fallback: Stellar Energy reactor configuration, mirrored from
-  -- prototypes/reactors/plasma-reactors.lua (levels[].max_fluid_usage).
-  local config = {
-    ["stellar-plasma-reactor-mk1"] = 0.2845,
-    ["stellar-plasma-reactor-mk2"] = 1.2200,
-    ["stellar-plasma-reactor-mk3"] = 5.3420,
-    ["stellar-plasma-reactor-mk4"] = 23.7200
-  }
-  return config[prototype.name]
+  -- Fallback: Stellar Energy reactor configuration (config.balance),
+  -- keyed by tier. Uses the shared per-tier plasma throughput.
+  local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
+  if not suffix then return nil end
+  local tier = balance.tiers[suffix]
+  return tier and tier.plasma_usage or nil
 end
 
 -- Get target temperature from prototype

@@ -1,6 +1,7 @@
-
 local source = data.raw.boiler and data.raw.boiler.boiler
 assert(source, "Stellar Energy requires the base boiler prototype")
+
+local balance = require("config.balance")
 
 local heater_icons = {
   [1] = "__stellar-energy__/graphics/icons/heater-icon-mk1.png",
@@ -9,13 +10,6 @@ local heater_icons = {
   [4] = "__stellar-energy__/graphics/icons/heater-icon-mk4.png"
 }
 local picture = "__stellar-energy__/graphics/entities/heater/plasma-heater.png"
-
-local levels = {
-  { level = 1, power = "2GW", hot_temperature = 12000, plasma_per_tick = 0.2845, health = 4000 },
-  { level = 2, power = "10GW", hot_temperature = 14000, plasma_per_tick = 1.2200, health = 5500 },
-  { level = 3, power = "50GW", hot_temperature = 16000, plasma_per_tick = 5.3420, health = 7500 },
-  { level = 4, power = "250GW", hot_temperature = 18000, plasma_per_tick = 23.7200, health = 10000 }
-}
 
 local directions = {"north", "east", "south", "west"}
 
@@ -53,15 +47,16 @@ end
 
 local heaters = {}
 
-for _, level in ipairs(levels) do
-  local suffix = "mk" .. level.level
+for index, suffix in ipairs(balance.level_order) do
+  local level = balance.heaters[suffix]
+  local tier = balance.tiers[suffix]
   local hot = "stellar-plasma-hot-" .. suffix
   local cold = "stellar-plasma-cold-" .. suffix
 
   local heater = table.deepcopy(source)
 
   heater.name = "stellar-plasma-heater-" .. suffix
-  heater.icon = heater_icons[level.level]
+  heater.icon = heater_icons[index]
   heater.icon_size = 128
   heater.minable = {mining_time = 1.5, result = heater.name}
   heater.max_health = level.health
@@ -97,7 +92,7 @@ for _, level in ipairs(levels) do
 
   heater.fluid_box = {
     production_type = "input",
-    volume = 10000,
+    volume = balance.plasma.heater_buffer_volume,
     filter = "water",
     pipe_connections = pipe_connection(
       "input",
@@ -115,7 +110,7 @@ for _, level in ipairs(levels) do
 
   heater.output_fluid_box = {
     production_type = "output",
-    volume = 10000,
+    volume = balance.plasma.heater_buffer_volume,
     filter = "steam",
     pipe_connections = pipe_connection(
       "output",
@@ -137,7 +132,7 @@ for _, level in ipairs(levels) do
 
     fluid_box = {
       type = "input",
-      volume = 10000,
+      volume = balance.plasma.heater_buffer_volume,
       filter = hot,
       pipe_connections = pipe_connection(
         "input",
@@ -151,7 +146,7 @@ for _, level in ipairs(levels) do
     -- Moved 10 pixels upward.
 
     output_fluid_box = {
-      volume = 10000,
+      volume = balance.plasma.heater_buffer_volume,
       filter = cold,
       pipe_connections = pipe_connection(
         "output",
@@ -165,15 +160,15 @@ for _, level in ipairs(levels) do
     scale_fluid_usage = true,
     destroy_non_fuel_fluid = false,
 
-    minimum_input_temperature = level.hot_temperature - 500,
-    maximum_input_temperature = level.hot_temperature,
+    minimum_input_temperature = tier.temperature - balance.plasma.temperature_margin,
+    maximum_input_temperature = tier.temperature,
 
-    fluid_usage_per_tick = level.plasma_per_tick,
+    fluid_usage_per_tick = tier.plasma_usage,
 
     spent_fluid = {
       name = cold,
       amount = 1,
-      temperature = 300
+      temperature = balance.plasma.cold_temperature
     }
   }
 
@@ -184,10 +179,10 @@ for _, level in ipairs(levels) do
   heater.energy_consumption = level.power
 
   heater.mode = "output-to-separate-pipe"
-  heater.target_temperature = 500
+  heater.target_temperature = balance.steam.temperature
 
-  heater.minimum_input_temperature = 15
-  heater.maximum_input_temperature = 100
+  heater.minimum_input_temperature = balance.water.temperature
+  heater.maximum_input_temperature = balance.water.heater_max_input
 
   heater.burning_cooldown = 0
 
@@ -202,7 +197,7 @@ for _, level in ipairs(levels) do
 
 for _, direction in ipairs(directions) do
   if heater.pictures[direction] then
-    heater.pictures[direction].structure = big_picture(level_pictures[level.level])
+    heater.pictures[direction].structure = big_picture(level_pictures[index])
     heater.pictures[direction].fire = nil
     heater.pictures[direction].fire_glow = nil
   end

@@ -1,6 +1,8 @@
 local source = data.raw["fusion-reactor"] and data.raw["fusion-reactor"]["fusion-reactor"]
 assert(source, "Stellar Energy requires the Space Age fusion-reactor prototype")
 
+local balance = require("config.balance")
+
 local reactor_icons = {
   [1] = "__stellar-energy__/graphics/icons/reactor.png",
   [2] = "__stellar-energy__/graphics/icons/reactor-MK2.png",
@@ -10,13 +12,6 @@ local reactor_icons = {
 local graphics_path = "__stellar-energy__/graphics/entities/reactor/"
 local TEST_PLATFORM_SIZE = 640
 local TEST_PLATFORM_SCALE = 1.0
-
-local levels = {
-  { level = 1, max_temperature = 12000, power_input = "25MW", fuel = "stellar-plasma-fuel-mk1", fuel_categories = {"stellar-fusion-mk1"}, max_fluid_usage = 0.2845, health = 5000 },
-  { level = 2, max_temperature = 14000, power_input = "100MW", fuel = "stellar-plasma-fuel-mk2", fuel_categories = {"stellar-fusion-mk2"}, max_fluid_usage = 1.2200, health = 6500 },
-  { level = 3, max_temperature = 16000, power_input = "250MW", fuel = "stellar-plasma-fuel-mk3", fuel_categories = {"stellar-fusion-mk3"}, max_fluid_usage = 5.3420, health = 8500 },
-  { level = 4, max_temperature = 18000, power_input = "500MW", fuel = "stellar-plasma-fuel-mk4", fuel_categories = {"stellar-fusion-mk4"}, max_fluid_usage = 23.7200, health = 11000 }
-}
 
 local function sprite(filename, extra)
   local result = {
@@ -61,13 +56,14 @@ local function fluid_box(name, production_type, connections, volume)
 end
 
 local reactors = {}
-for _, level in ipairs(levels) do
-  local suffix = "mk" .. level.level
+for index, suffix in ipairs(balance.level_order) do
+  local level = balance.reactors[suffix]
+  local tier = balance.tiers[suffix]
   local cold = "stellar-plasma-cold-" .. suffix
   local hot = "stellar-plasma-hot-" .. suffix
   local reactor = table.deepcopy(source)
   reactor.name = "stellar-plasma-reactor-" .. suffix
-  reactor.icon = reactor_icons[level.level]
+  reactor.icon = reactor_icons[index]
   reactor.icon_size = 128
   reactor.minable = {mining_time = 2, result = reactor.name}
   reactor.max_health = level.health
@@ -86,7 +82,7 @@ for _, level in ipairs(levels) do
   reactor.neighbour_connectable = nil
   reactor.neighbour_bonus = nil
   reactor.graphics_set = {
-    structure = structure_for_level(level),
+    structure = structure_for_level({level = index}),
     render_layer = "object",
     default_fuel_glow_color = {0.2, 0.8, 1.0},
     use_fuel_glow_color = false,
@@ -95,25 +91,25 @@ for _, level in ipairs(levels) do
   reactor.input_fluid_box = fluid_box(cold, "input", {
     -- Test platform: the actual left bottom pipe opening is near cell 5.
     {flow_direction = "input", direction = defines.direction.south, position = {-4.5, 9.5}}
-  }, 2000)
+  }, balance.plasma.reactor_buffer_volume)
   reactor.output_fluid_box = fluid_box(hot, "output", {
     -- Test platform: the actual right bottom pipe opening is near cell 15.
     {flow_direction = "output", direction = defines.direction.south, position = {4.5, 9.5}}
-  }, 2000)
+  }, balance.plasma.reactor_buffer_volume)
   reactor.energy_source = {type = "electric", usage_priority = "primary-input"}
   reactor.power_input = level.power_input
-  reactor.max_fluid_usage = level.max_fluid_usage
+  reactor.max_fluid_usage = tier.plasma_usage
   reactor.burner = {
     type = "burner",
-    fuel_categories = level.fuel_categories,
+    fuel_categories = {"stellar-fusion-" .. suffix},
     effectivity = 1,
     fuel_inventory_size = 1,
     emissions_per_minute = {pollution = 0},
     light_flicker = {color = {0.1, 0.7, 1.0}, minimum_intensity = 0, maximum_intensity = 0.12}
   }
-  reactor.minimum_input_temperature = 300
-  reactor.target_temperature = level.max_temperature
-  reactor.maximum_input_temperature = 300
+  reactor.minimum_input_temperature = balance.plasma.cold_temperature
+  reactor.target_temperature = tier.temperature
+  reactor.maximum_input_temperature = balance.plasma.cold_temperature
   reactor.water_reflection = nil
   reactors[#reactors + 1] = reactor
 end

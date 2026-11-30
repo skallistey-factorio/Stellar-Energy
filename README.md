@@ -106,6 +106,73 @@ Each tier has its own reactor, heater, generator, fuel-cell and plasma-seed reci
 
 No third-party mods are required for the core mod functionality.
 
+## Balance configuration
+
+All gameplay balance numbers live in a single file:
+
+```text
+config/balance.lua
+```
+
+Prototype files and the runtime GUI read their values from this file, so you can retune power, health, temperatures, resource costs, fuel values and research costs by editing **one** file instead of searching the whole project.
+
+The file returns one Lua table and is loaded with:
+
+```lua
+local balance = require("config.balance")
+```
+
+### What you can change
+
+| Section | What it controls |
+|---|---|
+| `steam` | Steam working temperature, reference temperature, heat capacity (drives the steam energy calculation). |
+| `water` | Water temperature and maximum heater water input temperature. |
+| `plasma` | Cold/default plasma temperature, temperature margin, heat capacity, fluid buffer volumes. |
+| `tiers` | Per-tier plasma temperature and plasma throughput (shared by reactor, heater and fluids of that tier). |
+| `reactors` | Reactor electrical input and health (MK1–MK4). |
+| `heaters` | Heater thermal power and health (MK1–MK4). |
+| `generators` | Generator electrical output, health and (informational) turbine count (MK1–MK4). |
+| `fuel` | Fuel cell energy value, stack size and multipliers (MK1–MK4). |
+| `recipes` | Ingredient amounts, product amounts and craft times for every recipe (MK1–MK4). |
+| `technologies` | Science pack counts, research time and pack composition (MK1–MK4). |
+| `fluids` | Reserved for future per-fluid overrides; temperatures and heat capacity come from `plasma`/`tiers`. |
+
+Values marked **DERIVED** at the bottom of the file (steam energy per unit, generator `power_watts`) are computed automatically. Do not edit them by hand.
+
+### Example: change a generator's output
+
+Generator steam consumption is derived from its electrical output, so you only edit the power. Change the MK1 generator from 2 GW to 4 GW:
+
+```lua
+-- config/balance.lua
+generators = {
+  mk1 = { power = "4GW", health = 4000, turbine_count = 172 },
+  -- ...
+},
+```
+
+Steam use per tick updates automatically (roughly `power_watts / 5_820_000`). Keep `power` and the derived `power_watts` consistent — never set `power_watts` by hand.
+
+### Example: change plasma throughput
+
+Reactor and heater plasma throughput for a tier come from the shared `tiers` table, so changing it once updates both the reactor and the heater of that tier:
+
+```lua
+-- config/balance.lua
+tiers = {
+  mk1 = { temperature = 12000, plasma_usage = 0.5000 }, -- was 0.2845
+  -- ...
+},
+```
+
+### Related parameters that must stay consistent
+
+- **Steam side:** `steam.temperature` feeds both the heater steam output and the generator energy calculation. If you change it, the generator steam demand recalculates automatically.
+- **Plasma side:** `tiers[].temperature` drives the reactor target temperature, the heater hot-plasma temperature and the hot/cold fluid `max_temperature`. `plasma.temperature_margin` sets the hot-fluid `gas_temperature` and the heater minimum plasma input temperature.
+- **Power strings:** `power` / `power_input` are Factorio energy strings (`"25MW"`, `"2GW"`, `"1GJ"`). `power_watts` is parsed from `power`; edit the string, not the watts.
+- **Fuel:** a fuel cell's `value` and the reactor `fuel_categories` are linked by tier; changing a tier's fuel value does not change which reactor accepts it.
+
 ## Installation
 
 1. Download `stellar-energy_0.1.0.zip` from the repository's **Releases** section.

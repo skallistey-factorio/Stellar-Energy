@@ -4,6 +4,7 @@ local Constants = require("scripts.gui.core.constants")
 local Utils = require("scripts.gui.core.utils")
 local Components = require("scripts.gui.components.components")
 local ReactorData = require("scripts.gui.data_providers.reactor")
+local balance = require("config.balance")
 
 ReactorDevice.kind = "reactor"
 ReactorDevice.entity_type = "fusion-reactor"
@@ -25,12 +26,12 @@ ReactorDevice.fluid_specs = {
 }
 
 ReactorDevice.power_mode = "reactor"
-ReactorDevice.reactor_power = {
-  ["stellar-plasma-reactor-mk1"] = "25 MW",
-  ["stellar-plasma-reactor-mk2"] = "100 MW",
-  ["stellar-plasma-reactor-mk3"] = "250 MW",
-  ["stellar-plasma-reactor-mk4"] = "500 MW"
-}
+-- Reactor power input display strings, built from the central config.
+ReactorDevice.reactor_power = {}
+for _, suffix in ipairs(balance.level_order) do
+  ReactorDevice.reactor_power["stellar-plasma-reactor-" .. suffix] =
+    Utils.format_power_text(balance.reactors[suffix].power_input)
+end
 
 ReactorDevice.show_temperature = false
 ReactorDevice.temperature_specs = {

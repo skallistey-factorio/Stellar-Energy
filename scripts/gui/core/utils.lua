@@ -17,6 +17,13 @@ function Utils.format_temperature(value)
   return string.format("%.0f °C", value)
 end
 
+-- Formats a Factorio energy string for display by inserting a space
+-- between the number and the unit, e.g. "25MW" -> "25 MW".
+function Utils.format_power_text(text)
+  if type(text) ~= "string" then return "-" end
+  return (text:gsub("([%d%.])([a-zA-Z])", "%1 %2"))
+end
+
 function Utils.format_watts(watts)
   if type(watts) ~= "number" then return "-" end
   local abs = math.abs(watts)
