@@ -9,6 +9,7 @@
 !/.gitignore
 
 # Allowed directories (including all contents)
+!/config/
 !/graphics/
 !/locale/
 !/prototypes/

@@ -1,0 +1,574 @@
+-- ============================================================
+-- STELLAR ENERGY - CENTRAL BALANCE CONFIGURATION
+-- Factorio 2.1 + Space Age
+-- ============================================================
+--
+-- This is the single source of truth for every gameplay balance
+-- number in Stellar Energy. Prototype files (reactors, heaters,
+-- generators, fuel, recipes, technologies, fluids) and the runtime
+-- GUI scripts read their values from here instead of hard-coding
+-- them.
+--
+-- HOW TO USE:
+--   local balance = require("config.balance")
+--
+-- EDITING RULES:
+--   * Change a value here once; every prototype that uses it updates.
+--   * Values shared between categories live in the SHARED sections
+--     (steam / water / plasma / tiers) and are referenced, never
+--     duplicated per level.
+--   * Derived values (marked "DERIVED") are computed automatically at
+--     the bottom of this file. Do NOT edit them by hand.
+--   * Keep the MK1-MK4 sub-tables complete when adding a tier.
+--
+-- UNITS are documented next to every value.
+-- ============================================================
+
+
+-- ============================================================
+-- 1. SHARED PHYSICAL CONSTANTS
+-- ============================================================
+--
+-- These describe the working fluids and are reused by several
+-- prototype categories. They are defined once to avoid drift.
+-- ============================================================
+
+local balance = {
+
+  -- ----------------------------------------------------------
+  -- STEAM
+  -- Used by: plasma heaters (steam output) and industrial
+  -- generators (steam input / energy calculation).
+  -- ----------------------------------------------------------
+  steam = {
+    -- Operating steam temperature in degrees Celsius.
+    -- Affects: heater.target_temperature, generator maximum/
+    -- minimum/maximum input temperature, and the steam energy
+    -- calculation below.
+    temperature = 500,
+
+    -- Reference temperature (degrees Celsius) for the Factorio
+    -- steam energy formula. 15 C is the vanilla reference.
+    -- Affects: steam energy per unit (derived).
+    reference_temperature = 15,
+
+    -- Heat capacity of steam in kJ per unit per degree Celsius.
+    -- Factorio steam is 0.2 kJ/unit/C.
+    -- Affects: steam energy per unit (derived).
+    heat_capacity = 0.2,
+  },
+
+  -- ----------------------------------------------------------
+  -- WATER
+  -- Used by: plasma heaters (water input) and industrial
+  -- generators (spent water output).
+  -- ----------------------------------------------------------
+  water = {
+    -- Water temperature in degrees Celsius.
+    -- Affects: generator spent_fluid.temperature (returned water),
+    -- heater water minimum_input_temperature, and the steam
+    -- reference temperature above.
+    temperature = 15,
+
+    -- Maximum water input temperature accepted by a heater (°C).
+    -- Affects: heater.maximum_input_temperature.
+    heater_max_input = 100,
+  },
+
+  -- ----------------------------------------------------------
+  -- PLASMA (working fluid, shared by reactors/heaters/fluids)
+  -- ----------------------------------------------------------
+  plasma = {
+    -- Default / cold plasma temperature in degrees Celsius.
+    -- Affects: cold & hot fluid default_temperature, reactor
+    -- minimum/maximum input temperature, heater spent (returned)
+    -- plasma temperature.
+    cold_temperature = 300,
+
+    -- Temperature margin (°C) below a tier's maximum temperature
+    -- that defines the usable / gas range.
+    -- Affects: hot fluid gas_temperature (tier temp - margin) and
+    -- heater minimum plasma input temperature (tier temp - margin).
+    temperature_margin = 500,
+
+    -- Heat capacity of plasma fluids in kJ per unit.
+    -- Affects: cold & hot fluid heat_capacity.
+    heat_capacity = "10kJ",
+
+    -- Fluid buffer volumes (units).
+    -- Affects: reactor input/output fluid boxes, heater water/
+    -- steam/plasma fluid boxes, and the generator minimum buffer.
+    reactor_buffer_volume = 2000,
+    heater_buffer_volume = 10000,
+    generator_min_buffer_volume = 10000,
+
+    -- Generator buffer holds this many ticks of full-rate steam
+    -- consumption (with the minimum volume above as a floor).
+    generator_buffer_ticks = 10,
+  },
+
+  -- ----------------------------------------------------------
+  -- PER-TIER SHARED VALUES
+  -- ------------------------------------------------------------
+  -- Temperature and plasma throughput are identical across the
+  -- reactor, heater and fluid of the same tier, so they live here
+  -- once and are referenced by all three categories.
+  --
+  -- temperature  : tier plasma temperature (°C).
+  --                Affects: reactor target/max temperature, heater
+  --                hot plasma temperature, hot/cold fluid
+  --                max_temperature.
+  -- plasma_usage : plasma throughput (units per tick).
+  --                Affects: reactor max_fluid_usage and heater
+  --                fluid_usage_per_tick.
+  -- ----------------------------------------------------------
+  tiers = {
+    mk1 = { temperature = 12000, plasma_usage = 0.2845 },
+    mk2 = { temperature = 14000, plasma_usage = 1.2200 },
+    mk3 = { temperature = 16000, plasma_usage = 5.3420 },
+    mk4 = { temperature = 18000, plasma_usage = 23.7200 },
+  },
+
+  -- Iteration order for the four tiers.
+  level_order = { "mk1", "mk2", "mk3", "mk4" },
+
+
+  -- ============================================================
+  -- 2. PLASMA REACTORS MK1-MK4
+  -- ============================================================
+  --
+  -- power_input : electrical input as a Factorio energy string.
+  -- health      : maximum building health (HP).
+  -- Temperature and plasma throughput come from `tiers`.
+  -- ============================================================
+  reactors = {
+    mk1 = { power_input = "25MW",  health = 5000 },
+    mk2 = { power_input = "100MW", health = 6500 },
+    mk3 = { power_input = "250MW", health = 8500 },
+    mk4 = { power_input = "500MW", health = 11000 },
+  },
+
+
+  -- ============================================================
+  -- 3. PLASMA HEATERS MK1-MK4
+  -- ============================================================
+  --
+  -- power  : thermal power as a Factorio energy string.
+  -- health : maximum building health (HP).
+  -- Hot plasma temperature and plasma throughput come from `tiers`.
+  -- Steam output temperature comes from `steam.temperature`.
+  -- ============================================================
+  heaters = {
+    mk1 = { power = "2GW",   health = 4000 },
+    mk2 = { power = "10GW",  health = 5500 },
+    mk3 = { power = "50GW",  health = 7500 },
+    mk4 = { power = "250GW", health = 10000 },
+  },
+
+
+  -- ============================================================
+  -- 4. INDUSTRIAL GENERATORS MK1-MK4
+  -- ============================================================
+  --
+  -- power         : maximum electrical output (energy string).
+  --                 power_watts is DERIVED from this (see bottom).
+  -- health        : maximum building health (HP).
+  -- turbine_count : informational only; not used in calculations.
+  --
+  -- Steam consumption is DERIVED from power_watts and the steam
+  -- energy constants. Do not edit steam usage independently.
+  -- ============================================================
+  generators = {
+    mk1 = { power = "2GW",   health = 4000,  turbine_count = 172 },
+    mk2 = { power = "10GW",  health = 5500,  turbine_count = 430 },
+    mk3 = { power = "50GW",  health = 7500,  turbine_count = 1074 },
+    mk4 = { power = "250GW", health = 10000, turbine_count = 2685 },
+  },
+
+
+  -- ============================================================
+  -- 5. FUEL CELLS MK1-MK4
+  -- ============================================================
+  --
+  -- stack_size               : items per stack (shared by all tiers).
+  -- acceleration_multiplier  : fuel acceleration multiplier.
+  -- top_speed_multiplier     : fuel top speed multiplier.
+  -- value                    : energy value per cell (energy string).
+  -- ============================================================
+  fuel = {
+    stack_size = 50,
+    acceleration_multiplier = 1,
+    top_speed_multiplier = 1,
+
+    mk1 = { value = "1GJ" },
+    mk2 = { value = "5GJ" },
+    mk3 = { value = "25GJ" },
+    mk4 = { value = "100GJ" },
+  },
+
+
+  -- ============================================================
+  -- 6. RECIPES MK1-MK4
+  -- ============================================================
+  --
+  -- Every ingredient amount, product amount and craft time is
+  -- defined here. The recipe prototype file only assembles
+  -- prototypes from these numbers.
+  --
+  -- Each recipe entry:
+  --   energy_required : craft time in seconds.
+  --   ingredients     : list of { type, name, amount }.
+  --   results         : item result amount (1) OR, for `seed`,
+  --                     the produced cold-plasma fluid amount.
+  --
+  -- `seed` produces the cold plasma fluid of the same tier; the
+  -- fluid name is filled in by the prototype from the tier.
+  -- ============================================================
+  recipes = {
+
+    -- ---------------- MK1 ----------------
+    mk1 = {
+      reactor = {
+        energy_required = 40,
+        ingredients = {
+          { type = "item", name = "steel-plate",           amount = 120 },
+          { type = "item", name = "processing-unit",       amount = 40 },
+          { type = "item", name = "low-density-structure", amount = 40 },
+          { type = "item", name = "engine-unit",           amount = 20 },
+        },
+        results = 1,
+      },
+      heater = {
+        energy_required = 33,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 160 },
+          { type = "item", name = "pipe",            amount = 50 },
+          { type = "item", name = "processing-unit", amount = 60 },
+          { type = "item", name = "heat-exchanger",  amount = 3 },
+        },
+        results = 1,
+      },
+      generator = {
+        energy_required = 40,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 60 },
+          { type = "item", name = "iron-gear-wheel", amount = 30 },
+          { type = "item", name = "pipe",            amount = 30 },
+          { type = "item", name = "processing-unit", amount = 20 },
+        },
+        results = 1,
+      },
+      fuel = {
+        energy_required = 16,
+        ingredients = {
+          { type = "item", name = "uranium-235",     amount = 1 },
+          { type = "item", name = "processing-unit", amount = 5 },
+          { type = "item", name = "steel-plate",     amount = 10 },
+          { type = "item", name = "sulfur",          amount = 10 },
+        },
+        results = 1,
+      },
+      seed = {
+        energy_required = 15,
+        ingredients = {
+          { type = "item",  name = "sulfur", amount = 10 },
+          { type = "fluid", name = "water",  amount = 1000 },
+        },
+        results = 1000,
+      },
+    },
+
+    -- ---------------- MK2 ----------------
+    mk2 = {
+      reactor = {
+        energy_required = 50,
+        ingredients = {
+          { type = "item", name = "steel-plate",           amount = 180 },
+          { type = "item", name = "processing-unit",       amount = 80 },
+          { type = "item", name = "superconductor",        amount = 30 },
+          { type = "item", name = "low-density-structure", amount = 80 },
+        },
+        results = 1,
+      },
+      heater = {
+        energy_required = 41,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 220 },
+          { type = "item", name = "pipe",            amount = 70 },
+          { type = "item", name = "processing-unit", amount = 90 },
+          { type = "item", name = "heat-exchanger",  amount = 4 },
+        },
+        results = 1,
+      },
+      generator = {
+        energy_required = 50,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 80 },
+          { type = "item", name = "iron-gear-wheel", amount = 40 },
+          { type = "item", name = "pipe",            amount = 40 },
+          { type = "item", name = "processing-unit", amount = 30 },
+        },
+        results = 1,
+      },
+      fuel = {
+        energy_required = 20,
+        ingredients = {
+          { type = "item", name = "stellar-plasma-fuel-mk1", amount = 1 },
+          { type = "item", name = "processing-unit",         amount = 8 },
+          { type = "item", name = "steel-plate",             amount = 15 },
+          { type = "item", name = "superconductor",          amount = 8 },
+        },
+        results = 1,
+      },
+      seed = {
+        energy_required = 20,
+        ingredients = {
+          { type = "item",  name = "stellar-plasma-fuel-mk1", amount = 10 },
+          { type = "fluid", name = "water",                   amount = 1000 },
+        },
+        results = 1000,
+      },
+    },
+
+    -- ---------------- MK3 ----------------
+    mk3 = {
+      reactor = {
+        energy_required = 60,
+        ingredients = {
+          { type = "item", name = "tungsten-plate",     amount = 160 },
+          { type = "item", name = "processing-unit",    amount = 160 },
+          { type = "item", name = "superconductor",     amount = 80 },
+          { type = "item", name = "carbon-fiber",       amount = 80 },
+        },
+        results = 1,
+      },
+      heater = {
+        energy_required = 49,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 280 },
+          { type = "item", name = "pipe",            amount = 90 },
+          { type = "item", name = "processing-unit", amount = 120 },
+          { type = "item", name = "heat-exchanger",  amount = 5 },
+        },
+        results = 1,
+      },
+      generator = {
+        energy_required = 60,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 100 },
+          { type = "item", name = "iron-gear-wheel", amount = 50 },
+          { type = "item", name = "pipe",            amount = 50 },
+          { type = "item", name = "processing-unit", amount = 40 },
+        },
+        results = 1,
+      },
+      fuel = {
+        energy_required = 24,
+        ingredients = {
+          { type = "item", name = "stellar-plasma-fuel-mk2", amount = 1 },
+          { type = "item", name = "processing-unit",         amount = 11 },
+          { type = "item", name = "tungsten-plate",          amount = 20 },
+          { type = "item", name = "superconductor",          amount = 11 },
+          { type = "item", name = "carbon-fiber",            amount = 20 },
+        },
+        results = 1,
+      },
+      seed = {
+        energy_required = 25,
+        ingredients = {
+          { type = "item",  name = "stellar-plasma-fuel-mk2", amount = 10 },
+          { type = "fluid", name = "water",                   amount = 1000 },
+        },
+        results = 1000,
+      },
+    },
+
+    -- ---------------- MK4 ----------------
+    mk4 = {
+      reactor = {
+        energy_required = 70,
+        ingredients = {
+          { type = "item", name = "tungsten-plate",    amount = 260 },
+          { type = "item", name = "quantum-processor", amount = 120 },
+          { type = "item", name = "supercapacitor",    amount = 100 },
+          { type = "item", name = "cryogenic-plant",   amount = 20 },
+        },
+        results = 1,
+      },
+      heater = {
+        energy_required = 57,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 340 },
+          { type = "item", name = "pipe",            amount = 110 },
+          { type = "item", name = "processing-unit", amount = 150 },
+          { type = "item", name = "heat-exchanger",  amount = 6 },
+        },
+        results = 1,
+      },
+      generator = {
+        energy_required = 70,
+        ingredients = {
+          { type = "item", name = "steel-plate",     amount = 120 },
+          { type = "item", name = "iron-gear-wheel", amount = 60 },
+          { type = "item", name = "pipe",            amount = 60 },
+          { type = "item", name = "processing-unit", amount = 50 },
+        },
+        results = 1,
+      },
+      fuel = {
+        energy_required = 28,
+        ingredients = {
+          { type = "item", name = "stellar-plasma-fuel-mk3", amount = 1 },
+          { type = "item", name = "processing-unit",         amount = 14 },
+          { type = "item", name = "tungsten-plate",          amount = 25 },
+          { type = "item", name = "superconductor",          amount = 14 },
+          { type = "item", name = "carbon-fiber",            amount = 25 },
+          { type = "item", name = "quantum-processor",       amount = 10 },
+        },
+        results = 1,
+      },
+      seed = {
+        energy_required = 30,
+        ingredients = {
+          { type = "item",  name = "stellar-plasma-fuel-mk3", amount = 10 },
+          { type = "fluid", name = "water",                   amount = 1000 },
+        },
+        results = 1000,
+      },
+    },
+  },
+
+
+  -- ============================================================
+  -- 7. TECHNOLOGIES MK1-MK4
+  -- ============================================================
+  --
+  -- count       : number of science packs required.
+  -- time        : research time in seconds.
+  -- ingredients : science pack composition { {pack, amount}, ... }.
+  --
+  -- Prerequisites and unlock sequence stay in the technology
+  -- prototype file so the progression order remains explicit.
+  -- ============================================================
+  technologies = {
+    mk1 = {
+      count = 1000,
+      time = 30,
+      ingredients = {
+        { "automation-science-pack", 1 },
+        { "logistic-science-pack",   1 },
+        { "military-science-pack",   1 },
+        { "chemical-science-pack",   1 },
+        { "production-science-pack", 1 },
+        { "utility-science-pack",    1 },
+      },
+    },
+    mk2 = {
+      count = 1500,
+      time = 45,
+      ingredients = {
+        { "automation-science-pack", 1 },
+        { "logistic-science-pack",   1 },
+        { "chemical-science-pack",   1 },
+        { "production-science-pack", 1 },
+        { "utility-science-pack",    1 },
+        { "space-science-pack",      1 },
+      },
+    },
+    mk3 = {
+      count = 2500,
+      time = 60,
+      ingredients = {
+        { "automation-science-pack",      1 },
+        { "logistic-science-pack",        1 },
+        { "chemical-science-pack",        1 },
+        { "production-science-pack",      1 },
+        { "utility-science-pack",         1 },
+        { "space-science-pack",           1 },
+        { "metallurgic-science-pack",     1 },
+        { "electromagnetic-science-pack", 1 },
+        { "agricultural-science-pack",    1 },
+      },
+    },
+    mk4 = {
+      count = 4000,
+      time = 60,
+      ingredients = {
+        { "automation-science-pack",      1 },
+        { "logistic-science-pack",        1 },
+        { "chemical-science-pack",        1 },
+        { "production-science-pack",      1 },
+        { "utility-science-pack",         1 },
+        { "space-science-pack",           1 },
+        { "metallurgic-science-pack",     1 },
+        { "electromagnetic-science-pack", 1 },
+        { "agricultural-science-pack",    1 },
+        { "cryogenic-science-pack",       1 },
+      },
+    },
+  },
+
+
+  -- ============================================================
+  -- 8. FLUIDS
+  -- ============================================================
+  --
+  -- Only balance numbers live here. Colors and visual settings
+  -- stay in prototypes/fluids/plasma-fluids.lua.
+  --
+  -- Per-tier max_temperature comes from `tiers`.
+  -- heat_capacity and default_temperature are shared (see `plasma`).
+  -- gas_temperature for hot plasma is DERIVED (tier temp - margin).
+  -- ============================================================
+  fluids = {
+    -- nothing extra beyond shared `plasma` + `tiers`; kept for clarity
+    -- and future per-fluid overrides.
+  },
+
+}
+
+
+-- ============================================================
+-- 9. DERIVED VALUES (computed automatically - do not edit)
+-- ============================================================
+--
+-- These are calculated from the values above so that related
+-- numbers can never drift out of sync.
+-- ============================================================
+
+-- Power string parser: "2GW" / "25MW" / "500kW" / "1000W" -> watts.
+-- Accepts an optional decimal value (e.g. "2.5GW").
+balance.power_units = {
+  W = 1.0,
+  kW = 1000.0,
+  MW = 1000000.0,
+  GW = 1000000000.0,
+  TW = 1000000000000.0,
+}
+
+function balance.parse_power_watts(text)
+  local value, unit = string.match(tostring(text), "^%s*([%d%.]+)%s*([kMGT]?W)%s*$")
+  assert(value and unit, "config.balance: invalid power string '" .. tostring(text) .. "'")
+  local multiplier = balance.power_units[unit]
+  assert(multiplier, "config.balance: unknown power unit '" .. unit .. "'")
+  return tonumber(value) * multiplier
+end
+
+-- Energy per unit of steam (joules): (T - Tref) * heat_capacity * 1000
+balance.steam.energy_per_unit =
+  (balance.steam.temperature - balance.steam.reference_temperature)
+  * balance.steam.heat_capacity
+  * 1000
+
+-- Power per steam unit per tick (watts): energy_per_unit * 60 ticks
+balance.steam.power_per_unit_per_tick =
+  balance.steam.energy_per_unit * 60
+
+-- Generator electrical output in watts, parsed from the power string.
+for _, suffix in ipairs(balance.level_order) do
+  local generator = balance.generators[suffix]
+  generator.power_watts = balance.parse_power_watts(generator.power)
+end
+
+
+return balance
