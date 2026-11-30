@@ -4,7 +4,8 @@
 -- Factorio 2.1 + Space Age
 -- ============================================================
 --
--- Each generator level uses its own graphical image.
+-- Each generator level uses its own graphical image and its own
+-- tier-specific steam fluid (stellar-steam-mk1 through mk4).
 -- All generators are based on the vanilla steam-turbine prototype.
 --
 -- Balance values (power, health, steam temperatures, steam energy)
@@ -79,9 +80,6 @@ local PIPE_Y = 0.203125
 -- heat capacity. Changing steam temperature in the config updates
 -- the consumption automatically.
 -- ============================================================
-
-local STEAM_WORKING_TEMPERATURE = balance.steam.temperature
-local STEAM_POWER_PER_UNIT_PER_TICK = balance.steam.power_per_unit_per_tick
 
 
 -- ============================================================
@@ -249,11 +247,12 @@ for index, suffix in ipairs(balance.level_order) do
 
   generator.pictures = pictures(index)
 
-  -- STEAM INPUT (left side).
+  -- STEAM INPUT (left side) - TIER-SPECIFIC STEAM.
+  local steam_name = "stellar-steam-" .. suffix
 
   generator.fluid_box = pipe_box(
     "input",
-    "steam",
+    steam_name,
     "input",
     defines.direction.west,
     -PIPE_X
@@ -271,7 +270,7 @@ for index, suffix in ipairs(balance.level_order) do
 
   generator.spent_fluid = {
     name = "water",
-    amount = 1,
+    amount = balance.steam.generator_water_return_per_steam_unit, -- 0.01 water per steam unit
     temperature = balance.water.temperature
   }
 
@@ -290,19 +289,19 @@ for index, suffix in ipairs(balance.level_order) do
   -- ==========================================================
 
   generator.fluid_usage_per_tick =
-    level.power_watts / STEAM_POWER_PER_UNIT_PER_TICK
+    level.power_watts / balance.steam[suffix].power_per_unit_per_tick
 
   generator.max_power_output = level.power
 
   -- TEMPERATURE SETTINGS (from config).
 
-  generator.maximum_temperature = STEAM_WORKING_TEMPERATURE
+  generator.maximum_temperature = balance.steam.temperature[suffix]
 
   generator.minimum_input_temperature =
-    STEAM_WORKING_TEMPERATURE
+    balance.steam.temperature[suffix]
 
   generator.maximum_input_temperature =
-    STEAM_WORKING_TEMPERATURE
+    balance.steam.temperature[suffix]
 
   -- EFFICIENCY AND FLUID BEHAVIOUR.
 

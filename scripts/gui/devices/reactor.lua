@@ -7,7 +7,7 @@ local ReactorData = require("scripts.gui.data_providers.reactor")
 local balance = require("config.balance")
 
 ReactorDevice.kind = "reactor"
-ReactorDevice.entity_type = "fusion-reactor"
+ReactorDevice.entity_type = "assembling-machine"
 ReactorDevice.name_pattern = "^stellar%-plasma%-reactor%-mk[1-4]$"
 
 ReactorDevice.fluid_specs = {
@@ -33,7 +33,7 @@ for _, suffix in ipairs(balance.level_order) do
     Utils.format_power_text(balance.reactors[suffix].power_input)
 end
 
-ReactorDevice.show_temperature = false
+ReactorDevice.show_temperature = true
 ReactorDevice.temperature_specs = {
   {
     name = "core",
