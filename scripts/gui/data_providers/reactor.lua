@@ -3,7 +3,7 @@ local ReactorData = {}
 local balance = require("config.balance")
 local Utils = require("scripts.gui.core.utils")
 
--- Check if reactor is operating (crafting + has fluids + has fuel in input)
+-- Check if reactor is operating (cold plasma + fuel burning + working status)
 function ReactorData.get_reactor_state(entity)
   if not (entity and entity.valid) then
     return false, "unknown"
@@ -14,7 +14,7 @@ function ReactorData.get_reactor_state(entity)
     return false, "unknown-reactor-level"
   end
 
-  -- Check cold plasma in input fluid box.
+  -- Check cold plasma.
   local cold_amount = 0
   local ok, contents = pcall(function()
     return entity.get_fluid_contents()
@@ -27,16 +27,19 @@ function ReactorData.get_reactor_state(entity)
     return false, "no-cold-plasma"
   end
 
-  -- Check if entity is crafting (working).
-  -- For assembling-machine, status "working" means actively crafting.
-  if entity.status ~= defines.entity_status.working then
-    return false, "status-" .. tostring(entity.status)
+  -- Check actual fuel combustion.
+  local burner_ok, is_burning = pcall(function()
+    return entity.burner ~= nil
+      and entity.burner.currently_burning ~= nil
+  end)
+
+  if not burner_ok or not is_burning then
+    return false, "fuel-not-burning"
   end
 
-  -- Check if recipe is the reactor process recipe.
-  local recipe = entity.get_recipe()
-  if not recipe or not recipe.name:match("^stellar%-reactor%-process%-") then
-    return false, "no-recipe"
+  -- Check that the reactor is actually working.
+  if entity.status ~= defines.entity_status.working then
+    return false, "status-" .. tostring(entity.status)
   end
 
   return true, "working"
@@ -51,50 +54,42 @@ function ReactorData.get_power_input(entity_name)
   return Utils.format_power_text(level.power_input)
 end
 
--- Get max fluid usage per tick from the reactor process recipe.
+-- Get max fluid usage per tick from prototype.
+-- LuaEntityPrototype does not expose max_fluid_usage in Factorio 2.1 Runtime API
+-- (it is a prototype-definition field only). Try the runtime method first;
+-- fall back to the mod's central configuration (config.balance).
+-- The method is called without arguments: passing a LuaEntityPrototype as the first
+-- argument is interpreted as a quality identifier and raises
+-- "Invalid QualityID: expected LuaQualityPrototype or string." in Factorio 2.1.
 function ReactorData.get_max_fluid_usage(prototype)
   if not prototype then return nil end
 
-  -- For assembling-machine reactors, fluid usage is defined by the recipe.
-  -- Try to find the reactor process recipe for this tier.
-  local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
-  if not suffix then return nil end
-
-  local recipe_name = "stellar-reactor-process-" .. suffix
-  local recipe = prototypes.recipe[recipe_name]
-  if recipe and recipe.ingredients then
-    for _, ing in ipairs(recipe.ingredients) do
-      if ing.type == "fluid" and ing.name == "stellar-plasma-cold-" .. suffix then
-        -- Recipe amount is per cycle (15s = 900 ticks at crafting_speed 1)
-        local crafting_speed = prototype.crafting_speed or 1
-        return (ing.amount / 900) * crafting_speed
-      end
+  if type(prototype.get_fluid_usage_per_tick) == "function" then
+    local value = prototype.get_fluid_usage_per_tick()
+    if type(value) == "number" and value > 0 then
+      return value
     end
   end
 
-  -- Fallback to config
+  -- Fallback: Stellar Energy reactor configuration (config.balance),
+  -- keyed by tier. Uses the shared per-tier plasma throughput.
+  local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
+  if not suffix then return nil end
   local tier = balance.tiers[suffix]
   return tier and tier.plasma_usage or nil
 end
 
--- Get target temperature from config (since assembling-machine doesn't have target_temperature)
+-- Get target temperature from prototype
 function ReactorData.get_target_temperature(prototype)
-  local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
-  if not suffix then return 0 end
-  local tier = balance.tiers[suffix]
-  return tier and tier.temperature or 0
+  return prototype.target_temperature or 0
 end
 
--- Get current temperature - assembling-machine doesn't have temperature,
--- return target temperature as placeholder
+-- Get current temperature from entity
 function ReactorData.get_temperature(entity)
-  local suffix = entity.name and entity.name:match("(mk[1-4])$")
-  if not suffix then return 0 end
-  local tier = balance.tiers[suffix]
-  return tier and tier.temperature or 0
+  return entity.temperature or 0
 end
 
--- Get fuel burning state - for assembling-machine, check crafting progress and fuel in input
+-- Get fuel burning state and progress from entity burner
 function ReactorData.get_fuel_burning_state(entity)
   if not (entity and entity.valid) then
     return {
@@ -106,10 +101,13 @@ function ReactorData.get_fuel_burning_state(entity)
     }
   end
 
-  local suffix = entity.name:match("(mk[1-4])$")
-  if not suffix then
+  local burner_ok, burner = pcall(function()
+    return entity.burner
+  end)
+
+  if not burner_ok or not burner then
     return {
-      state = "unknown",
+      state = "no_burner",
       burning_name = nil,
       remaining_energy = 0,
       max_energy = 0,
@@ -117,10 +115,17 @@ function ReactorData.get_fuel_burning_state(entity)
     }
   end
 
-  local recipe = entity.get_recipe()
-  if not recipe or not recipe.name:match("^stellar%-reactor%-process%-") then
+  local currently_burning = nil
+  local burning_ok, burning = pcall(function()
+    return burner.currently_burning
+  end)
+  if burning_ok and burning then
+    currently_burning = burning
+  end
+
+  if not currently_burning then
     return {
-      state = "no_recipe",
+      state = "waiting",
       burning_name = nil,
       remaining_energy = 0,
       max_energy = 0,
@@ -128,41 +133,36 @@ function ReactorData.get_fuel_burning_state(entity)
     }
   end
 
-  -- Get crafting progress (0 to 1)
+  local remaining_energy = 0
+  local remaining_ok, remaining = pcall(function()
+    return burner.remaining_burning_fuel
+  end)
+  if remaining_ok and type(remaining) == "number" then
+    remaining_energy = remaining
+  end
+
+  -- currently_burning is ItemIDAndQualityIDPair:
+  -- currently_burning.name is LuaItemPrototype (not string)
+  -- currently_burning.quality is LuaQualityPrototype
+  -- Get string name and fuel_value from the prototype directly
+  local item_proto = currently_burning.name
+  local item_name = nil
+  local max_energy = 0
+  if item_proto and item_proto.valid then
+    item_name = item_proto.name
+    max_energy = item_proto.fuel_value or 0
+  end
+
   local progress = 0
-  local progress_ok, prog = pcall(function()
-    return entity.crafting_progress
-  end)
-  if progress_ok and type(prog) == "number" then
-    progress = prog
+  if max_energy > 0 then
+    progress = math.max(0, math.min(1, 1 - (remaining_energy / max_energy)))
   end
 
-  -- Check for fuel cell in input inventory
-  local fuel_name = "stellar-plasma-fuel-" .. suffix
-  local fuel_count = 0
-  local inv_ok, inv = pcall(function()
-    return entity.get_inventory(defines.inventory.assembling_machine_input)
-  end)
-  if inv_ok and inv then
-    fuel_count = inv.get_item_count(fuel_name) or 0
-  end
-
-  if fuel_count <= 0 then
-    return {
-      state = "waiting_fuel",
-      burning_name = fuel_name,
-      remaining_energy = 0,
-      max_energy = 1,
-      progress = 0
-    }
-  end
-
-  -- Fuel is present, show progress
   return {
     state = "burning",
-    burning_name = fuel_name,
-    remaining_energy = math.floor((1 - progress) * 100),
-    max_energy = 100,
+    burning_name = item_name,
+    remaining_energy = remaining_energy,
+    max_energy = max_energy,
     progress = progress
   }
 end

@@ -52,7 +52,6 @@ for index, suffix in ipairs(balance.level_order) do
   local tier = balance.tiers[suffix]
   local hot = "stellar-plasma-hot-" .. suffix
   local cold = "stellar-plasma-cold-" .. suffix
-  local steam = "stellar-steam-" .. suffix
 
   local heater = table.deepcopy(source)
 
@@ -88,6 +87,7 @@ for index, suffix in ipairs(balance.level_order) do
   -- =====================================================
   -- WATER INPUT
   -- West side, upper connection.
+  -- Moved 5 pixels upward.
   -- =====================================================
 
   heater.fluid_box = {
@@ -102,15 +102,16 @@ for index, suffix in ipairs(balance.level_order) do
   }
 
   -- =====================================================
-  -- STEAM OUTPUT (tier-specific steam)
+  -- STEAM OUTPUT
   -- East side, upper connection.
-  -- Temperature: per-tier from balance.steam.temperature
+  -- Temperature: 500 C.
+  -- Moved 5 pixels upward.
   -- =====================================================
 
   heater.output_fluid_box = {
     production_type = "output",
     volume = balance.plasma.heater_buffer_volume,
-    filter = steam,
+    filter = "steam",
     pipe_connections = pipe_connection(
       "output",
       defines.direction.east,
@@ -127,6 +128,7 @@ for index, suffix in ipairs(balance.level_order) do
 
     -- HOT PLASMA INPUT
     -- West side, lower connection.
+    -- Moved 10 pixels upward.
 
     fluid_box = {
       type = "input",
@@ -141,6 +143,7 @@ for index, suffix in ipairs(balance.level_order) do
 
     -- COLD PLASMA OUTPUT
     -- East side, lower connection.
+    -- Moved 10 pixels upward.
 
     output_fluid_box = {
       volume = balance.plasma.heater_buffer_volume,
@@ -160,12 +163,11 @@ for index, suffix in ipairs(balance.level_order) do
     minimum_input_temperature = tier.temperature - balance.plasma.temperature_margin,
     maximum_input_temperature = tier.temperature,
 
-    -- Hot plasma consumption per tick: 10 units / 900 ticks = 0.0111...
-    fluid_usage_per_tick = balance.plasma.heater_hot_plasma_per_tick,
+    fluid_usage_per_tick = tier.plasma_usage,
 
     spent_fluid = {
       name = cold,
-      amount = balance.plasma.heater_cold_plasma_return_per_tick / balance.plasma.heater_hot_plasma_per_tick, -- 1/10 = 0.1 per hot plasma unit
+      amount = 1,
       temperature = balance.plasma.cold_temperature
     }
   }
@@ -177,7 +179,7 @@ for index, suffix in ipairs(balance.level_order) do
   heater.energy_consumption = level.power
 
   heater.mode = "output-to-separate-pipe"
-  heater.target_temperature = balance.steam.temperature[suffix]
+  heater.target_temperature = balance.steam.temperature
 
   heater.minimum_input_temperature = balance.water.temperature
   heater.maximum_input_temperature = balance.water.heater_max_input
@@ -193,13 +195,13 @@ for index, suffix in ipairs(balance.level_order) do
   -- GRAPHICS
   -- =====================================================
 
-  for _, direction in ipairs(directions) do
-    if heater.pictures[direction] then
-      heater.pictures[direction].structure = big_picture(level_pictures[index])
-      heater.pictures[direction].fire = nil
-      heater.pictures[direction].fire_glow = nil
-    end
+for _, direction in ipairs(directions) do
+  if heater.pictures[direction] then
+    heater.pictures[direction].structure = big_picture(level_pictures[index])
+    heater.pictures[direction].fire = nil
+    heater.pictures[direction].fire_glow = nil
   end
+end
 
   heaters[#heaters + 1] = heater
 end

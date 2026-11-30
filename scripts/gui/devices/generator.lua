@@ -9,10 +9,23 @@ GeneratorDevice.kind = "generator"
 GeneratorDevice.entity_type = "generator"
 GeneratorDevice.name_pattern = "^stellar%-plasma%-generator%-mk[1-4]$"
 
-GeneratorDevice.fluid_specs = {}
+GeneratorDevice.fluid_specs = {
+  {
+    name = "steam",
+    label = "stellar-energy.gui-steam",
+    section = "input",
+    color = Constants.FLUID_COLORS.steam
+  },
+  {
+    name = "water",
+    label = "stellar-energy.gui-water",
+    section = "output",
+    color = Constants.FLUID_COLORS.water
+  }
+}
 
 GeneratorDevice.power_mode = "turbine"
-GeneratorDevice.show_temperature = true
+GeneratorDevice.show_temperature = false
 GeneratorDevice.temperature_specs = {
   {
     name = "steam",
@@ -71,30 +84,6 @@ GeneratorDevice.performance_specs = {
 
 GeneratorDevice.power_section_title = "stellar-energy.gui-power"
 
--- Helper to get tier suffix from entity name
-local function get_tier_suffix(entity)
-  return entity.name:match("(mk[1-4])$")
-end
-
--- Build fluid specs for a specific tier
-local function build_fluid_specs(suffix)
-  local steam_name = "stellar-steam-" .. suffix
-  return {
-    {
-      name = steam_name,
-      label = "stellar-energy.gui-steam",
-      section = "input",
-      color = Constants.FLUID_COLORS.steam
-    },
-    {
-      name = "water",
-      label = "stellar-energy.gui-water",
-      section = "output",
-      color = Constants.FLUID_COLORS.water
-    }
-  }
-end
-
 function GeneratorDevice.matches(entity)
   if not (entity and entity.valid) then return false end
   return entity.type == GeneratorDevice.entity_type
@@ -104,9 +93,6 @@ end
 function GeneratorDevice.draw(player, entity)
   local old = player.gui.screen[Constants.FRAME_NAME]
   if old and old.valid then old.destroy() end
-
-  local suffix = get_tier_suffix(entity)
-  GeneratorDevice.fluid_specs = build_fluid_specs(suffix)
 
   local frame = player.gui.screen.add{
     type = "frame",
@@ -230,9 +216,6 @@ end
 
 function GeneratorDevice.refresh(player, entity)
   if not GeneratorDevice.matches(entity) then return false end
-
-  local suffix = get_tier_suffix(entity)
-  GeneratorDevice.fluid_specs = build_fluid_specs(suffix)
 
   local frame = player.gui.screen[Constants.FRAME_NAME]
   if not (frame and frame.valid) then return false end

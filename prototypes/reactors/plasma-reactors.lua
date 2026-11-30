@@ -1,3 +1,6 @@
+local source = data.raw["fusion-reactor"] and data.raw["fusion-reactor"]["fusion-reactor"]
+assert(source, "Stellar Energy requires the Space Age fusion-reactor prototype")
+
 local balance = require("config.balance")
 
 local reactor_icons = {
@@ -25,47 +28,39 @@ local function sprite(filename, extra)
 end
 
 local function structure_for_level(level)
-  local sprite_filename = "reactor-base-no-plasma-coils.png"
-  if level.level == 2 then
-    sprite_filename = "reactor-base-no-plasma-coils-mk2.png"
-  elseif level.level == 3 then
-    sprite_filename = "reactor-base-no-plasma-coils-mk3.png"
-  elseif level.level == 4 then
-    sprite_filename = "reactor-base-no-plasma-coils-mk4.png"
-  end
-  local layers = { sprite(sprite_filename) }
-  return {
-    north = {layers = table.deepcopy(layers)},
-    east = {layers = table.deepcopy(layers)},
-    south = {layers = table.deepcopy(layers)},
-    west = {layers = table.deepcopy(layers)},
-  }
+    local sprite_filename = "reactor-base-no-plasma-coils.png"
+    if level.level == 2 then
+        sprite_filename = "reactor-base-no-plasma-coils-mk2.png"
+    elseif level.level == 3 then
+        sprite_filename = "reactor-base-no-plasma-coils-mk3.png"
+    elseif level.level == 4 then
+        sprite_filename = "reactor-base-no-plasma-coils-mk4.png"
+    end
+    local layers = { sprite(sprite_filename) }
+    return {
+        north = {layers = table.deepcopy(layers)},
+        east = {layers = table.deepcopy(layers)},
+        south = {layers = table.deepcopy(layers)},
+        west = {layers = table.deepcopy(layers)},
+    }
 end
 
-local function fluid_box(production_type, filter, volume, connections)
+local function fluid_box(name, production_type, connections, volume)
   return {
     production_type = production_type,
     volume = volume,
-    filter = filter,
+    filter = name,
     pipe_covers = pipecoverspictures(),
     pipe_connections = connections
   }
 end
 
--- Use assembling-machine as base since fusion-reactor enforces 1:1 fluid ratio
--- which cannot achieve the required 2000:10 (200:1) cold:hot plasma ratio.
-local source = data.raw["assembling-machine"] and data.raw["assembling-machine"]["assembling-machine-3"]
-assert(source, "Stellar Energy requires base assembling-machine-3 prototype")
-
 local reactors = {}
-
 for index, suffix in ipairs(balance.level_order) do
   local level = balance.reactors[suffix]
   local tier = balance.tiers[suffix]
   local cold = "stellar-plasma-cold-" .. suffix
   local hot = "stellar-plasma-hot-" .. suffix
-  local fuel_category = "stellar-fusion-" .. suffix
-
   local reactor = table.deepcopy(source)
   reactor.name = "stellar-plasma-reactor-" .. suffix
   reactor.icon = reactor_icons[index]
@@ -77,55 +72,45 @@ for index, suffix in ipairs(balance.level_order) do
   reactor.tile_width = 20
   reactor.tile_height = 20
   reactor.fast_replaceable_group = "stellar-plasma-reactor"
-  reactor.flags = {"placeable-neutral", "player-creation", "not-rotatable"}
-  reactor.crafting_categories = {"stellar-reactor-" .. suffix}
-  reactor.crafting_speed = 1.0
-  reactor.energy_source = {
-    type = "electric",
-    usage_priority = "primary-input",
-    emissions_per_minute = {pollution = 0}
-  }
-  reactor.energy_usage = level.power_input
-  reactor.module_slots = 0
-  reactor.allowed_effects = {}
+  reactor.two_direction_only = false
+  reactor.flags = table.deepcopy(reactor.flags or {})
+  local rotatable_flag_present = false
+  for _, flag in pairs(reactor.flags) do
+    if flag == "not-rotatable" then rotatable_flag_present = true end
+  end
+  if not rotatable_flag_present then reactor.flags[#reactor.flags + 1] = "not-rotatable" end
+  reactor.neighbour_connectable = nil
+  reactor.neighbour_bonus = nil
   reactor.graphics_set = {
-    animation = {
-      layers = structure_for_level({level = index}).north.layers
-    },
-    working_visualisations = {
-      {
-        animation = {
-          filename = "__stellar-energy__/graphics/entities/reactor/plasma-core-sheet.png",
-          width = 192,
-          height = 192,
-          frame_count = 32,
-          line_length = 8,
-          scale = 1.0,
-          priority = "high",
-          animation_speed = 0.5,
-        },
-        light = {
-          intensity = 0.8,
-          size = 30,
-          color = {0.2, 0.8, 1.0},
-        }
-      }
-    }
+    structure = structure_for_level({level = index}),
+    render_layer = "object",
+    default_fuel_glow_color = {0.2, 0.8, 1.0},
+    use_fuel_glow_color = false,
+    plasma_category = "stellar-plasma"
   }
-  reactor.fluid_boxes = {
-    -- Cold plasma input (left side)
-    fluid_box("input", cold, balance.plasma.reactor_buffer_volume, {
-      {flow_direction = "input", direction = defines.direction.west, position = {-10, 0}}
-    }),
-    -- Hot plasma output (right side)
-    fluid_box("output", hot, balance.plasma.reactor_buffer_volume, {
-      {flow_direction = "output", direction = defines.direction.east, position = {10, 0}}
-    }),
-    -- Fuel cell input (bottom) - handled via ingredient in recipe
+  reactor.input_fluid_box = fluid_box(cold, "input", {
+    -- Test platform: the actual left bottom pipe opening is near cell 5.
+    {flow_direction = "input", direction = defines.direction.south, position = {-4.5, 9.5}}
+  }, balance.plasma.reactor_buffer_volume)
+  reactor.output_fluid_box = fluid_box(hot, "output", {
+    -- Test platform: the actual right bottom pipe opening is near cell 15.
+    {flow_direction = "output", direction = defines.direction.south, position = {4.5, 9.5}}
+  }, balance.plasma.reactor_buffer_volume)
+  reactor.energy_source = {type = "electric", usage_priority = "primary-input"}
+  reactor.power_input = level.power_input
+  reactor.max_fluid_usage = tier.plasma_usage
+  reactor.burner = {
+    type = "burner",
+    fuel_categories = {"stellar-fusion-" .. suffix},
+    effectivity = 1,
+    fuel_inventory_size = 1,
+    emissions_per_minute = {pollution = 0},
+    light_flicker = {color = {0.1, 0.7, 1.0}, minimum_intensity = 0, maximum_intensity = 0.12}
   }
-  reactor.fluid_boxes_off_when_no_fluid_recipe = false
+  reactor.minimum_input_temperature = balance.plasma.cold_temperature
+  reactor.target_temperature = tier.temperature
+  reactor.maximum_input_temperature = balance.plasma.cold_temperature
   reactor.water_reflection = nil
-
   reactors[#reactors + 1] = reactor
 end
 

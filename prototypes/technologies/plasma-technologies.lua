@@ -31,20 +31,6 @@ local technologies = {}
 for index, suffix in ipairs(balance.level_order) do
   local config = balance.technologies[suffix]
 
-  local effects = {
-    {type = "unlock-recipe", recipe = "stellar-plasma-reactor-" .. suffix},
-    {type = "unlock-recipe", recipe = "stellar-plasma-heater-" .. suffix},
-    {type = "unlock-recipe", recipe = "stellar-plasma-generator-" .. suffix},
-    {type = "unlock-recipe", recipe = "stellar-plasma-fuel-" .. suffix},
-    {type = "unlock-recipe", recipe = "stellar-plasma-seed-" .. suffix},
-    {type = "unlock-recipe", recipe = "stellar-reactor-process-" .. suffix},
-  }
-
-  -- Empty fuel cell unlocked with MK1
-  if suffix == "mk1" then
-    effects[#effects + 1] = {type = "unlock-recipe", recipe = "stellar-plasma-fuel-cell-empty"}
-  end
-
   technologies[#technologies + 1] = {
     type = "technology",
     name = "stellar-plasma-" .. suffix,
@@ -56,7 +42,13 @@ for index, suffix in ipairs(balance.level_order) do
     order = "z[stellar-energy]-" .. index,
     prerequisites = prerequisites[suffix],
 
-    effects = effects,
+    effects = {
+      {type = "unlock-recipe", recipe = "stellar-plasma-reactor-" .. suffix},
+      {type = "unlock-recipe", recipe = "stellar-plasma-heater-" .. suffix},
+      {type = "unlock-recipe", recipe = "stellar-plasma-generator-" .. suffix},
+      {type = "unlock-recipe", recipe = "stellar-plasma-fuel-" .. suffix},
+      {type = "unlock-recipe", recipe = "stellar-plasma-seed-" .. suffix}
+    },
 
     unit = {
       count = config.count,

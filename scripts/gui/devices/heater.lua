@@ -9,11 +9,35 @@ HeaterDevice.kind = "heater"
 HeaterDevice.entity_type = "boiler"
 HeaterDevice.name_pattern = "^stellar%-plasma%-heater%-mk[1-4]$"
 
--- Base fluid specs template - will be populated per-tier in draw/refresh
-HeaterDevice.fluid_specs = {}
+HeaterDevice.fluid_specs = {
+  {
+    name = "water",
+    label = "stellar-energy.gui-water",
+    section = "input",
+    color = Constants.FLUID_COLORS.water
+  },
+  {
+    name = "stellar-plasma-hot-mk1",
+    label = "stellar-energy.gui-hot-plasma",
+    section = "input",
+    color = Constants.FLUID_COLORS.hot
+  },
+  {
+    name = "steam",
+    label = "stellar-energy.gui-steam",
+    section = "output",
+    color = Constants.FLUID_COLORS.steam
+  },
+  {
+    name = "stellar-plasma-cold-mk1",
+    label = "stellar-energy.gui-cold-plasma",
+    section = "output",
+    color = Constants.FLUID_COLORS.cold
+  }
+}
 
 HeaterDevice.power_mode = "heater"
-HeaterDevice.show_temperature = true
+HeaterDevice.show_temperature = false
 HeaterDevice.temperature_specs = {
   {
     name = "heater",
@@ -80,42 +104,6 @@ HeaterDevice.performance_specs = {
 
 HeaterDevice.power_section_title = "stellar-energy.gui-thermal-power"
 
--- Helper to get tier suffix from entity name
-local function get_tier_suffix(entity)
-  return entity.name:match("(mk[1-4])$")
-end
-
--- Build fluid specs for a specific tier
-local function build_fluid_specs(suffix)
-  local steam_name = "stellar-steam-" .. suffix
-  return {
-    {
-      name = "water",
-      label = "stellar-energy.gui-water",
-      section = "input",
-      color = Constants.FLUID_COLORS.water
-    },
-    {
-      name = "stellar-plasma-hot-" .. suffix,
-      label = "stellar-energy.gui-hot-plasma",
-      section = "input",
-      color = Constants.FLUID_COLORS.hot
-    },
-    {
-      name = steam_name,
-      label = "stellar-energy.gui-steam",
-      section = "output",
-      color = Constants.FLUID_COLORS.steam
-    },
-    {
-      name = "stellar-plasma-cold-" .. suffix,
-      label = "stellar-energy.gui-cold-plasma",
-      section = "output",
-      color = Constants.FLUID_COLORS.cold
-    }
-  }
-end
-
 function HeaterDevice.matches(entity)
   if not (entity and entity.valid) then return false end
   return entity.type == HeaterDevice.entity_type
@@ -125,9 +113,6 @@ end
 function HeaterDevice.draw(player, entity)
   local old = player.gui.screen[Constants.FRAME_NAME]
   if old and old.valid then old.destroy() end
-
-  local suffix = get_tier_suffix(entity)
-  HeaterDevice.fluid_specs = build_fluid_specs(suffix)
 
   local frame = player.gui.screen.add{
     type = "frame",
@@ -250,9 +235,6 @@ end
 
 function HeaterDevice.refresh(player, entity)
   if not HeaterDevice.matches(entity) then return false end
-
-  local suffix = get_tier_suffix(entity)
-  HeaterDevice.fluid_specs = build_fluid_specs(suffix)
 
   local frame = player.gui.screen[Constants.FRAME_NAME]
   if not (frame and frame.valid) then return false end

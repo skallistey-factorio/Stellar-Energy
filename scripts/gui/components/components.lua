@@ -299,46 +299,25 @@ function Components.create_fuel_section(parent, entity)
   flow.style.top_padding = 4
   flow.style.bottom_padding = 4
 
-  -- For assembling-machine reactors: show input inventory slot for fuel cell
-  -- For fusion-reactor (legacy): show burner inventory
-  local is_assembling_machine = entity.type == "assembling-machine"
-  local inventory_element = nil
-
-  if is_assembling_machine then
-    -- Assembling machine input inventory (where fuel cell goes)
-    local inv_ok, inv = pcall(function()
-      return entity.get_inventory(defines.inventory.assembling_machine_input)
-    end)
-    if inv_ok and inv and inv.valid then
-      inventory_element = flow.add{
-        type = "inventory",
-        name = "se_fuel_inventory",
-      }
-      inventory_element.inventory = inv
-      inventory_element.style.minimal_width = 44
-      inventory_element.style.minimal_height = 44
-      inventory_element.style.maximal_width = 44
-      inventory_element.style.maximal_height = 44
-      inventory_element.style.right_padding = 12
-    end
-  else
-    -- Legacy fusion-reactor burner inventory
-    local burner_ok, burner = pcall(function() return entity.burner end)
-    if burner_ok and burner and burner.inventory and burner.inventory.valid then
-      inventory_element = flow.add{
-        type = "inventory",
-        name = "se_fuel_inventory",
-      }
-      inventory_element.inventory = burner.inventory
-      inventory_element.style.minimal_width = 44
-      inventory_element.style.minimal_height = 44
-      inventory_element.style.maximal_width = 44
-      inventory_element.style.maximal_height = 44
-      inventory_element.style.right_padding = 12
-    end
+  -- Native fuel inventory element bound to entity.burner.inventory
+  -- Create first, then explicitly assign inventory property
+  local burner_ok, burner = pcall(function() return entity.burner end)
+  if burner_ok and burner and burner.inventory and burner.inventory.valid then
+    local inventory_element = flow.add{
+      type = "inventory",
+      name = "se_fuel_inventory",
+    }
+    -- Explicitly bind to the real burner inventory
+    inventory_element.inventory = burner.inventory
+    -- Vanilla-style fuel slot: 40x40 with proper styling
+    inventory_element.style.minimal_width = 44
+    inventory_element.style.minimal_height = 44
+    inventory_element.style.maximal_width = 44
+    inventory_element.style.maximal_height = 44
+    inventory_element.style.right_padding = 12
   end
 
-  -- Burn/craft progress bar (long horizontal bar like vanilla)
+  -- Burn progress bar (long horizontal bar like vanilla)
   local burning_state = ReactorData.get_fuel_burning_state(entity)
 
   local burning_bar = flow.add{
