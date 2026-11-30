@@ -10,5 +10,5 @@
     "base >= 2.1.7",
     "space-age >= 2.1.0"
   ],
-  "description": "[color=#ffb347][font=default-bold]BETA VERSION[/font][/color] [color=#d9d9d9]This is an early beta release. Graphics, recipes, balance and other content are still under development and may change. Some parts may be unfinished or temporary — please keep this in mind when using the mod.[/color] [color=#66d9ef]Adds a four-tier plasma power system with reactors, heaters, fuel cells and industrial steam generators for Factorio 2.1 + Space Age.[/color]"
+  "description": "[color=#66d9ef][font=default-bold]Harness the power of plasma![/font][/color] Build advanced plasma reactors and use a new energy system to power your factory. [color=#ffb347]Plasma heaters[/color] process energy through heat, while industrial generators turn steam into electricity. Develop your power infrastructure across four technology tiers. [color=#c792ea]Coming in future updates: Stellar Power — a star-powered energy network harnessing the power of distant stars.[/color]"
 }
