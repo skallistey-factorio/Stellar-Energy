@@ -79,6 +79,46 @@ for _, suffix in ipairs(balance.level_order) do
   )
 end
 
+-- Hidden fixed recipes used by the Hard Mode reactor cores.
+-- Each cycle atomically consumes the configured cold plasma and one fuel cell,
+-- then produces the configured hot plasma after the configured craft time.
+for _, suffix in ipairs(balance.level_order) do
+  local hard = balance.modes.hard
+  recipes[#recipes + 1] = {
+    type = "recipe",
+    name = "stellar-plasma-reactor-cycle-" .. suffix,
+    categories = {"stellar-plasma-reactor"},
+    enabled = true,
+    hidden = true,
+    hide_from_player_crafting = true,
+    hide_from_signal_gui = true,
+    energy_required = hard.reactor_cycle_seconds,
+    ingredients = {
+      {
+        type = "fluid",
+        name = "stellar-plasma-cold-" .. suffix,
+        amount = hard.reactor_cold_plasma_per_cycle
+      },
+      {
+        type = "item",
+        name = "stellar-plasma-fuel-" .. suffix,
+        amount = 1
+      }
+    },
+    results = {
+      {
+        type = "fluid",
+        name = "stellar-plasma-hot-" .. suffix,
+        amount = hard.reactor_hot_plasma_per_cycle
+      }
+    },
+    allow_productivity = false,
+    allow_speed = false,
+    allow_quality = false,
+    allow_pollution = false
+  }
+end
+
 -- Empty fuel cell (single recipe, assembling machine MK3 only).
 add_item_recipe("stellar-plasma-fuel-cell-empty", balance.recipes.empty_cell, "stellar-energy-assembly-3", true)
 
