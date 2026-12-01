@@ -305,7 +305,6 @@ function hard_mode.on_tick()
     if shell and shell.valid and core and core.valid then
       local suffix = shell.name:match("(mk[1-4])$")
       local core_inventory = get_core_input_inventory(core)
-      transfer_current_burning_cell(shell, core_inventory)
       transfer_one_fuel_cell(
         get_shell_burner_inventory(shell),
         core_inventory,
