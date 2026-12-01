@@ -186,21 +186,20 @@ local function make_hidden_reactor_core(index, suffix, level)
     "not-in-made-in"
   }
   core.selectable_in_game = false
-  core.allow_copy_paste = false
   core.minable = nil
   core.placeable_by = nil
-  core.collision_box = {{0, 0}, {0, 0}}
-  core.selection_box = {{0, 0}, {0, 0}}
+  core.collision_box = {{-0.1, -0.1}, {0.1, 0.1}}
+  core.selection_box = {{-0.1, -0.1}, {0.1, 0.1}}
   core.collision_mask = {layers = {}}
   core.tile_width = 1
   core.tile_height = 1
-  core.max_health = 1000000000
+  core.max_health = 1000000
   core.fast_replaceable_group = nil
   core.next_upgrade = nil
 
   -- No visible machine graphics: the player's reactor shell supplies all
   -- graphics, while this internal machine only runs the fixed recipe.
-  core.graphics_set = {}
+  core.graphics_set = nil
   core.working_sound = nil
   core.dying_explosion = nil
   core.corpse = nil
