@@ -72,13 +72,20 @@ local function transfer_inventory(source_inventory, destination_inventory,
   for index = 1, #source_inventory do
     local stack = source_inventory[index]
     if stack.valid_for_read then
-      local exported = stack.export_stack()
+      local exported = {
+        name = stack.name,
+        count = stack.count,
+        quality = stack.quality and stack.quality.name or "normal"
+      }
       local inserted = destination_inventory.insert(exported)
       local remaining = stack.count - inserted
 
       if remaining > 0 and spill_overflow then
-        local overflow = stack.export_stack()
-        overflow.count = remaining
+        local overflow = {
+          name = stack.name,
+          count = remaining,
+          quality = stack.quality and stack.quality.name or "normal"
+        }
         spill_item(surface, position, force, overflow)
       end
 
