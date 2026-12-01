@@ -612,11 +612,29 @@ balance.modes = {
     -- Easy reuses the shared `tiers` throughput; no overrides needed.
   },
   hard = {
+    -- One native fusion-reactor fuel cell produces 10 hot plasma in 15 s.
+    -- The vanilla fusion-reactor consumes 25 MJ of fuel per unit of plasma:
+    -- 40 GJ / 400 s / 4 plasma per second = 25 MJ per plasma unit.
+    -- Therefore 10 plasma / 15 s requires a 250 MJ fuel cell.
     reactor_cold_plasma_per_cycle = 2000,
     reactor_hot_plasma_per_cycle  = 10,
     reactor_cycle_seconds         = 15,
+    reactor_fuel_value            = "250MJ",
+    reactor_fuel_value_joules     = 250000000,
+    reactor_extra_cold_per_cycle  = 1990,
+
+    -- Heater consumes 10 hot plasma in 10 s (1 unit/s).
     heater_hot_plasma_per_cycle   = 10,
     heater_cycle_seconds          = 10,
+
+    -- Hard-mode plasma energy extraction. These effectivity values preserve
+    -- each heater's existing rated thermal power while consuming 1 plasma/s.
+    heater_effectivity = {
+      mk1 = 17.07,
+      mk2 = 73.2,
+      mk3 = 320.52,
+      mk4 = 1423.2,
+    },
   },
 }
 
@@ -661,16 +679,33 @@ function balance.heater_fluid_usage_per_tick(suffix)
   return balance.tiers[suffix].plasma_usage
 end
 
--- Extra cold plasma (units/tick) the runtime script must draw from a
--- hard-mode reactor on top of its native 1:1 conversion, so the full
--- configured cold charge is consumed each cycle. Unused in easy mode.
-function balance.reactor_cold_plasma_per_tick()
+-- Fuel-cell energy value for the active mode.
+-- Easy keeps the original per-tier values. Hard uses a 250 MJ cell so the
+-- native fusion reactor burns one cell in 15 seconds at 10 hot plasma/cycle.
+function balance.fuel_value(suffix)
+  if balance.mode == "hard" then
+    return balance.modes.hard.reactor_fuel_value
+  end
+  return balance.fuel[suffix].value
+end
+
+-- Plasma energy extraction multiplier for the active mode.
+-- Easy keeps the original 1:1 energy extraction. Hard preserves each
+-- heater's existing rated power while consuming 1 hot plasma per second.
+function balance.heater_effectivity(suffix)
+  if balance.mode == "hard" then
+    return balance.modes.hard.heater_effectivity[suffix]
+  end
+  return 1
+end
+
+-- Additional cold plasma required per joule of native fuel consumption.
+-- The fusion reactor natively converts 10 cold -> 10 hot per hard-mode cell;
+-- the script consumes the remaining 1990 cold in proportion to actual native
+-- fuel burn, so pauses and partial performance do not advance a fake timer.
+function balance.reactor_extra_cold_per_fuel_joule()
   local hard = balance.modes.hard
-  local cold_per_tick = hard.reactor_cold_plasma_per_cycle
-    / (hard.reactor_cycle_seconds * 60)
-  local hot_per_tick = hard.reactor_hot_plasma_per_cycle
-    / (hard.reactor_cycle_seconds * 60)
-  return cold_per_tick - hot_per_tick
+  return hard.reactor_extra_cold_per_cycle / hard.reactor_fuel_value_joules
 end
 
 
