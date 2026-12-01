@@ -214,7 +214,7 @@ function ReactorDevice.draw(player, entity)
     Components.create_fluid_row(content, index, spec, data_entity)
   end
 
-  Components.create_fuel_section(content, data_entity)
+  Components.create_fuel_section(content, data_entity, entity)
 
   return frame
 end
