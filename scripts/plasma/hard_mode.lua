@@ -126,6 +126,34 @@ local function get_core_input_inventory(core)
   return core.get_inventory(defines.inventory.assembling_machine_input)
 end
 
+local function transfer_one_fuel_cell(source_inventory, destination_inventory, fuel_name)
+  if not (source_inventory and source_inventory.valid
+      and destination_inventory and destination_inventory.valid) then
+    return false
+  end
+
+  if destination_inventory.get_item_count(fuel_name) > 0 then
+    return false
+  end
+
+  for index = 1, #source_inventory do
+    local stack = source_inventory[index]
+    if stack.valid_for_read and stack.name == fuel_name then
+      local inserted = destination_inventory.insert{
+        name = stack.name,
+        count = 1,
+        quality = stack.quality and stack.quality.name or "normal"
+      }
+      if inserted > 0 then
+        stack.count = stack.count - inserted
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
 local function create_core(shell)
   local core = shell.surface.create_entity{
     name = core_name_for(shell),
@@ -144,15 +172,13 @@ local function create_core(shell)
 
   local core_inventory = get_core_input_inventory(core)
   transfer_fluid_storage(shell, core)
-  transfer_inventory(
+  transfer_current_burning_cell(shell, core_inventory)
+  local suffix = shell.name:match("(mk[1-4])$")
+  transfer_one_fuel_cell(
     get_shell_burner_inventory(shell),
     core_inventory,
-    shell.surface,
-    shell.position,
-    shell.force,
-    true
+    "stellar-plasma-fuel-" .. suffix
   )
-  transfer_current_burning_cell(shell, core_inventory)
 
   return core
 end
@@ -255,6 +281,31 @@ function hard_mode.on_shell_built(event)
   end
 end
 
+function hard_mode.on_tick()
+  if balance.mode ~= "hard" then
+    return
+  end
+
+  local state = storage.stellar_energy_hard_mode
+  if not state then return end
+
+  for unit_number, record in pairs(state) do
+    local shell = record.shell
+    local core = record.core
+
+    if shell and shell.valid and core and core.valid then
+      local suffix = shell.name:match("(mk[1-4])$")
+      transfer_one_fuel_cell(
+        get_shell_burner_inventory(shell),
+        get_core_input_inventory(core),
+        "stellar-plasma-fuel-" .. suffix
+      )
+    else
+      state[unit_number] = nil
+    end
+  end
+end
+
 function hard_mode.on_shell_removed(event)
   local shell = event.entity or event.destination
   local unit_number = shell and shell.unit_number
@@ -328,6 +379,8 @@ function hard_mode.rebuild()
 end
 
 function hard_mode.register()
+  script.on_tick(hard_mode.on_tick)
+
   script.on_event({
     defines.events.on_built_entity,
     defines.events.on_robot_built_entity,
