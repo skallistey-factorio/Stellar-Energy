@@ -674,13 +674,9 @@ function balance.heater_fluid_usage_per_tick(suffix)
   return balance.tiers[suffix].plasma_usage
 end
 
--- Fuel-cell energy value for the active mode.
--- Easy keeps the original per-tier values. Hard uses a 250 MJ cell so the
--- native fusion reactor burns one cell in 15 seconds at 10 hot plasma/cycle.
+-- Fuel-cell item prototype values remain unchanged in both modes.
+-- Hard Mode consumes the cell as a recipe ingredient, not as burner fuel.
 function balance.fuel_value(suffix)
-  if balance.mode == "hard" then
-    return balance.modes.hard.reactor_fuel_value
-  end
   return balance.fuel[suffix].value
 end
 
