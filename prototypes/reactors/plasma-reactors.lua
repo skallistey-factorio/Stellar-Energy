@@ -183,7 +183,9 @@ local function make_hidden_reactor_core(index, suffix, level)
     "not-flammable",
     "not-upgradable",
     "not-in-kill-statistics",
-    "not-in-made-in"
+    "not-in-made-in",
+    "no-automated-item-insertion",
+    "no-automated-item-removal"
   }
   core.selectable_in_game = false
   core.minable = nil
