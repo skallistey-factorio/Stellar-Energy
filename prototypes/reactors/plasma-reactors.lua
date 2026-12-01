@@ -122,7 +122,9 @@ local function make_visible_reactor(index, suffix, level, tier)
     -- actual 2000 -> 10 conversion.
     input_connections = {}
     output_connections = {}
-    reactor.power_input = 0
+    -- Keep the original positive power requirement for prototype validity;
+    -- the shell cannot operate because its native fluid connections are off.
+    reactor.power_input = level.power_input
     reactor.max_fluid_usage = 1
     reactor.flags[#reactor.flags + 1] = "hide-alt-info"
   else
