@@ -202,7 +202,7 @@ function hard_mode.on_reactor_built(event)
 
   storage.stellar_energy_hard_mode = storage.stellar_energy_hard_mode or {}
   storage.stellar_energy_hard_mode[entity.unit_number] =
-    new_record(entity, false)
+    new_record(entity, true)
 end
 
 function hard_mode.rebuild()
