@@ -1,4 +1,41 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-01
+
+  Features:
+    - [ru] Добавлен Hard Mode с отдельным скрытым ядром реактора на основе фиксированного рецепта: 2000 единиц холодной плазмы соответствующего уровня + 1 топливная ячейка -> 10 единиц горячей плазмы за 15 секунд.
+    - [ru] Для Hard Mode добавлен фиксированный цикл нагревателя: 10 единиц горячей плазмы за 10 секунд.
+    - [ru] Видимый реактор MK1–MK4 сохранён как основная постройка игрока; скрытое ядро отвечает за выполнение рецепта и преобразование плазмы.
+    - [ru] Добавлен перенос топлива из инвентаря горелки видимого реактора во входной инвентарь скрытого ядра, включая обработку уже подхваченной горящей ячейки.
+    - [en] Added Hard Mode with a hidden recipe-driven reactor core: 2,000 units of matching cold plasma plus one matching fuel cell produce 10 units of hot plasma in 15 seconds.
+    - [en] Added a fixed Hard Mode heater cycle consuming 10 units of hot plasma over 10 seconds.
+    - [en] Kept the visible MK1–MK4 reactor as the player's building; the hidden core handles recipe execution and plasma conversion.
+    - [en] Added fuel transfer from the visible reactor burner inventory to the hidden core, including handling of a cell already picked up for burning.
+
+  Changes:
+    - [ru] Easy Mode сохранён без изменения исходной схемы нативного fusion-reactor и прежней производительности плазмы.
+    - [ru] Настройка выбора режима временно ограничена значением Easy Mode. Реализация и параметры Hard Mode сохранены для последующего предрелизного балансирования.
+    - [ru] Значения мощности генераторов обновлены: MK1 — 5 GW, MK2 — 10 GW, MK3 — 50 GW, MK4 — 500 GW.
+    - [ru] Для пара заданы отдельные температуры по уровням: 500 / 700 / 1000 / 1500 °C.
+    - [en] Preserved Easy Mode's original native fusion-reactor behavior and established plasma throughput.
+    - [en] Temporarily restricted the mode-selection startup setting to Easy Mode. Hard Mode implementation and balance values remain available in the codebase for the pre-release balance pass.
+    - [en] Updated generator ratings to 5 / 10 / 50 / 500 GW for MK1–MK4.
+    - [en] Set tier-specific steam temperatures to 500 / 700 / 1,000 / 1,500 °C.
+
+  Fixes:
+    - [ru] Исправлен индекс входного инвентаря скрытого ядра для Factorio 2.1: используется defines.inventory.crafter_input.
+    - [ru] Исправлено чтение инвентаря скрытого ядра в логике GUI.
+    - [en] Fixed the hidden core input inventory index for Factorio 2.1 by using defines.inventory.crafter_input.
+    - [en] Updated the GUI to read the hidden core input inventory through the corrected inventory index.
+
+  Notes:
+    - [ru] Hard Mode временно недоступен в настройках мода и не является текущим режимом для новых запусков. Для его повторного включения потребуется вернуть значение "hard" в allowed_values настройки.
+    - [ru] Версия мода в info.json остаётся 0.2.0; номер версии не изменялся в рамках обновления документации.
+    - [en] Hard Mode is temporarily unavailable in the mod settings and is not the active mode for new games. Re-enable it by restoring "hard" to the setting's allowed_values.
+    - [en] The mod version remains 0.2.0 in info.json; this documentation update does not change the version number.
+
+---------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-11-29
 
