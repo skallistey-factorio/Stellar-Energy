@@ -125,6 +125,7 @@ local function create_core(shell)
     position = shell.position,
     direction = shell.direction,
     force = shell.force,
+    quality = shell.quality and shell.quality.name or "normal",
     create_build_effect_smoke = false,
     raise_built = false
   }
