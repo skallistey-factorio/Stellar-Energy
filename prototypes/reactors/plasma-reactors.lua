@@ -118,12 +118,13 @@ local function make_visible_reactor(index, suffix, level, tier)
   if balance.mode == "hard" then
     -- The visible reactor remains a fusion-reactor for save compatibility
     -- and keeps its existing artwork/GUI identity. In Hard Mode its native
-    -- conversion and burner are disabled; the hidden recipe core handles
-    -- the actual 2000 -> 10 conversion.
+    -- conversion is disconnected; the hidden recipe core handles the
+    -- actual 2000 -> 10 conversion.
     input_connections = {}
     output_connections = {}
     reactor.power_input = 0
     reactor.max_fluid_usage = 1
+    reactor.flags[#reactor.flags + 1] = "hide-alt-info"
   else
     reactor.power_input = level.power_input
     reactor.max_fluid_usage = balance.reactor_max_fluid_usage(suffix)
