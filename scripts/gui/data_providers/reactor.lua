@@ -88,6 +88,14 @@ end
 function ReactorData.get_max_fluid_usage(prototype)
   if not prototype then return nil end
 
+  local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
+  if not suffix then return nil end
+
+  if balance.mode == "hard" then
+    return balance.reactor_cold_plasma_per_tick(suffix)
+  end
+
+  -- Easy Mode: use the native fusion-reactor throughput.
   if type(prototype.get_fluid_usage_per_tick) == "function" then
     local value = prototype.get_fluid_usage_per_tick()
     if type(value) == "number" and value > 0 then
@@ -95,10 +103,6 @@ function ReactorData.get_max_fluid_usage(prototype)
     end
   end
 
-  -- Fallback: Hard Mode is a fixed-recipe core, so report its configured
-  -- cold-plasma input rate. Easy Mode reports the native reactor rate.
-  local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
-  if not suffix then return nil end
   return balance.reactor_cold_plasma_per_tick(suffix)
 end
 
