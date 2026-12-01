@@ -122,7 +122,7 @@ local function make_visible_reactor(index, suffix, level, tier)
     -- the actual 2000 -> 10 conversion.
     input_connections = {}
     output_connections = {}
-    reactor.power_input = level.power_input
+    reactor.power_input = 0
     reactor.max_fluid_usage = balance.reactor_max_fluid_usage(suffix)
   else
     reactor.power_input = level.power_input
