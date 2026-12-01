@@ -23,7 +23,7 @@ HeaterDevice.fluid_specs = {
     color = Constants.FLUID_COLORS.hot
   },
   {
-    name = "steam",
+    name = "stellar-steam-mk1",
     label = "stellar-energy.gui-steam",
     section = "output",
     color = Constants.FLUID_COLORS.steam

@@ -111,7 +111,7 @@ for index, suffix in ipairs(balance.level_order) do
   heater.output_fluid_box = {
     production_type = "output",
     volume = balance.plasma.heater_buffer_volume,
-    filter = "steam",
+    filter = "stellar-steam-" .. suffix,
     pipe_connections = pipe_connection(
       "output",
       defines.direction.east,

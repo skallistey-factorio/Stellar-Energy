@@ -136,17 +136,13 @@ end
 -- 6. FLUID BOX GENERATION
 -- ============================================================
 
-local function pipe_box(
-  production_type,
-  fluid_name,
-  flow_direction,
-  direction,
-  x
+local function fluid_box(
+  fluid_name
 )
 
   return {
 
-    production_type = production_type,
+    production_type = "input",
 
     volume = balance.plasma.generator_min_buffer_volume,
 
@@ -156,12 +152,22 @@ local function pipe_box(
 
     pipe_connections = {
       {
-        flow_direction = flow_direction,
+        flow_direction = "input-output",
 
-        direction = direction,
+        direction = defines.direction.west,
 
         position = {
-          x,
+          -PIPE_X,
+          PIPE_Y
+        }
+      },
+      {
+        flow_direction = "input-output",
+
+        direction = defines.direction.east,
+
+        position = {
+          PIPE_X,
           PIPE_Y
         }
       }
@@ -249,31 +255,17 @@ for index, suffix in ipairs(balance.level_order) do
 
   generator.pictures = pictures(index)
 
-  -- STEAM INPUT (left side).
+  -- STEAM INPUT/OUTPUT (single fluid_box, pass-through both sides).
+  -- Each generator consumes steam from the shared network; unused steam
+  -- remains in the network and flows to subsequent generators.
 
-  generator.fluid_box = pipe_box(
-    "input",
-    "steam",
-    "input",
-    defines.direction.west,
-    -PIPE_X
+  generator.fluid_box = fluid_box(
+    "stellar-steam-" .. suffix
   )
 
-  -- WATER OUTPUT (right side, 15 C).
-
-  generator.output_fluid_box = pipe_box(
-    "output",
-    "water",
-    "output",
-    defines.direction.east,
-    PIPE_X
-  )
-
-  generator.spent_fluid = {
-    name = "water",
-    amount = 1,
-    temperature = balance.water.temperature
-  }
+  -- No separate output box and no spent fluid / water return.
+  generator.output_fluid_box = nil
+  generator.spent_fluid = nil
 
   -- ==========================================================
   -- STEAM CONSUMPTION / ELECTRICITY OUTPUT
@@ -314,6 +306,17 @@ for index, suffix in ipairs(balance.level_order) do
 
   generator.destroy_non_fuel_fluid = false
 
+  -- ENERGY SOURCE: electric output with flow limit matching generator power.
+  -- The vanilla steam-turbine energy_source has a low output_flow_limit (5.8MW).
+  -- Must be overridden so generators can actually deliver their rated GW power.
+
+  generator.energy_source = {
+    type = "electric",
+    usage_priority = "primary-output",
+    output_flow_limit = level.power,
+    buffer_capacity = "1GJ"
+  }
+
   -- FLUID BUFFER CAPACITY (derived).
 
   local fluid_volume = math.max(
@@ -322,8 +325,6 @@ for index, suffix in ipairs(balance.level_order) do
   )
 
   generator.fluid_box.volume = fluid_volume
-
-  generator.output_fluid_box.volume = fluid_volume
 
   generators[#generators + 1] = generator
 

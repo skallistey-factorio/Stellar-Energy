@@ -64,4 +64,15 @@ for level = 1, 4 do
   }
 end
 
+-- EMPTY FUEL CELL (section 7): crafted in assembling machine MK3, 60 s, 1 output.
+items[#items + 1] = {
+  type = "item",
+  name = "stellar-plasma-fuel-cell-empty",
+  icon = "__stellar-energy__/graphics/icons/plasma-fuel-cell-empty.png",
+  icon_size = 128,
+  subgroup = "stellar-energy-fuel",
+  order = "z[plasma-fuel-cell-empty]",
+  stack_size = 50
+}
+
 data:extend(items)

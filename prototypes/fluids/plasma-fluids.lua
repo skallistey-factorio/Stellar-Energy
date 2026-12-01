@@ -1,37 +1,70 @@
 local balance = require("config.balance")
 
-local hot_icon = "__stellar-energy__/graphics/fluids/hot-plasma.png"
-local cold_icon = "__stellar-energy__/graphics/fluids/cold-plasma.png"
+local cold_icons = {
+  [1] = "__stellar-energy__/graphics/fluids/cold-plasma-MK1.png",
+  [2] = "__stellar-energy__/graphics/fluids/cold-plasma-MK2.png",
+  [3] = "__stellar-energy__/graphics/fluids/cold-plasma-MK3.png",
+  [4] = "__stellar-energy__/graphics/fluids/cold-plasma-MK4.png"
+}
+
+local hot_icons = {
+  [1] = "__stellar-energy__/graphics/fluids/hot-plasma-MK1.png",
+  [2] = "__stellar-energy__/graphics/fluids/hot-plasma-MK2.png",
+  [3] = "__stellar-energy__/graphics/fluids/hot-plasma-MK3.png",
+  [4] = "__stellar-energy__/graphics/fluids/hot-plasma-MK4.png"
+}
+
+local steam_icons = {
+  [1] = "__stellar-energy__/graphics/fluids/steam-mk1.png",
+  [2] = "__stellar-energy__/graphics/fluids/steam-mk2.png",
+  [3] = "__stellar-energy__/graphics/fluids/steam-mk3.png",
+  [4] = "__stellar-energy__/graphics/fluids/steam-mk4.png"
+}
 
 -- Colors and visual settings stay here; balance numbers (temperature,
 -- heat capacity, default temperature) come from config.balance.
-local fluid_colors = {
-  [1] = { color = {0.15, 0.85, 1.00}, glow = {0.20, 0.90, 1.00} },
-  [2] = { color = {0.25, 0.55, 1.00}, glow = {0.30, 0.65, 1.00} },
-  [3] = { color = {0.55, 0.25, 1.00}, glow = {0.65, 0.35, 1.00} },
-  [4] = { color = {1.00, 0.25, 0.70}, glow = {1.00, 0.35, 0.80} }
+local cold_plasma_colors = {
+  [1] = {color = {0.45, 0.65, 0.88}, glow  = {0.52, 0.70, 0.90}},
+  [2] = {color = {0.32, 0.50, 0.82}, glow  = {0.40, 0.58, 0.88}},
+  [3] = {color = {0.07, 0.30, 0.72}, glow  = {0.12, 0.38, 0.82}},
+  [4] = {color = {0.36, 0.22, 0.68}, glow  = {0.44, 0.30, 0.78}}
+}
+
+local hot_plasma_colors = {
+  [1] = {color = {0.62, 0.78, 1.00}, glow  = {0.75, 0.88, 1.00}},
+  [2] = {color = {0.48, 0.67, 1.00}, glow  = {0.62, 0.78, 1.00}},
+  [3] = {color = {0.12, 0.42, 0.95}, glow  = {0.25, 0.58, 1.00}},
+  [4] = {color = {0.52, 0.32, 0.88}, glow  = {0.68, 0.48, 1.00}}
+}
+
+local steam_colors = {
+  [1] = {color = {0.70, 0.82, 0.94}, glow  = {0.82, 0.91, 1.00}},
+  [2] = {color = {0.58, 0.72, 0.92}, glow  = {0.72, 0.84, 1.00}},
+  [3] = {color = {0.25, 0.48, 0.88}, glow  = {0.40, 0.62, 1.00}},
+  [4] = {color = {0.55, 0.35, 0.82},glow  = {0.70, 0.52, 0.95}}
 }
 
 local prototypes = {}
 for index, suffix in ipairs(balance.level_order) do
   local tier = balance.tiers[suffix]
-  local colors = fluid_colors[index]
+  local cold_colors = cold_plasma_colors[index]
+  local hot_colors = hot_plasma_colors[index]
   local cold_name = "stellar-plasma-cold-" .. suffix
   local hot_name = "stellar-plasma-hot-" .. suffix
 
   prototypes[#prototypes + 1] = {
     type = "fluid",
     name = cold_name,
-    icon = cold_icon,
+    icon = cold_icons[index],
     icon_size = 128,
     subgroup = "fluid",
     order = "z[stellar-energy]-a[plasma]-" .. index,
     default_temperature = balance.plasma.cold_temperature,
     max_temperature = tier.temperature,
     heat_capacity = balance.plasma.heat_capacity,
-    base_color = {colors.color[1] * 0.45, colors.color[2] * 0.45, colors.color[3] * 0.45},
-    flow_color = {colors.color[1] * 0.75, colors.color[2] * 0.75, colors.color[3] * 0.75},
-    visualization_color = colors.color,
+    base_color = {cold_colors.color[1] * 0.45, cold_colors.color[2] * 0.45, cold_colors.color[3] * 0.45},
+    flow_color = {cold_colors.color[1] * 0.75, cold_colors.color[2] * 0.75, cold_colors.color[3] * 0.75},
+    visualization_color = cold_colors.color,
     draw_as_glow = false,
     auto_barrel = false
   }
@@ -39,17 +72,38 @@ for index, suffix in ipairs(balance.level_order) do
   prototypes[#prototypes + 1] = {
     type = "fluid",
     name = hot_name,
-    icon = hot_icon,
+    icon = hot_icons[index],
     icon_size = 128,
     subgroup = "fluid",
     order = "z[stellar-energy]-b[plasma-hot]-" .. index,
     default_temperature = balance.plasma.cold_temperature,
     max_temperature = tier.temperature,
     heat_capacity = balance.plasma.heat_capacity,
-    base_color = colors.color,
-    flow_color = colors.glow,
-    visualization_color = colors.glow,
+    base_color = hot_colors.color,
+    flow_color = hot_colors.glow,
+    visualization_color = hot_colors.glow,
     gas_temperature = tier.temperature - balance.plasma.temperature_margin,
+    draw_as_glow = true,
+    auto_barrel = false
+  }
+
+  -- PER-TIER STEAM (section 4/5): each heater produces steam of its tier;
+  -- each generator consumes steam of its tier. No shared steam between tiers.
+  local scolors = steam_colors[index]
+  prototypes[#prototypes + 1] = {
+    type = "fluid",
+    name = "stellar-steam-" .. suffix,
+    icon = steam_icons[index],
+    icon_size = 128,
+    subgroup = "fluid",
+    order = "z[stellar-energy]-c[steam]-" .. index,
+    default_temperature = balance.steam.temperature,
+    max_temperature = balance.steam.temperature,
+    heat_capacity = tostring(balance.steam.heat_capacity) .. "kJ",
+    base_color = {scolors.color[1] * 0.5, scolors.color[2] * 0.5, scolors.color[3] * 0.5},
+    flow_color = {scolors.color[1] * 0.9, scolors.color[2] * 0.9, scolors.color[3] * 0.9},
+    visualization_color = scolors.color,
+    gas_temperature = balance.steam.temperature + 100,
     draw_as_glow = true,
     auto_barrel = false
   }

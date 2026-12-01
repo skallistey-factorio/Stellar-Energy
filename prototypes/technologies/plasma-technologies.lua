@@ -31,7 +31,7 @@ local technologies = {}
 for index, suffix in ipairs(balance.level_order) do
   local config = balance.technologies[suffix]
 
-  technologies[#technologies + 1] = {
+  local tech = {
     type = "technology",
     name = "stellar-plasma-" .. suffix,
 
@@ -46,8 +46,8 @@ for index, suffix in ipairs(balance.level_order) do
       {type = "unlock-recipe", recipe = "stellar-plasma-reactor-" .. suffix},
       {type = "unlock-recipe", recipe = "stellar-plasma-heater-" .. suffix},
       {type = "unlock-recipe", recipe = "stellar-plasma-generator-" .. suffix},
-      {type = "unlock-recipe", recipe = "stellar-plasma-fuel-" .. suffix},
-      {type = "unlock-recipe", recipe = "stellar-plasma-seed-" .. suffix}
+      {type = "unlock-recipe", recipe = "stellar-plasma-seed-" .. suffix},
+      {type = "unlock-recipe", recipe = "stellar-plasma-refill-" .. suffix}
     },
 
     unit = {
@@ -56,6 +56,13 @@ for index, suffix in ipairs(balance.level_order) do
       time = config.time
     }
   }
+
+  -- Empty fuel cell is a base intermediate; unlock it with the first tier.
+  if suffix == "mk1" then
+    tech.effects[#tech.effects + 1] = {type = "unlock-recipe", recipe = "stellar-plasma-fuel-cell-empty"}
+  end
+
+  technologies[#technologies + 1] = tech
 end
 
 data:extend(technologies)

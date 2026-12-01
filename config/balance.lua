@@ -179,10 +179,10 @@ local balance = {
   -- energy constants. Do not edit steam usage independently.
   -- ============================================================
   generators = {
-    mk1 = { power = "2GW",   health = 4000,  turbine_count = 172 },
+    mk1 = { power = "5GW",   health = 4000,  turbine_count = 172 },
     mk2 = { power = "10GW",  health = 5500,  turbine_count = 430 },
     mk3 = { power = "50GW",  health = 7500,  turbine_count = 1074 },
-    mk4 = { power = "250GW", health = 10000, turbine_count = 2685 },
+    mk4 = { power = "500GW", health = 10000, turbine_count = 2685 },
   },
 
 
@@ -269,12 +269,25 @@ local balance = {
         results = 1,
       },
       seed = {
-        energy_required = 15,
+        energy_required = 30,
         ingredients = {
-          { type = "item",  name = "sulfur", amount = 10 },
-          { type = "fluid", name = "water",  amount = 1000 },
+          { type = "fluid", name = "water",  amount = 500 },
+          { type = "fluid", name = "petroleum-gas", amount = 500 },
+          { type = "item",  name = "copper-ore",     amount = 100 },
+          { type = "item",  name = "sulfur",         amount = 100 },
+          { type = "item",  name = "solid-fuel",     amount = 100 },
+          { type = "item",  name = "nuclear-fuel",   amount = 100 },
         },
-        results = 1000,
+        results = 100,
+      },
+      refill = {
+        energy_required = 30,
+        ingredients = {
+          { type = "fluid", name = "stellar-plasma-cold-mk1", amount = 100 },
+          { type = "fluid", name = "sulfuric-acid", amount = 100 },
+          { type = "item",  name = "stellar-plasma-fuel-cell-empty", amount = 1 },
+        },
+        results = 1,
       },
     },
 
@@ -321,12 +334,22 @@ local balance = {
         results = 1,
       },
       seed = {
-        energy_required = 20,
+        energy_required = 30,
         ingredients = {
-          { type = "item",  name = "stellar-plasma-fuel-mk1", amount = 10 },
-          { type = "fluid", name = "water",                   amount = 1000 },
+          { type = "fluid", name = "stellar-plasma-cold-mk1", amount = 100 },
+          { type = "fluid", name = "petroleum-gas", amount = 100 },
+          { type = "item",  name = "uranium-fuel-cell", amount = 20 },
         },
-        results = 1000,
+        results = 100,
+      },
+      refill = {
+        energy_required = 30,
+        ingredients = {
+          { type = "fluid", name = "stellar-plasma-cold-mk2", amount = 100 },
+          { type = "fluid", name = "sulfuric-acid", amount = 100 },
+          { type = "item",  name = "stellar-plasma-fuel-cell-empty", amount = 1 },
+        },
+        results = 1,
       },
     },
 
@@ -374,12 +397,25 @@ local balance = {
         results = 1,
       },
       seed = {
-        energy_required = 25,
+        energy_required = 30,
         ingredients = {
-          { type = "item",  name = "stellar-plasma-fuel-mk2", amount = 10 },
-          { type = "fluid", name = "water",                   amount = 1000 },
+          { type = "fluid", name = "stellar-plasma-cold-mk2", amount = 100 },
+          { type = "fluid", name = "petroleum-gas", amount = 100 },
+          { type = "item",  name = "uranium-fuel-cell", amount = 20 },
+          { type = "item",  name = "holmium-plate",     amount = 100 },
+          { type = "item",  name = "tungsten-plate",    amount = 100 },
+          { type = "item",  name = "carbon-fiber",      amount = 100 },
         },
-        results = 1000,
+        results = 100,
+      },
+      refill = {
+        energy_required = 30,
+        ingredients = {
+          { type = "fluid", name = "stellar-plasma-cold-mk3", amount = 100 },
+          { type = "fluid", name = "sulfuric-acid", amount = 100 },
+          { type = "item",  name = "stellar-plasma-fuel-cell-empty", amount = 1 },
+        },
+        results = 1,
       },
     },
 
@@ -430,11 +466,36 @@ local balance = {
       seed = {
         energy_required = 30,
         ingredients = {
-          { type = "item",  name = "stellar-plasma-fuel-mk3", amount = 10 },
-          { type = "fluid", name = "water",                   amount = 1000 },
+          { type = "fluid", name = "stellar-plasma-cold-mk3", amount = 100 },
+          { type = "fluid", name = "fluorine", amount = 500 },
+          { type = "item",  name = "fusion-power-cell", amount = 20 },
+          { type = "item",  name = "holmium-plate",     amount = 500 },
+          { type = "item",  name = "tungsten-plate",    amount = 500 },
+          { type = "item",  name = "carbon-fiber",      amount = 500 },
+          { type = "item",  name = "lithium",           amount = 500 },
         },
-        results = 1000,
+        results = 100,
       },
+      refill = {
+        energy_required = 30,
+        ingredients = {
+          { type = "fluid", name = "stellar-plasma-cold-mk4", amount = 100 },
+          { type = "fluid", name = "sulfuric-acid", amount = 100 },
+          { type = "item",  name = "stellar-plasma-fuel-cell-empty", amount = 1 },
+        },
+        results = 1,
+      },
+    },
+    empty_cell = {
+      energy_required = 60,
+      ingredients = {
+        { type = "item", name = "steel-plate",             amount = 500 },
+        { type = "item", name = "processing-unit",        amount = 500 },
+        { type = "item", name = "low-density-structure", amount = 500 },
+        { type = "item", name = "iron-plate",            amount = 500 },
+        { type = "item", name = "copper-plate",          amount = 500 },
+      },
+      results = 1,
     },
   },
 

@@ -11,16 +11,10 @@ GeneratorDevice.name_pattern = "^stellar%-plasma%-generator%-mk[1-4]$"
 
 GeneratorDevice.fluid_specs = {
   {
-    name = "steam",
+    name = "stellar-steam-mk1",
     label = "stellar-energy.gui-steam",
     section = "input",
     color = Constants.FLUID_COLORS.steam
-  },
-  {
-    name = "water",
-    label = "stellar-energy.gui-water",
-    section = "output",
-    color = Constants.FLUID_COLORS.water
   }
 }
 
