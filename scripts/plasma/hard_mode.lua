@@ -131,24 +131,27 @@ local function get_core_input_inventory(core)
   return core.get_inventory(defines.inventory.assembling_machine_input)
 end
 
-local function transfer_one_fuel_cell(source_inventory, destination_inventory, fuel_name)
+local function transfer_fuel_stack(source_inventory, destination_inventory, fuel_name)
   if not (source_inventory and source_inventory.valid
       and destination_inventory and destination_inventory.valid) then
     return false
   end
 
-  -- Keep two cells buffered in the core input inventory. One can be
-  -- consumed by the current cycle while the next is already ready.
-  if destination_inventory.get_item_count(fuel_name) >= 2 then
+  -- Keep the core input slot stocked with as many cells as it can hold.
+  -- Fuel cells have a shared stack size of 50 in config/balance.lua.
+  local destination_count = destination_inventory.get_item_count(fuel_name)
+  local available_space = balance.fuel.stack_size - destination_count
+  if available_space <= 0 then
     return false
   end
 
   for index = 1, #source_inventory do
     local stack = source_inventory[index]
     if stack.valid_for_read and stack.name == fuel_name then
+      local transfer_count = math.min(stack.count, available_space)
       local inserted = destination_inventory.insert{
         name = stack.name,
-        count = 1,
+        count = transfer_count,
         quality = stack.quality and stack.quality.name or "normal"
       }
       if inserted > 0 then
@@ -183,7 +186,7 @@ local function create_core(shell)
   transfer_fluid_storage(shell, core)
   transfer_current_burning_cell(shell, core_inventory)
   local suffix = shell.name:match("(mk[1-4])$")
-  transfer_one_fuel_cell(
+  transfer_fuel_stack(
     get_shell_burner_inventory(shell),
     core_inventory,
     "stellar-plasma-fuel-" .. suffix
@@ -305,7 +308,7 @@ function hard_mode.on_tick()
     if shell and shell.valid and core and core.valid then
       local suffix = shell.name:match("(mk[1-4])$")
       local core_inventory = get_core_input_inventory(core)
-      transfer_one_fuel_cell(
+      transfer_fuel_stack(
         get_shell_burner_inventory(shell),
         core_inventory,
         "stellar-plasma-fuel-" .. suffix
@@ -398,8 +401,8 @@ function hard_mode.register()
     return
   end
 
-  -- The core keeps two fuel cells buffered, so a 10-tick inventory bridge
-  -- is comfortably faster than the 15-second recipe cycle.
+  -- The core input slot can hold a full stack, so a 10-tick bridge keeps
+  -- it stocked well before the 15-second recipe cycle completes.
   script.on_nth_tick(10, hard_mode.on_tick)
 
   script.on_event({
