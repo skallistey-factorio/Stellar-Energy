@@ -630,10 +630,10 @@ balance.modes = {
     -- Hard-mode plasma energy extraction. These effectivity values preserve
     -- each heater's existing rated thermal power while consuming 1 plasma/s.
     heater_effectivity = {
-      mk1 = 17.07,
-      mk2 = 73.2,
-      mk3 = 320.52,
-      mk4 = 1423.2,
+      mk1 = 17.094017094,
+      mk2 = 72.992700730,
+      mk3 = 318.471337580,
+      mk4 = 1412.429378531,
     },
   },
 }
