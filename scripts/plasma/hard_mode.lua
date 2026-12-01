@@ -310,6 +310,9 @@ function hard_mode.on_tick()
         "stellar-plasma-fuel-" .. suffix
       )
     else
+      if core and core.valid then
+        core.destroy()
+      end
       state[unit_number] = nil
     end
   end
