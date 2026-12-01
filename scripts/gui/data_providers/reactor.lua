@@ -2,6 +2,14 @@ local ReactorData = {}
 
 local balance = require("config.balance")
 local Utils = require("scripts.gui.core.utils")
+local hard_mode = require("scripts.plasma.hard_mode")
+
+function ReactorData.get_core_entity(shell)
+  if balance.mode == "hard" then
+    return hard_mode.get_core_entity(shell)
+  end
+  return shell
+end
 
 -- Check if reactor is operating (cold plasma + fuel burning + working status)
 function ReactorData.get_reactor_state(entity)
@@ -12,6 +20,22 @@ function ReactorData.get_reactor_state(entity)
   local suffix = entity.name:match("(mk[1-4])$")
   if not suffix then
     return false, "unknown-reactor-level"
+  end
+
+  if balance.mode == "hard" then
+    if entity.status == defines.entity_status.working then
+      return true, "working"
+    end
+
+    if entity.status == defines.entity_status.fluid_ingredient_shortage then
+      return false, "no-cold-plasma"
+    end
+
+    if entity.status == defines.entity_status.item_ingredient_shortage then
+      return false, "fuel-not-burning"
+    end
+
+    return false, "status-" .. tostring(entity.status)
   end
 
   -- Check cold plasma.
@@ -71,11 +95,11 @@ function ReactorData.get_max_fluid_usage(prototype)
     end
   end
 
-  -- Fallback: Stellar Energy reactor configuration (config.balance),
-  -- keyed by tier. Uses the active mode's reactor throughput.
+  -- Fallback: Hard Mode is a fixed-recipe core, so report its configured
+  -- cold-plasma input rate. Easy Mode reports the native reactor rate.
   local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
   if not suffix then return nil end
-  return balance.reactor_max_fluid_usage(suffix)
+  return balance.reactor_cold_plasma_per_tick(suffix)
 end
 
 -- Get target temperature from prototype
@@ -90,6 +114,20 @@ end
 
 -- Get fuel burning state and progress from entity burner
 function ReactorData.get_fuel_burning_state(entity)
+  if balance.mode == "hard" and entity and entity.valid then
+    local progress = math.max(0, math.min(1, entity.crafting_progress or 0))
+    local is_working = entity.status == defines.entity_status.working
+    local suffix = entity.name:match("(mk[1-4])$")
+
+    return {
+      state = (progress > 0 or is_working) and "burning" or "waiting",
+      burning_name = suffix and ("stellar-plasma-fuel-" .. suffix) or nil,
+      remaining_energy = 1 - progress,
+      max_energy = 1,
+      progress = progress
+    }
+  end
+
   if not (entity and entity.valid) then
     return {
       state = "unknown",
