@@ -52,7 +52,7 @@ local function is_reactor_operating(entity)
     return false, "status-" .. tostring(core.status)
   end
 
-  local suffix = entity.name:match("(mk[1-4])$"
+  local suffix = entity.name:match("(mk[1-4])$")
   if not suffix then
     return false, "unknown-reactor-level"
   end
