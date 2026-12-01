@@ -125,7 +125,7 @@ local function make_visible_reactor(index, suffix, level, tier)
     -- Keep the original positive power requirement for prototype validity;
     -- the shell cannot operate because its native fluid connections are off.
     reactor.power_input = level.power_input
-    reactor.max_fluid_usage = 1
+    reactor.max_fluid_usage = balance.reactor_max_fluid_usage(suffix)
     reactor.flags[#reactor.flags + 1] = "hide-alt-info"
   else
     reactor.power_input = level.power_input
