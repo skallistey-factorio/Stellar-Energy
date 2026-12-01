@@ -393,6 +393,12 @@ function hard_mode.rebuild()
 end
 
 function hard_mode.register()
+  -- Easy Mode uses only the native fusion reactor and needs no runtime
+  -- polling or proxy lifecycle events.
+  if balance.mode ~= "hard" then
+    return
+  end
+
   script.on_nth_tick(1, hard_mode.on_tick)
 
   script.on_event({
