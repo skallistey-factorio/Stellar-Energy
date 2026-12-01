@@ -1,5 +1,8 @@
 local visuals = {}
 
+local balance = require("config.balance")
+local hard_mode = require("scripts.plasma.hard_mode")
+
 local CHECK_INTERVAL = 15
 local REACTOR_PATTERN = "^stellar%-plasma%-reactor%-mk[1-4]$"
 
@@ -36,7 +39,20 @@ end
 -- 2. Burner fuel must actually be burning.
 -- 3. Reactor must have the working status.
 local function is_reactor_operating(entity)
-  local suffix = entity.name:match("(mk[1-4])$")
+  if balance.mode == "hard" then
+    local core = hard_mode.get_core_entity(entity)
+    if not (core and core.valid) then
+      return false, "missing-hard-mode-core"
+    end
+
+    if core.status == defines.entity_status.working then
+      return true, "working"
+    end
+
+    return false, "status-" .. tostring(core.status)
+  end
+
+  local suffix = entity.name:match("(mk[1-4])$"
   if not suffix then
     return false, "unknown-reactor-level"
   end
