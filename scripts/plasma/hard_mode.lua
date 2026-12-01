@@ -132,7 +132,9 @@ local function transfer_one_fuel_cell(source_inventory, destination_inventory, f
     return false
   end
 
-  if destination_inventory.get_item_count(fuel_name) > 0 then
+  -- Keep two cells buffered in the core input inventory. One can be
+  -- consumed by the current cycle while the next is already ready.
+  if destination_inventory.get_item_count(fuel_name) >= 2 then
     return false
   end
 
