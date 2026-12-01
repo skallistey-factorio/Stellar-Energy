@@ -179,7 +179,7 @@ for index, suffix in ipairs(balance.level_order) do
   heater.energy_consumption = level.power
 
   heater.mode = "output-to-separate-pipe"
-  heater.target_temperature = balance.steam.temperature
+  heater.target_temperature = balance.steam.temperatures[suffix]
 
   heater.minimum_input_temperature = balance.water.temperature
   heater.maximum_input_temperature = balance.water.heater_max_input

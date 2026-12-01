@@ -12,7 +12,7 @@ local balance = require("config.balance")
 local recipes = {}
 
 -- Item-based recipe: recipe name == result item name, category crafting.
-local function add_item_recipe(name, entry, category)
+local function add_item_recipe(name, entry, category, hide)
   recipes[#recipes + 1] = {
     type = "recipe",
     name = name,
@@ -21,7 +21,8 @@ local function add_item_recipe(name, entry, category)
     energy_required = entry.energy_required,
     ingredients = table.deepcopy(entry.ingredients),
     results = {{type = "item", name = name, amount = entry.results}},
-    allow_productivity = false
+    allow_productivity = false,
+    hide_from_player_crafting = hide or nil
   }
 end
 
@@ -78,7 +79,7 @@ for _, suffix in ipairs(balance.level_order) do
   )
 end
 
--- Empty fuel cell (single recipe, crafting category, assembling machine MK3).
-add_item_recipe("stellar-plasma-fuel-cell-empty", balance.recipes.empty_cell)
+-- Empty fuel cell (single recipe, assembling machine MK3 only).
+add_item_recipe("stellar-plasma-fuel-cell-empty", balance.recipes.empty_cell, "stellar-energy-assembly-3", true)
 
 data:extend(recipes)

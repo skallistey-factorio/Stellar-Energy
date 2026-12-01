@@ -21,5 +21,6 @@ data:extend({
   { type = "fuel-category", name = "stellar-fusion-mk1" },
   { type = "fuel-category", name = "stellar-fusion-mk2" },
   { type = "fuel-category", name = "stellar-fusion-mk3" },
-  { type = "fuel-category", name = "stellar-fusion-mk4" }
+  { type = "fuel-category", name = "stellar-fusion-mk4" },
+  { type = "recipe-category", name = "stellar-energy-assembly-3" }
 })

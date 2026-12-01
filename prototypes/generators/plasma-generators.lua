@@ -80,8 +80,6 @@ local PIPE_Y = 0.203125
 -- the consumption automatically.
 -- ============================================================
 
-local STEAM_WORKING_TEMPERATURE = balance.steam.temperature
-local STEAM_POWER_PER_UNIT_PER_TICK = balance.steam.power_per_unit_per_tick
 
 
 -- ============================================================
@@ -282,19 +280,19 @@ for index, suffix in ipairs(balance.level_order) do
   -- ==========================================================
 
   generator.fluid_usage_per_tick =
-    level.power_watts / STEAM_POWER_PER_UNIT_PER_TICK
+    level.power_watts / balance.steam.power_per_unit_per_tick[suffix]
 
   generator.max_power_output = level.power
 
   -- TEMPERATURE SETTINGS (from config).
 
-  generator.maximum_temperature = STEAM_WORKING_TEMPERATURE
+  generator.maximum_temperature = balance.steam.temperatures[suffix]
 
   generator.minimum_input_temperature =
-    STEAM_WORKING_TEMPERATURE
+    balance.steam.temperatures[suffix]
 
   generator.maximum_input_temperature =
-    STEAM_WORKING_TEMPERATURE
+    balance.steam.temperatures[suffix]
 
   -- EFFICIENCY AND FLUID BEHAVIOUR.
 

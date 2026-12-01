@@ -97,13 +97,13 @@ for index, suffix in ipairs(balance.level_order) do
     icon_size = 128,
     subgroup = "fluid",
     order = "z[stellar-energy]-c[steam]-" .. index,
-    default_temperature = balance.steam.temperature,
-    max_temperature = balance.steam.temperature,
+    default_temperature = balance.steam.reference_temperature,
+    max_temperature = balance.steam.temperatures[suffix],
     heat_capacity = tostring(balance.steam.heat_capacity) .. "kJ",
     base_color = {scolors.color[1] * 0.5, scolors.color[2] * 0.5, scolors.color[3] * 0.5},
     flow_color = {scolors.color[1] * 0.9, scolors.color[2] * 0.9, scolors.color[3] * 0.9},
     visualization_color = scolors.color,
-    gas_temperature = balance.steam.temperature + 100,
+    gas_temperature = balance.steam.temperatures[suffix] + 100,
     draw_as_glow = true,
     auto_barrel = false
   }

@@ -41,20 +41,19 @@ local balance = {
   -- generators (steam input / energy calculation).
   -- ----------------------------------------------------------
   steam = {
-    -- Operating steam temperature in degrees Celsius.
-    -- Affects: heater.target_temperature, generator maximum/
-    -- minimum/maximum input temperature, and the steam energy
-    -- calculation below.
-    temperature = 500,
+    -- Operating steam temperature per tier in degrees Celsius.
+    temperatures = {
+      mk1 = 500,
+      mk2 = 700,
+      mk3 = 1000,
+      mk4 = 1500,
+    },
 
     -- Reference temperature (degrees Celsius) for the Factorio
     -- steam energy formula. 15 C is the vanilla reference.
-    -- Affects: steam energy per unit (derived).
     reference_temperature = 15,
 
     -- Heat capacity of steam in kJ per unit per degree Celsius.
-    -- Factorio steam is 0.2 kJ/unit/C.
-    -- Affects: steam energy per unit (derived).
     heat_capacity = 0.2,
   },
 
@@ -615,15 +614,15 @@ function balance.parse_power_watts(text)
   return tonumber(value) * multiplier
 end
 
--- Energy per unit of steam (joules): (T - Tref) * heat_capacity * 1000
-balance.steam.energy_per_unit =
-  (balance.steam.temperature - balance.steam.reference_temperature)
-  * balance.steam.heat_capacity
-  * 1000
-
--- Power per steam unit per tick (watts): energy_per_unit * 60 ticks
-balance.steam.power_per_unit_per_tick =
-  balance.steam.energy_per_unit * 60
+-- Energy per unit of steam per tier (joules): (T - Tref) * heat_capacity * 1000
+balance.steam.energy_per_unit = {}
+balance.steam.power_per_unit_per_tick = {}
+for _, suffix in ipairs(balance.level_order) do
+  local temp = balance.steam.temperatures[suffix]
+  local energy = (temp - balance.steam.reference_temperature) * balance.steam.heat_capacity * 1000
+  balance.steam.energy_per_unit[suffix] = energy
+  balance.steam.power_per_unit_per_tick[suffix] = energy * 60
+end
 
 -- Generator electrical output in watts, parsed from the power string.
 for _, suffix in ipairs(balance.level_order) do
