@@ -154,7 +154,10 @@ function Utils.expected_fuel(entity)
 end
 
 function Utils.reason_caption(entity, config)
-  if balance.mode == "hard" then
+  local is_hard_reactor_core = entity and entity.name
+    and entity.name:match("^stellar%-plasma%-reactor%-core%-mk[1-4]$") ~= nil
+
+  if balance.mode == "hard" and is_hard_reactor_core then
     local suffix = entity.name:match("(mk[1-4])$")
     if entity.status == defines.entity_status.working then
       return {"stellar-energy.gui-ready"}
