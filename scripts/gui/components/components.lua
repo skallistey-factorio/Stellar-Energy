@@ -300,14 +300,19 @@ function Components.create_fuel_section(parent, entity, inventory_entity)
   flow.style.top_padding = 4
   flow.style.bottom_padding = 4
 
-  -- Both modes show the visible shell's burner inventory. In Hard Mode
-  -- inserters and the player load this buffer; hard_mode.lua transfers one
-  -- cell at a time into the hidden fixed-recipe core.
-  local inventory_source = inventory_entity or entity
+  -- Easy Mode shows the native burner inventory. Hard Mode shows the
+  -- hidden core's two-slot recipe input; inserters still feed the visible
+  -- shell burner buffer, which hard_mode.lua transfers into the core.
   local fuel_inventory = nil
-  local burner_ok, burner = pcall(function() return inventory_source.burner end)
-  if burner_ok and burner then
-    fuel_inventory = burner.inventory
+  if balance.mode == "hard" then
+    local inventory_ok, inventory = pcall(function()
+      return entity.get_inventory(defines.inventory.assembling_machine_input)
+    end)
+    if inventory_ok then fuel_inventory = inventory end
+  else
+    local inventory_source = inventory_entity or entity
+    local burner_ok, burner = pcall(function() return inventory_source.burner end)
+    if burner_ok and burner then fuel_inventory = burner.inventory end
   end
 
   if fuel_inventory and fuel_inventory.valid then
@@ -316,9 +321,10 @@ function Components.create_fuel_section(parent, entity, inventory_entity)
       name = "se_fuel_inventory",
     }
     inventory_element.inventory = fuel_inventory
-    inventory_element.style.minimal_width = 44
+    local inventory_width = balance.mode == "hard" and 88 or 44
+    inventory_element.style.minimal_width = inventory_width
     inventory_element.style.minimal_height = 44
-    inventory_element.style.maximal_width = 44
+    inventory_element.style.maximal_width = inventory_width
     inventory_element.style.maximal_height = 44
     inventory_element.style.right_padding = 12
   end
