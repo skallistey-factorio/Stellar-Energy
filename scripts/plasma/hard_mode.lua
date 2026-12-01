@@ -308,6 +308,12 @@ function hard_mode.on_tick()
     if shell and shell.valid and core and core.valid then
       local suffix = shell.name:match("(mk[1-4])$")
       local core_inventory = get_core_input_inventory(core)
+
+      -- If the shell burner picked up a cell before the bridge ran, move
+      -- that exact cell into the recipe inventory instead of letting the
+      -- disconnected native reactor consume it.
+      transfer_current_burning_cell(shell, core_inventory)
+
       transfer_fuel_stack(
         get_shell_burner_inventory(shell),
         core_inventory,
