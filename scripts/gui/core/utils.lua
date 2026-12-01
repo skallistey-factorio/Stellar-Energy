@@ -1,4 +1,5 @@
 local Utils = {}
+local balance = require("config.balance")
 
 local function level_name(name, entity)
   local suffix = entity.name:match("(mk[1-4])$")
@@ -127,6 +128,7 @@ function Utils.status_caption(entity)
     {key = "stellar-energy.gui-working", value = statuses.working},
     {key = "stellar-energy.gui-no-power", value = statuses.no_power},
     {key = "stellar-energy.gui-no-fuel", value = statuses.no_fuel},
+    {key = "stellar-energy.gui-no-fuel", value = statuses.item_ingredient_shortage},
     {key = "stellar-energy.gui-no-input", value = statuses.no_input_fluid},
     {key = "stellar-energy.gui-no-output", value = statuses.no_output_fluid},
     {key = "stellar-energy.gui-disabled", value = statuses.disabled},
@@ -150,6 +152,20 @@ function Utils.expected_fuel(entity)
 end
 
 function Utils.reason_caption(entity, config)
+  if balance.mode == "hard" then
+    local suffix = entity.name:match("(mk[1-4])$")
+    if entity.status == defines.entity_status.working then
+      return {"stellar-energy.gui-ready"}
+    end
+    if entity.status == defines.entity_status.fluid_ingredient_shortage and suffix then
+      return {"stellar-energy.gui-missing", {"fluid-name.stellar-plasma-cold-" .. suffix}}
+    end
+    if entity.status == defines.entity_status.item_ingredient_shortage and suffix then
+      return {"stellar-energy.gui-missing", {"item-name.stellar-plasma-fuel-" .. suffix}}
+    end
+    return Utils.status_caption(entity)
+  end
+
   for _, spec in ipairs(config.fluid_specs) do
     if spec.section == "input" then
       local expected = Utils.level_name(spec.name, entity)
