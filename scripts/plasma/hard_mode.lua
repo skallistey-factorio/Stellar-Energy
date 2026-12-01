@@ -16,6 +16,9 @@
 -- of fuel energy consumed by the native burner and charges cold plasma
 -- proportionally. Native pauses therefore pause the extra cold-plasma cost.
 --
+-- Reactors are cached when built and rebuilt only on configuration changes.
+-- No world-wide entity search is performed every tick.
+--
 -- Easy Mode is untouched and this module is a no-op in that mode.
 -- ============================================================
 
@@ -55,6 +58,7 @@ end
 local function new_record(entity, seed_burner_state)
   local suffix = entity.name:match("(mk[1-4])$")
   local record = {
+    entity = entity,
     cold_input_index = find_cold_input_index(
       entity,
       "stellar-plasma-cold-" .. suffix
@@ -89,7 +93,6 @@ local function read_native_fuel_burn(entity, record)
 
   local burning = burner.currently_burning
   local signature, item = fuel_signature(burning)
-  local remaining = burner.remaining_burning_fuel
 
   if not signature then
     -- The native burner has just finished its previous cell.
@@ -99,6 +102,7 @@ local function read_native_fuel_burn(entity, record)
     return math.max(0, burned)
   end
 
+  local remaining = burner.remaining_burning_fuel
   local fuel_value = item.fuel_value or 0
   if fuel_value <= 0 then
     record.fuel_signature = signature
@@ -155,15 +159,7 @@ local function remove_cold_debt(entity, record)
   record.cold_debt = math.max(0, record.cold_debt - removed)
 end
 
-local function process_reactor(entity, state)
-  local key = entity.unit_number
-  local record = state[key]
-
-  if not record then
-    record = new_record(entity, false)
-    state[key] = record
-  end
-
+local function process_reactor(entity, record)
   local burned_energy = read_native_fuel_burn(entity, record)
   if burned_energy > 0 then
     record.cold_debt = record.cold_debt
@@ -184,18 +180,31 @@ function hard_mode.on_tick()
     storage.stellar_energy_hard_mode = state
   end
 
-  for _, surface in pairs(game.surfaces) do
-    local entities = surface.find_entities_filtered({type = "fusion-reactor"})
-    for _, entity in pairs(entities) do
-      if is_hard_reactor(entity) then
-        process_reactor(entity, state)
-      end
+  for unit_number, record in pairs(state) do
+    local entity = record.entity
+    if is_hard_reactor(entity) then
+      process_reactor(entity, record)
+    else
+      state[unit_number] = nil
     end
   end
 end
 
--- Rebuild runtime baselines when an existing save receives the mod update.
--- This prevents already-burned fuel from being charged a second time.
+function hard_mode.on_reactor_built(event)
+  if balance.mode ~= "hard" then
+    return
+  end
+
+  local entity = event.entity or event.destination
+  if not is_hard_reactor(entity) or not entity.unit_number then
+    return
+  end
+
+  storage.stellar_energy_hard_mode = storage.stellar_energy_hard_mode or {}
+  storage.stellar_energy_hard_mode[entity.unit_number] =
+    new_record(entity, false)
+end
+
 function hard_mode.rebuild()
   storage.stellar_energy_hard_mode = {}
 
@@ -224,9 +233,21 @@ end
 
 function hard_mode.register()
   script.on_tick(hard_mode.on_tick)
+
   script.on_event({
-    defines.events.on_entity_removed,
-    defines.events.on_robot_prebuilt_mined
+    defines.events.on_built_entity,
+    defines.events.on_robot_built_entity,
+    defines.events.script_raised_built,
+    defines.events.on_entity_cloned,
+    defines.events.on_space_platform_built_entity
+  }, hard_mode.on_reactor_built)
+
+  script.on_event({
+    defines.events.on_player_mined_entity,
+    defines.events.on_robot_mined_entity,
+    defines.events.on_space_platform_mined_entity,
+    defines.events.on_entity_died,
+    defines.events.script_raised_destroy
   }, hard_mode.on_reactor_removed)
 end
 
