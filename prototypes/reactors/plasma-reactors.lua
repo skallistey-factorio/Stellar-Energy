@@ -145,10 +145,10 @@ local function make_visible_reactor(index, suffix, level, tier)
   reactor.energy_source = {type = "electric", usage_priority = "primary-input"}
   reactor.burner = {
     type = "burner",
-    fuel_categories = {
-      balance.mode == "hard" and "stellar-fusion-inactive"
-        or ("stellar-fusion-" .. suffix)
-    },
+    -- In Hard Mode this burner is only an inserter-accessible fuel buffer.
+    -- Its fluid boxes have no pipe connections, so native fusion conversion
+    -- cannot run; the hidden recipe core consumes the cells instead.
+    fuel_categories = {"stellar-fusion-" .. suffix},
     effectivity = 1,
     fuel_inventory_size = 1,
     emissions_per_minute = {pollution = 0},
