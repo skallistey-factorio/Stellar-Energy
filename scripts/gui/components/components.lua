@@ -306,7 +306,7 @@ function Components.create_fuel_section(parent, entity, inventory_entity)
   local fuel_inventory = nil
   if balance.mode == "hard" then
     local inventory_ok, inventory = pcall(function()
-      return entity.get_inventory(defines.inventory.assembling_machine_input)
+      return entity.get_inventory(defines.inventory.crafter_input)
     end)
     if inventory_ok then fuel_inventory = inventory end
   else
