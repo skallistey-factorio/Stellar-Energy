@@ -222,7 +222,7 @@ local function make_hidden_reactor_core(index, suffix, level)
   core.crafting_categories = {"stellar-plasma-reactor"}
   core.fixed_recipe = "stellar-plasma-reactor-cycle-" .. suffix
   core.disabled_when_recipe_not_researched = false
-  core.ingredient_count = 2
+  core.ingredient_count = 1
   core.module_slots = 0
   core.allowed_effects = {}
   core.quality_affects_energy_usage = false
