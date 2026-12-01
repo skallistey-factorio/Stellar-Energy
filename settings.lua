@@ -1,15 +1,14 @@
 -- Stellar Energy gameplay settings.
 --
--- The plasma power balance can be played in two independent modes:
---   * easy -- the original, unchanged Stellar Energy balance.
---   * hard -- a more demanding plasma economy with a large cold-plasma
---             cost per reactor cycle.
+-- TEMPORARILY: Hard Mode is hidden while its balance is being tested.
+-- The Hard Mode implementation and balance values remain in the project;
+-- only the player-facing startup option is disabled.
 --
--- This is a startup setting because the chosen mode changes prototype
--- balance values (reactor / heater throughput) and enables a dedicated
--- runtime mechanic. All reads of this setting go through
--- config.balance (balance.mode / balance.active); no other file checks
--- the setting directly.
+-- To restore Hard Mode for the pre-release balance pass:
+--   1. Add "hard" back to allowed_values below.
+--   2. Update this comment.
+--
+-- All mode reads continue to go through config.balance.
 
 data:extend({
   {
@@ -17,7 +16,7 @@ data:extend({
     name = "stellar-energy-balance-mode",
     setting_type = "startup",
     default_value = "easy",
-    allowed_values = { "easy", "hard" },
+    allowed_values = { "easy" },
     order = "se-balance-1"
   }
 })
