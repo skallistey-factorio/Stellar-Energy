@@ -103,8 +103,13 @@ local function transfer_current_burning_cell(shell, destination_inventory)
   local burning = burner.currently_burning
   if not (burning and burning.name) then return end
 
+  local fuel_name = burning.name.name
+  if destination_inventory.get_item_count(fuel_name) >= 2 then
+    return
+  end
+
   local item = {
-    name = burning.name.name,
+    name = fuel_name,
     count = 1,
     quality = burning.quality and burning.quality.name or "normal"
   }
@@ -297,9 +302,11 @@ function hard_mode.on_tick()
 
     if shell and shell.valid and core and core.valid then
       local suffix = shell.name:match("(mk[1-4])$")
+      local core_inventory = get_core_input_inventory(core)
+      transfer_current_burning_cell(shell, core_inventory)
       transfer_one_fuel_cell(
         get_shell_burner_inventory(shell),
-        get_core_input_inventory(core),
+        core_inventory,
         "stellar-plasma-fuel-" .. suffix
       )
     else
