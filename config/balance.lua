@@ -117,9 +117,8 @@ local balance = {
   --                Affects: reactor target/max temperature, heater
   --                hot plasma temperature, hot/cold fluid
   --                max_temperature.
-  -- plasma_usage : plasma throughput (units per tick).
-  --                Affects: reactor max_fluid_usage and heater
-  --                fluid_usage_per_tick.
+  -- plasma_usage : legacy Easy Mode plasma throughput (units/tick).
+  --                Hard Mode uses explicit cycle quantities below.
   -- ----------------------------------------------------------
   tiers = {
     mk1 = { temperature = 12000, plasma_usage = 0.2845 },
@@ -600,11 +599,10 @@ local balance = {
 -- easy : the original, unchanged Stellar Energy balance. The reactor
 --        and heater use the shared per-tier plasma throughput from
 --        `tiers` with the native 1:1 fusion-reactor conversion.
--- hard : a more demanding plasma economy. The reactor consumes a
---        large cold-plasma charge and produces only a small amount of
---        hot plasma per fuel cycle; the heater burns hot plasma
---        slowly. The cold-plasma draw is completed at runtime by
---        scripts/plasma/hard_mode.lua.
+-- hard : a more demanding plasma economy. A hidden fixed-recipe core
+--        consumes 2000 cold plasma + 1 fuel cell and outputs 10 hot
+--        plasma after 15 seconds. The heater consumes 10 hot plasma
+--        over 10 seconds.
 -- ============================================================
 
 balance.modes = {
@@ -612,11 +610,24 @@ balance.modes = {
     -- Easy reuses the shared `tiers` throughput; no overrides needed.
   },
   hard = {
+    -- Hard Mode reactor core is a fixed-recipe machine:
+    -- 2000 cold plasma + 1 fuel cell -> 10 hot plasma in 15 seconds.
     reactor_cold_plasma_per_cycle = 2000,
     reactor_hot_plasma_per_cycle  = 10,
     reactor_cycle_seconds         = 15,
+
+    -- Heater consumes 10 hot plasma in 10 s (1 unit/s).
     heater_hot_plasma_per_cycle   = 10,
     heater_cycle_seconds          = 10,
+
+    -- Hard-mode plasma energy extraction. These effectivity values preserve
+    -- each heater's existing rated thermal power while consuming 1 plasma/s.
+    heater_effectivity = {
+      mk1 = 17.094017094,
+      mk2 = 72.992700730,
+      mk3 = 318.471337580,
+      mk4 = 1412.429378531,
+    },
   },
 }
 
@@ -638,15 +649,12 @@ end
 balance.mode = balance.resolve_mode()
 balance.active = balance.modes[balance.mode]
 
--- Reactor max_fluid_usage (units/tick) for the active mode.
--- easy -> shared per-tier throughput (native fusion conversion).
--- hard -> the small hot-plasma output rate; the native 1:1 conversion
---         then produces exactly the configured hot plasma per cycle.
+-- Native visible-shell max_fluid_usage (units/tick).
+-- Easy uses the original per-tier throughput. In Hard Mode the visible
+-- shell has no pipe connections; the hidden recipe core handles conversion.
 function balance.reactor_max_fluid_usage(suffix)
   if balance.mode == "hard" then
-    local hard = balance.modes.hard
-    return hard.reactor_hot_plasma_per_cycle
-      / (hard.reactor_cycle_seconds * 60)
+    return 1
   end
   return balance.tiers[suffix].plasma_usage
 end
@@ -661,16 +669,31 @@ function balance.heater_fluid_usage_per_tick(suffix)
   return balance.tiers[suffix].plasma_usage
 end
 
--- Extra cold plasma (units/tick) the runtime script must draw from a
--- hard-mode reactor on top of its native 1:1 conversion, so the full
--- configured cold charge is consumed each cycle. Unused in easy mode.
-function balance.reactor_cold_plasma_per_tick()
-  local hard = balance.modes.hard
-  local cold_per_tick = hard.reactor_cold_plasma_per_cycle
-    / (hard.reactor_cycle_seconds * 60)
-  local hot_per_tick = hard.reactor_hot_plasma_per_cycle
-    / (hard.reactor_cycle_seconds * 60)
-  return cold_per_tick - hot_per_tick
+-- Fuel-cell item prototype values remain unchanged in both modes.
+-- Hard Mode consumes the cell as a recipe ingredient, not as burner fuel.
+function balance.fuel_value(suffix)
+  return balance.fuel[suffix].value
+end
+
+-- Plasma energy extraction multiplier for the active mode.
+-- Easy keeps the original 1:1 energy extraction. Hard preserves each
+-- heater's existing rated power while consuming 1 hot plasma per second.
+function balance.heater_effectivity(suffix)
+  if balance.mode == "hard" then
+    return balance.modes.hard.heater_effectivity[suffix]
+  end
+  return 1
+end
+
+-- Hard Mode recipe input rate, exposed to the reactor GUI as throughput.
+-- Easy Mode reports the existing native reactor rate.
+function balance.reactor_cold_plasma_per_tick(suffix)
+  if balance.mode == "hard" then
+    local hard = balance.modes.hard
+    return hard.reactor_cold_plasma_per_cycle
+      / (hard.reactor_cycle_seconds * 60)
+  end
+  return balance.tiers[suffix].plasma_usage
 end
 
 

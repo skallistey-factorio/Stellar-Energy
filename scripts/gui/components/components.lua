@@ -3,8 +3,9 @@ local Components = {}
 local Constants = require("scripts.gui.core.constants")
 local Utils = require("scripts.gui.core.utils")
 local ReactorData = require("scripts.gui.data_providers.reactor")
+local balance = require("config.balance")
 
-function Components.create_header_bar(parent, entity, config)
+function Components.create_header_bar(parent, entity, config, status_entity)
   local header = parent.add{
     type = "flow",
     name = "se_header_bar",
@@ -50,7 +51,7 @@ function Components.create_header_bar(parent, entity, config)
   local status_label = status_flow.add{
     type = "label",
     name = "se_status",
-    caption = {"stellar-energy.gui-status", Utils.status_caption(entity)},
+    caption = {"stellar-energy.gui-status", Utils.status_caption(status_entity or entity)},
     style = "bold_label"
   }
   status_label.style.top_padding = 6
@@ -60,7 +61,7 @@ function Components.create_header_bar(parent, entity, config)
   return header
 end
 
-function Components.update_header_bar(parent, entity, config)
+function Components.update_header_bar(parent, entity, config, status_entity)
   local header = parent["se_header_bar"]
   if not (header and header.valid) then return end
 
@@ -76,7 +77,7 @@ function Components.update_header_bar(parent, entity, config)
 
   local status_label = header["se_status_flow"] and header["se_status_flow"]["se_status"]
   if status_label and status_label.valid then
-    status_label.caption = {"stellar-energy.gui-status", Utils.status_caption(entity)}
+    status_label.caption = {"stellar-energy.gui-status", Utils.status_caption(status_entity or entity)}
   end
 end
 
@@ -255,7 +256,7 @@ function Components.update_fluid_row(parent, index, spec, entity)
   end
 end
 
-function Components.create_fuel_section(parent, entity)
+function Components.create_fuel_section(parent, entity, inventory_entity)
   local frame_width = Constants.DEFAULT_FRAME_WIDTH - 20
 
   -- Section: Fuel (native inventory + progress bar)
@@ -299,20 +300,31 @@ function Components.create_fuel_section(parent, entity)
   flow.style.top_padding = 4
   flow.style.bottom_padding = 4
 
-  -- Native fuel inventory element bound to entity.burner.inventory
-  -- Create first, then explicitly assign inventory property
-  local burner_ok, burner = pcall(function() return entity.burner end)
-  if burner_ok and burner and burner.inventory and burner.inventory.valid then
+  -- Easy Mode shows the native burner inventory. Hard Mode shows the
+  -- hidden core's two-slot recipe input; inserters still feed the visible
+  -- shell burner buffer, which hard_mode.lua transfers into the core.
+  local fuel_inventory = nil
+  if balance.mode == "hard" then
+    local inventory_ok, inventory = pcall(function()
+      return entity.get_inventory(defines.inventory.assembling_machine_input)
+    end)
+    if inventory_ok then fuel_inventory = inventory end
+  else
+    local inventory_source = inventory_entity or entity
+    local burner_ok, burner = pcall(function() return inventory_source.burner end)
+    if burner_ok and burner then fuel_inventory = burner.inventory end
+  end
+
+  if fuel_inventory and fuel_inventory.valid then
     local inventory_element = flow.add{
       type = "inventory",
       name = "se_fuel_inventory",
     }
-    -- Explicitly bind to the real burner inventory
-    inventory_element.inventory = burner.inventory
-    -- Vanilla-style fuel slot: 40x40 with proper styling
-    inventory_element.style.minimal_width = 44
+    inventory_element.inventory = fuel_inventory
+    local inventory_width = 44
+    inventory_element.style.minimal_width = inventory_width
     inventory_element.style.minimal_height = 44
-    inventory_element.style.maximal_width = 44
+    inventory_element.style.maximal_width = inventory_width
     inventory_element.style.maximal_height = 44
     inventory_element.style.right_padding = 12
   end

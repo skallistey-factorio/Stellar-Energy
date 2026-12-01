@@ -155,7 +155,7 @@ for index, suffix in ipairs(balance.level_order) do
       )
     },
 
-    effectivity = 1,
+    effectivity = balance.heater_effectivity(suffix),
     burns_fluid = false,
     scale_fluid_usage = true,
     destroy_non_fuel_fluid = false,
