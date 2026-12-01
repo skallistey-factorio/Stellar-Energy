@@ -5,7 +5,7 @@ local Utils = require("scripts.gui.core.utils")
 local ReactorData = require("scripts.gui.data_providers.reactor")
 local balance = require("config.balance")
 
-function Components.create_header_bar(parent, entity, config)
+function Components.create_header_bar(parent, entity, config, status_entity)
   local header = parent.add{
     type = "flow",
     name = "se_header_bar",
@@ -51,7 +51,7 @@ function Components.create_header_bar(parent, entity, config)
   local status_label = status_flow.add{
     type = "label",
     name = "se_status",
-    caption = {"stellar-energy.gui-status", Utils.status_caption(entity)},
+    caption = {"stellar-energy.gui-status", Utils.status_caption(status_entity or entity)},
     style = "bold_label"
   }
   status_label.style.top_padding = 6
@@ -61,7 +61,7 @@ function Components.create_header_bar(parent, entity, config)
   return header
 end
 
-function Components.update_header_bar(parent, entity, config)
+function Components.update_header_bar(parent, entity, config, status_entity)
   local header = parent["se_header_bar"]
   if not (header and header.valid) then return end
 
@@ -77,7 +77,7 @@ function Components.update_header_bar(parent, entity, config)
 
   local status_label = header["se_status_flow"] and header["se_status_flow"]["se_status"]
   if status_label and status_label.valid then
-    status_label.caption = {"stellar-energy.gui-status", Utils.status_caption(entity)}
+    status_label.caption = {"stellar-energy.gui-status", Utils.status_caption(status_entity or entity)}
   end
 end
 
