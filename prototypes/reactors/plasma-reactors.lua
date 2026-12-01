@@ -200,6 +200,7 @@ local function make_hidden_reactor_core(index, suffix, level)
   -- No visible machine graphics: the player's reactor shell supplies all
   -- graphics, while this internal machine only runs the fixed recipe.
   core.graphics_set = nil
+  core.graphics_set_flipped = nil
   core.working_sound = nil
   core.dying_explosion = nil
   core.corpse = nil
