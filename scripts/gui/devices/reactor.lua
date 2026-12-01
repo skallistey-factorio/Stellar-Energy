@@ -202,7 +202,7 @@ function ReactorDevice.draw(player, entity)
 
   local data_entity = ReactorData.get_core_entity(entity) or entity
 
-  Components.create_header_bar(content, entity, ReactorDevice)
+  Components.create_header_bar(content, entity, ReactorDevice, data_entity)
   Components.create_reason_bar(content, data_entity, ReactorDevice)
 
   local last_section = nil
@@ -236,7 +236,7 @@ function ReactorDevice.refresh(player, entity)
 
   local data_entity = ReactorData.get_core_entity(entity) or entity
 
-  Components.update_header_bar(content, entity, ReactorDevice)
+  Components.update_header_bar(content, entity, ReactorDevice, data_entity)
   Components.update_reason_bar(content, data_entity, ReactorDevice)
 
   for index, spec in ipairs(ReactorDevice.fluid_specs) do
