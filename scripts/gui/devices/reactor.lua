@@ -200,8 +200,10 @@ function ReactorDevice.draw(player, entity)
   content.style.top_padding = 8
   content.style.bottom_padding = 14
 
+  local data_entity = ReactorData.get_core_entity(entity) or entity
+
   Components.create_header_bar(content, entity, ReactorDevice)
-  Components.create_reason_bar(content, entity, ReactorDevice)
+  Components.create_reason_bar(content, data_entity, ReactorDevice)
 
   local last_section = nil
   for index, spec in ipairs(ReactorDevice.fluid_specs) do
@@ -209,10 +211,10 @@ function ReactorDevice.draw(player, entity)
       Components.create_section_header(content, "stellar-energy.gui-" .. spec.section .. "-resources", spec.section)
       last_section = spec.section
     end
-    Components.create_fluid_row(content, index, spec, entity)
+    Components.create_fluid_row(content, index, spec, data_entity)
   end
 
-  Components.create_fuel_section(content, entity)
+  Components.create_fuel_section(content, data_entity)
 
   return frame
 end
@@ -232,14 +234,16 @@ function ReactorDevice.refresh(player, entity)
   local content = frame["se_main_container"] and frame["se_main_container"]["se_content"]
   if not (content and content.valid) then return false end
 
+  local data_entity = ReactorData.get_core_entity(entity) or entity
+
   Components.update_header_bar(content, entity, ReactorDevice)
-  Components.update_reason_bar(content, entity, ReactorDevice)
+  Components.update_reason_bar(content, data_entity, ReactorDevice)
 
   for index, spec in ipairs(ReactorDevice.fluid_specs) do
-    Components.update_fluid_row(content, index, spec, entity)
+    Components.update_fluid_row(content, index, spec, data_entity)
   end
 
-  Components.update_fuel_section(content, entity)
+  Components.update_fuel_section(content, data_entity)
 
   return true
 end
