@@ -188,11 +188,11 @@ local function make_hidden_reactor_core(index, suffix, level)
   core.selectable_in_game = false
   core.minable = nil
   core.placeable_by = nil
-  core.collision_box = {{-0.1, -0.1}, {0.1, 0.1}}
-  core.selection_box = {{-0.1, -0.1}, {0.1, 0.1}}
+  core.collision_box = {{-9.9, -9.9}, {9.9, 9.9}}
+  core.selection_box = {{-10, -10}, {10, 10}}
   core.collision_mask = {layers = {}}
-  core.tile_width = 1
-  core.tile_height = 1
+  core.tile_width = 20
+  core.tile_height = 20
   core.max_health = 1000000
   core.fast_replaceable_group = nil
   core.next_upgrade = nil
