@@ -612,16 +612,11 @@ balance.modes = {
     -- Easy reuses the shared `tiers` throughput; no overrides needed.
   },
   hard = {
-    -- One native fusion-reactor fuel cell produces 10 hot plasma in 15 s.
-    -- The vanilla fusion-reactor consumes 25 MJ of fuel per unit of plasma:
-    -- 40 GJ / 400 s / 4 plasma per second = 25 MJ per plasma unit.
-    -- Therefore 10 plasma / 15 s requires a 250 MJ fuel cell.
+    -- Hard Mode reactor core is a fixed-recipe machine:
+    -- 2000 cold plasma + 1 fuel cell -> 10 hot plasma in 15 seconds.
     reactor_cold_plasma_per_cycle = 2000,
     reactor_hot_plasma_per_cycle  = 10,
     reactor_cycle_seconds         = 15,
-    reactor_fuel_value            = "250MJ",
-    reactor_fuel_value_joules     = 250000000,
-    reactor_extra_cold_per_cycle  = 1990,
 
     -- Heater consumes 10 hot plasma in 10 s (1 unit/s).
     heater_hot_plasma_per_cycle   = 10,
@@ -699,13 +694,15 @@ function balance.heater_effectivity(suffix)
   return 1
 end
 
--- Additional cold plasma required per joule of native fuel consumption.
--- The fusion reactor natively converts 10 cold -> 10 hot per hard-mode cell;
--- the script consumes the remaining 1990 cold in proportion to actual native
--- fuel burn, so pauses and partial performance do not advance a fake timer.
-function balance.reactor_extra_cold_per_fuel_joule()
-  local hard = balance.modes.hard
-  return hard.reactor_extra_cold_per_cycle / hard.reactor_fuel_value_joules
+-- Hard Mode recipe input rate, exposed to the reactor GUI as throughput.
+-- Easy Mode reports the existing native reactor rate.
+function balance.reactor_cold_plasma_per_tick(suffix)
+  if balance.mode == "hard" then
+    local hard = balance.modes.hard
+    return hard.reactor_cold_plasma_per_cycle
+      / (hard.reactor_cycle_seconds * 60)
+  end
+  return balance.tiers[suffix].plasma_usage
 end
 
 
