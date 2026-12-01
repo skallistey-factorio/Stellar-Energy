@@ -128,7 +128,7 @@ local function get_shell_burner_inventory(shell)
 end
 
 local function get_core_input_inventory(core)
-  return core.get_inventory(defines.inventory.assembling_machine_input)
+  return core.get_inventory(defines.inventory.crafter_input)
 end
 
 local function transfer_fuel_stack(source_inventory, destination_inventory, fuel_name)
