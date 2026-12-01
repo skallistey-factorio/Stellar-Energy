@@ -166,7 +166,9 @@ end
 local function make_hidden_reactor_core(index, suffix, level)
   local cold = "stellar-plasma-cold-" .. suffix
   local hot = "stellar-plasma-hot-" .. suffix
-  local connections = reactor_pipe_connections()
+  local connections = balance.mode == "hard"
+    and reactor_pipe_connections()
+    or {input = {}, output = {}}
   local core = table.deepcopy(assembler_source)
 
   core.name = "stellar-plasma-reactor-core-" .. suffix
@@ -200,8 +202,6 @@ local function make_hidden_reactor_core(index, suffix, level)
   -- graphics, while this internal machine only runs the fixed recipe.
   core.graphics_set = {}
   core.working_sound = nil
-  core.open_sound = nil
-  core.close_sound = nil
   core.dying_explosion = nil
   core.corpse = nil
   core.water_reflection = nil
@@ -217,7 +217,7 @@ local function make_hidden_reactor_core(index, suffix, level)
   core.crafting_categories = {"stellar-plasma-reactor"}
   core.fixed_recipe = "stellar-plasma-reactor-cycle-" .. suffix
   core.disabled_when_recipe_not_researched = false
-  core.ingredient_count = 1
+  core.ingredient_count = 2
   core.module_slots = 0
   core.allowed_effects = {}
   core.quality_affects_energy_usage = false
