@@ -600,11 +600,10 @@ local balance = {
 -- easy : the original, unchanged Stellar Energy balance. The reactor
 --        and heater use the shared per-tier plasma throughput from
 --        `tiers` with the native 1:1 fusion-reactor conversion.
--- hard : a more demanding plasma economy. The reactor consumes a
---        large cold-plasma charge and produces only a small amount of
---        hot plasma per fuel cycle; the heater burns hot plasma
---        slowly. The cold-plasma draw is completed at runtime by
---        scripts/plasma/hard_mode.lua.
+-- hard : a more demanding plasma economy. A hidden fixed-recipe core
+--        consumes 2000 cold plasma + 1 fuel cell and outputs 10 hot
+--        plasma after 15 seconds. The heater consumes 10 hot plasma
+--        over 10 seconds.
 -- ============================================================
 
 balance.modes = {
