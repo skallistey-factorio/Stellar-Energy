@@ -98,7 +98,7 @@ for index, suffix in ipairs(balance.level_order) do
   }, balance.plasma.reactor_buffer_volume)
   reactor.energy_source = {type = "electric", usage_priority = "primary-input"}
   reactor.power_input = level.power_input
-  reactor.max_fluid_usage = tier.plasma_usage
+  reactor.max_fluid_usage = balance.reactor_max_fluid_usage(suffix)
   reactor.burner = {
     type = "burner",
     fuel_categories = {"stellar-fusion-" .. suffix},

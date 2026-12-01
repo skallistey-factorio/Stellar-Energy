@@ -589,6 +589,92 @@ local balance = {
 
 
 -- ============================================================
+-- 8b. BALANCE MODES (Easy / Hard)
+-- ============================================================
+--
+-- Two independent balance presets, selected by the player through
+-- the `stellar-energy-balance-mode` startup setting. Every
+-- mode-dependent value is resolved here, so the rest of the mod
+-- (prototypes and runtime scripts) never reads the setting directly.
+--
+-- easy : the original, unchanged Stellar Energy balance. The reactor
+--        and heater use the shared per-tier plasma throughput from
+--        `tiers` with the native 1:1 fusion-reactor conversion.
+-- hard : a more demanding plasma economy. The reactor consumes a
+--        large cold-plasma charge and produces only a small amount of
+--        hot plasma per fuel cycle; the heater burns hot plasma
+--        slowly. The cold-plasma draw is completed at runtime by
+--        scripts/plasma/hard_mode.lua.
+-- ============================================================
+
+balance.modes = {
+  easy = {
+    -- Easy reuses the shared `tiers` throughput; no overrides needed.
+  },
+  hard = {
+    reactor_cold_plasma_per_cycle = 2000,
+    reactor_hot_plasma_per_cycle  = 10,
+    reactor_cycle_seconds         = 15,
+    heater_hot_plasma_per_cycle   = 10,
+    heater_cycle_seconds          = 10,
+  },
+}
+
+-- Resolve the active mode once, at load time, from the startup setting.
+-- Falls back to "easy" when the setting is missing or invalid (old saves,
+-- other mods). This is the single source of truth for the active mode.
+function balance.resolve_mode()
+  local requested = nil
+  local ok = pcall(function()
+    local setting = settings.startup["stellar-energy-balance-mode"]
+    requested = setting and setting.value
+  end)
+  if ok and requested and balance.modes[requested] then
+    return requested
+  end
+  return "easy"
+end
+
+balance.mode = balance.resolve_mode()
+balance.active = balance.modes[balance.mode]
+
+-- Reactor max_fluid_usage (units/tick) for the active mode.
+-- easy -> shared per-tier throughput (native fusion conversion).
+-- hard -> the small hot-plasma output rate; the native 1:1 conversion
+--         then produces exactly the configured hot plasma per cycle.
+function balance.reactor_max_fluid_usage(suffix)
+  if balance.mode == "hard" then
+    local hard = balance.modes.hard
+    return hard.reactor_hot_plasma_per_cycle
+      / (hard.reactor_cycle_seconds * 60)
+  end
+  return balance.tiers[suffix].plasma_usage
+end
+
+-- Heater hot-plasma consumption (units/tick) for the active mode.
+function balance.heater_fluid_usage_per_tick(suffix)
+  if balance.mode == "hard" then
+    local hard = balance.modes.hard
+    return hard.heater_hot_plasma_per_cycle
+      / (hard.heater_cycle_seconds * 60)
+  end
+  return balance.tiers[suffix].plasma_usage
+end
+
+-- Extra cold plasma (units/tick) the runtime script must draw from a
+-- hard-mode reactor on top of its native 1:1 conversion, so the full
+-- configured cold charge is consumed each cycle. Unused in easy mode.
+function balance.reactor_cold_plasma_per_tick()
+  local hard = balance.modes.hard
+  local cold_per_tick = hard.reactor_cold_plasma_per_cycle
+    / (hard.reactor_cycle_seconds * 60)
+  local hot_per_tick = hard.reactor_hot_plasma_per_cycle
+    / (hard.reactor_cycle_seconds * 60)
+  return cold_per_tick - hot_per_tick
+end
+
+
+-- ============================================================
 -- 9. DERIVED VALUES (computed automatically - do not edit)
 -- ============================================================
 --

@@ -72,11 +72,10 @@ function ReactorData.get_max_fluid_usage(prototype)
   end
 
   -- Fallback: Stellar Energy reactor configuration (config.balance),
-  -- keyed by tier. Uses the shared per-tier plasma throughput.
+  -- keyed by tier. Uses the active mode's reactor throughput.
   local suffix = prototype.name and prototype.name:match("(mk[1-4])$")
   if not suffix then return nil end
-  local tier = balance.tiers[suffix]
-  return tier and tier.plasma_usage or nil
+  return balance.reactor_max_fluid_usage(suffix)
 end
 
 -- Get target temperature from prototype

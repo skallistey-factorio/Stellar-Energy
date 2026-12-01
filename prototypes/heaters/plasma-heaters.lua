@@ -163,7 +163,7 @@ for index, suffix in ipairs(balance.level_order) do
     minimum_input_temperature = tier.temperature - balance.plasma.temperature_margin,
     maximum_input_temperature = tier.temperature,
 
-    fluid_usage_per_tick = tier.plasma_usage,
+    fluid_usage_per_tick = balance.heater_fluid_usage_per_tick(suffix),
 
     spent_fluid = {
       name = cold,
