@@ -109,7 +109,8 @@ for _, suffix in ipairs(balance.level_order) do
       {
         type = "fluid",
         name = "stellar-plasma-hot-" .. suffix,
-        amount = hard.reactor_hot_plasma_per_cycle
+        amount = hard.reactor_hot_plasma_per_cycle,
+        temperature = balance.tiers[suffix].temperature
       }
     },
     allow_productivity = false,
