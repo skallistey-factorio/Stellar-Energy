@@ -3,6 +3,7 @@ local Components = {}
 local Constants = require("scripts.gui.core.constants")
 local Utils = require("scripts.gui.core.utils")
 local ReactorData = require("scripts.gui.data_providers.reactor")
+local balance = require("config.balance")
 
 function Components.create_header_bar(parent, entity, config)
   local header = parent.add{
@@ -299,17 +300,25 @@ function Components.create_fuel_section(parent, entity)
   flow.style.top_padding = 4
   flow.style.bottom_padding = 4
 
-  -- Native fuel inventory element bound to entity.burner.inventory
-  -- Create first, then explicitly assign inventory property
-  local burner_ok, burner = pcall(function() return entity.burner end)
-  if burner_ok and burner and burner.inventory and burner.inventory.valid then
+  -- Easy Mode uses the native burner inventory. Hard Mode uses the
+  -- hidden fixed-recipe core's assembling-machine input inventory.
+  local fuel_inventory = nil
+  if balance.mode == "hard" then
+    local inventory_ok, inventory = pcall(function()
+      return entity.get_inventory(defines.inventory.assembling_machine_input)
+    end)
+    if inventory_ok then fuel_inventory = inventory end
+  else
+    local burner_ok, burner = pcall(function() return entity.burner end)
+    if burner_ok and burner then fuel_inventory = burner.inventory end
+  end
+
+  if fuel_inventory and fuel_inventory.valid then
     local inventory_element = flow.add{
       type = "inventory",
       name = "se_fuel_inventory",
     }
-    -- Explicitly bind to the real burner inventory
-    inventory_element.inventory = burner.inventory
-    -- Vanilla-style fuel slot: 40x40 with proper styling
+    inventory_element.inventory = fuel_inventory
     inventory_element.style.minimal_width = 44
     inventory_element.style.minimal_height = 44
     inventory_element.style.maximal_width = 44
