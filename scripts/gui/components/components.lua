@@ -256,7 +256,7 @@ function Components.update_fluid_row(parent, index, spec, entity)
   end
 end
 
-function Components.create_fuel_section(parent, entity)
+function Components.create_fuel_section(parent, entity, inventory_entity)
   local frame_width = Constants.DEFAULT_FRAME_WIDTH - 20
 
   -- Section: Fuel (native inventory + progress bar)
@@ -300,17 +300,14 @@ function Components.create_fuel_section(parent, entity)
   flow.style.top_padding = 4
   flow.style.bottom_padding = 4
 
-  -- Easy Mode uses the native burner inventory. Hard Mode uses the
-  -- hidden fixed-recipe core's assembling-machine input inventory.
+  -- Both modes show the visible shell's burner inventory. In Hard Mode
+  -- inserters and the player load this buffer; hard_mode.lua transfers one
+  -- cell at a time into the hidden fixed-recipe core.
+  local inventory_source = inventory_entity or entity
   local fuel_inventory = nil
-  if balance.mode == "hard" then
-    local inventory_ok, inventory = pcall(function()
-      return entity.get_inventory(defines.inventory.assembling_machine_input)
-    end)
-    if inventory_ok then fuel_inventory = inventory end
-  else
-    local burner_ok, burner = pcall(function() return entity.burner end)
-    if burner_ok and burner then fuel_inventory = burner.inventory end
+  local burner_ok, burner = pcall(function() return inventory_source.burner end)
+  if burner_ok and burner then
+    fuel_inventory = burner.inventory
   end
 
   if fuel_inventory and fuel_inventory.valid then
