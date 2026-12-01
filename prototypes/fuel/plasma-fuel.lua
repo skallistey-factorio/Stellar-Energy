@@ -20,7 +20,7 @@ for index, suffix in ipairs(balance.level_order) do
     order = "a[plasma-fuel]-" .. string.char(96 + index) .. "[" .. suffix .. "]",
     stack_size = balance.fuel.stack_size,
     fuel_categories = {"stellar-fusion-" .. suffix},
-    fuel_value = level.value,
+    fuel_value = balance.fuel_value(suffix),
     fuel_acceleration_multiplier = balance.fuel.acceleration_multiplier,
     fuel_top_speed_multiplier = balance.fuel.top_speed_multiplier
   }
