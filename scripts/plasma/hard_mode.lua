@@ -177,6 +177,8 @@ local function create_core(shell)
     return nil
   end
 
+  core.destructible = false
+
   local core_inventory = get_core_input_inventory(core)
   transfer_fluid_storage(shell, core)
   transfer_current_burning_cell(shell, core_inventory)
