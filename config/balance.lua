@@ -117,9 +117,8 @@ local balance = {
   --                Affects: reactor target/max temperature, heater
   --                hot plasma temperature, hot/cold fluid
   --                max_temperature.
-  -- plasma_usage : plasma throughput (units per tick).
-  --                Affects: reactor max_fluid_usage and heater
-  --                fluid_usage_per_tick.
+  -- plasma_usage : legacy Easy Mode plasma throughput (units/tick).
+  --                Hard Mode uses explicit cycle quantities below.
   -- ----------------------------------------------------------
   tiers = {
     mk1 = { temperature = 12000, plasma_usage = 0.2845 },
@@ -655,9 +654,7 @@ balance.active = balance.modes[balance.mode]
 -- shell has no pipe connections; the hidden recipe core handles conversion.
 function balance.reactor_max_fluid_usage(suffix)
   if balance.mode == "hard" then
-    local hard = balance.modes.hard
-    return hard.reactor_hot_plasma_per_cycle
-      / (hard.reactor_cycle_seconds * 60)
+    return 1
   end
   return balance.tiers[suffix].plasma_usage
 end
