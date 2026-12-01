@@ -393,7 +393,7 @@ function hard_mode.rebuild()
 end
 
 function hard_mode.register()
-  script.on_tick(hard_mode.on_tick)
+  script.on_nth_tick(1, hard_mode.on_tick)
 
   script.on_event({
     defines.events.on_built_entity,
