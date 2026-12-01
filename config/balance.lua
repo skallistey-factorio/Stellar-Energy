@@ -651,10 +651,9 @@ end
 balance.mode = balance.resolve_mode()
 balance.active = balance.modes[balance.mode]
 
--- Reactor max_fluid_usage (units/tick) for the active mode.
--- easy -> shared per-tier throughput (native fusion conversion).
--- hard -> the small hot-plasma output rate; the native 1:1 conversion
---         then produces exactly the configured hot plasma per cycle.
+-- Native visible-shell max_fluid_usage (units/tick).
+-- Easy uses the original per-tier throughput. In Hard Mode the visible
+-- shell has no pipe connections; the hidden recipe core handles conversion.
 function balance.reactor_max_fluid_usage(suffix)
   if balance.mode == "hard" then
     local hard = balance.modes.hard
