@@ -398,7 +398,9 @@ function hard_mode.register()
     return
   end
 
-  script.on_nth_tick(1, hard_mode.on_tick)
+  -- The core keeps two fuel cells buffered, so a 10-tick inventory bridge
+  -- is comfortably faster than the 15-second recipe cycle.
+  script.on_nth_tick(10, hard_mode.on_tick)
 
   script.on_event({
     defines.events.on_built_entity,
