@@ -321,7 +321,7 @@ function Components.create_fuel_section(parent, entity, inventory_entity)
       name = "se_fuel_inventory",
     }
     inventory_element.inventory = fuel_inventory
-    local inventory_width = balance.mode == "hard" and 88 or 44
+    local inventory_width = 44
     inventory_element.style.minimal_width = inventory_width
     inventory_element.style.minimal_height = 44
     inventory_element.style.maximal_width = inventory_width
