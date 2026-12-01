@@ -123,7 +123,7 @@ local function make_visible_reactor(index, suffix, level, tier)
     input_connections = {}
     output_connections = {}
     reactor.power_input = 0
-    reactor.max_fluid_usage = balance.reactor_max_fluid_usage(suffix)
+    reactor.max_fluid_usage = 1
   else
     reactor.power_input = level.power_input
     reactor.max_fluid_usage = balance.reactor_max_fluid_usage(suffix)
