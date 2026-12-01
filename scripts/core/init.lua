@@ -15,6 +15,7 @@ local function initialize_storage()
   storage.stellar_energy_reactor_visuals =
     storage.stellar_energy_reactor_visuals or {}
   storage.stellar_energy_hard_mode = storage.stellar_energy_hard_mode or {}
+  hard_mode.rebuild()
 end
 
 script.on_init(function()
