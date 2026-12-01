@@ -1,246 +1,332 @@
 -- ============================================================
--- STELLAR ENERGY - HARD MODE PLASMA COST
+-- STELLAR ENERGY - HARD MODE REACTOR CORE MANAGEMENT
 -- Factorio 2.1 + Space Age
 -- ============================================================
 --
--- The fusion reactor performs its native 1:1 conversion:
---   10 cold plasma -> 10 hot plasma per fuel cell.
+-- The visible fusion-reactor remains the player's reactor shell.
+-- Hard Mode attaches one invisible assembling-machine core to it.
 --
--- Hard-mode prototype data sets:
---   * max_fluid_usage so the native conversion takes 15 seconds.
---   * a 250 MJ fuel cell, which the native fusion-reactor burns in
---     15 seconds at that output rate.
+-- The core runs a fixed native recipe:
+--   2000 cold plasma + 1 matching fuel cell
+--       -> 10 hot plasma in 15 seconds.
 --
--- This script adds the remaining 1990 cold plasma cost. It does NOT
--- control or overwrite fuel burning. Instead it reads the actual amount
--- of fuel energy consumed by the native burner and charges cold plasma
--- proportionally. Native pauses therefore pause the extra cold-plasma cost.
+-- This is a real Factorio crafting recipe, not a Lua timer and not
+-- native fusion-reactor 1:1 conversion. The recipe engine handles
+-- exact ingredient consumption, cycle time, output blocking and power.
 --
--- Reactors are cached when built and rebuilt only on configuration changes.
--- No world-wide entity search is performed every tick.
---
--- Easy Mode is untouched and this module is a no-op in that mode.
+-- The hidden core uses the same pipe connection positions and electric
+-- network position as the visible shell. It is not selectable, buildable,
+-- blueprintable or deconstructable by the player.
 -- ============================================================
 
 local balance = require("config.balance")
 
 local hard_mode = {}
 
-local REACTOR_PATTERN = "^stellar%-plasma%-reactor%-mk[1-4]$"
+local SHELL_PATTERN = "^stellar%-plasma%-reactor%-mk[1-4]$"
+local CORE_PREFIX = "stellar-plasma-reactor-core-"
 
-local function is_hard_reactor(entity)
+local function is_shell(entity)
   return entity
     and entity.valid
     and entity.type == "fusion-reactor"
-    and entity.name:match(REACTOR_PATTERN) ~= nil
+    and entity.name:match(SHELL_PATTERN) ~= nil
 end
 
-local function find_cold_input_index(entity, cold_name)
-  for index = 1, (entity.fluids_count or 0) do
-    local filter = entity.get_fluid_filter(index)
-    if filter and filter.name == cold_name then
-      return index
-    end
-  end
-  return nil
+local function core_name_for(shell)
+  local suffix = shell.name:match("(mk[1-4])$")
+  return CORE_PREFIX .. suffix
 end
 
-local function fuel_signature(currently_burning)
-  if not currently_burning or not currently_burning.name then
-    return nil
-  end
-
-  local item = currently_burning.name
-  local quality = currently_burning.quality
-  return item.name .. "|" .. (quality and quality.name or "normal"), item
-end
-
-local function new_record(entity, seed_burner_state)
-  local suffix = entity.name:match("(mk[1-4])$")
-  local record = {
-    entity = entity,
-    cold_input_index = find_cold_input_index(
-      entity,
-      "stellar-plasma-cold-" .. suffix
-    ),
-    cold_debt = 0,
-    fuel_signature = nil,
-    last_remaining_fuel = nil
-  }
-
-  if seed_burner_state then
-    local burner = entity.burner
-    local burning = burner and burner.currently_burning
-    local signature = fuel_signature(burning)
-    if signature then
-      record.fuel_signature = signature
-      record.last_remaining_fuel = burner.remaining_burning_fuel
-    end
-  end
-
-  return record
-end
-
--- Returns the fuel energy consumed since the previous script tick.
--- Fuel is allowed to burn natively; no burner properties are written.
-local function read_native_fuel_burn(entity, record)
-  local burner = entity.burner
-  if not burner then
-    record.fuel_signature = nil
-    record.last_remaining_fuel = nil
-    return 0
-  end
-
-  local burning = burner.currently_burning
-  local signature, item = fuel_signature(burning)
-
-  if not signature then
-    -- The native burner has just finished its previous cell.
-    local burned = record.last_remaining_fuel or 0
-    record.fuel_signature = nil
-    record.last_remaining_fuel = nil
-    return math.max(0, burned)
-  end
-
-  local remaining = burner.remaining_burning_fuel
-  local fuel_value = item.fuel_value or 0
-  if fuel_value <= 0 then
-    record.fuel_signature = signature
-    record.last_remaining_fuel = remaining
-    return 0
-  end
-
-  local previous = record.last_remaining_fuel
-  local burned = 0
-
-  if record.fuel_signature == signature and previous ~= nil then
-    if remaining <= previous then
-      burned = previous - remaining
-    else
-      -- A same-type cell ended and the next one started between observations.
-      burned = previous + math.max(0, fuel_value - remaining)
-    end
-  elseif record.fuel_signature ~= nil and previous ~= nil then
-    -- The burner switched to a different item/quality.
-    burned = previous + math.max(0, fuel_value - remaining)
-  else
-    -- First observation for a newly built reactor. Count only the portion
-    -- already consumed from this cell, not a synthetic 15-second timer.
-    burned = math.max(0, fuel_value - remaining)
-  end
-
-  record.fuel_signature = signature
-  record.last_remaining_fuel = remaining
-  return burned
-end
-
-local function remove_cold_debt(entity, record)
-  if record.cold_debt <= 0 then
-    return
-  end
-
-  local index = record.cold_input_index
-  if not index then
-    return
-  end
-
-  local fluid = entity.get_fluid(index)
-  local available = fluid and fluid.amount or 0
-  if available <= 0 then
-    return
-  end
-
-  local requested = math.min(record.cold_debt, available)
-  local removed_fluid = entity.remove_fluid(index, requested)
-  local removed = removed_fluid and removed_fluid.amount or 0
-
-  -- Never assume a removal succeeded: remove_fluid returns nil when it
-  -- cannot remove fluid. Any unpaid amount remains as debt in storage.
-  record.cold_debt = math.max(0, record.cold_debt - removed)
-end
-
-local function process_reactor(entity, record)
-  local burned_energy = read_native_fuel_burn(entity, record)
-  if burned_energy > 0 then
-    record.cold_debt = record.cold_debt
-      + burned_energy * balance.reactor_extra_cold_per_fuel_joule()
-  end
-
-  remove_cold_debt(entity, record)
-end
-
-function hard_mode.on_tick()
-  if balance.mode ~= "hard" then
-    return
-  end
-
-  local state = storage.stellar_energy_hard_mode
-  if not state then
-    state = {}
-    storage.stellar_energy_hard_mode = state
-  end
-
-  for unit_number, record in pairs(state) do
-    local entity = record.entity
-    if is_hard_reactor(entity) then
-      process_reactor(entity, record)
-    else
-      state[unit_number] = nil
-    end
-  end
-end
-
-function hard_mode.on_reactor_built(event)
-  if balance.mode ~= "hard" then
-    return
-  end
-
-  local entity = event.entity or event.destination
-  if not is_hard_reactor(entity) or not entity.unit_number then
-    return
-  end
-
-  storage.stellar_energy_hard_mode = storage.stellar_energy_hard_mode or {}
-  storage.stellar_energy_hard_mode[entity.unit_number] =
-    new_record(entity, true)
-end
-
-function hard_mode.rebuild()
-  storage.stellar_energy_hard_mode = {}
-
-  if balance.mode ~= "hard" then
-    return
-  end
-
-  local state = storage.stellar_energy_hard_mode
-  for _, surface in pairs(game.surfaces) do
-    local entities = surface.find_entities_filtered({type = "fusion-reactor"})
-    for _, entity in pairs(entities) do
-      if is_hard_reactor(entity) then
-        state[entity.unit_number] = new_record(entity, true)
+local function transfer_fluid_storage(source, destination)
+  for index = 1, 2 do
+    local fluid = source.get_fluid(index)
+    if fluid then
+      local added = destination.add_fluid(index, fluid)
+      if added and added > 0 then
+        source.remove_fluid(index, added)
       end
     end
   end
 end
 
-function hard_mode.on_reactor_removed(event)
-  local entity = event.entity or event.destination
-  local unit_number = entity and entity.unit_number
-  if unit_number and storage.stellar_energy_hard_mode then
-    storage.stellar_energy_hard_mode[unit_number] = nil
+local function spill_item(surface, position, force, stack)
+  if stack and stack.count and stack.count > 0 then
+    surface.spill_item_stack{
+      position = position,
+      stack = stack,
+      enable_looted = true,
+      force = force,
+      allow_belts = false
+    }
+  end
+end
+
+local function transfer_inventory(source_inventory, destination_inventory,
+    surface, position, force, spill_overflow)
+  if not (source_inventory and source_inventory.valid
+      and destination_inventory and destination_inventory.valid) then
+    return
+  end
+
+  for index = 1, #source_inventory do
+    local stack = source_inventory[index]
+    if stack.valid_for_read then
+      local exported = stack.export_stack()
+      local inserted = destination_inventory.insert(exported)
+      local remaining = stack.count - inserted
+
+      if remaining > 0 and spill_overflow then
+        local overflow = stack.export_stack()
+        overflow.count = remaining
+        spill_item(surface, position, force, overflow)
+      end
+
+      if inserted > 0 or spill_overflow then
+        stack.clear()
+      end
+    end
+  end
+end
+
+local function transfer_current_burning_cell(shell, destination_inventory)
+  local burner = shell.burner
+  if not burner then return end
+
+  local burning = burner.currently_burning
+  if not (burning and burning.name) then return end
+
+  local item = {
+    name = burning.name.name,
+    count = 1,
+    quality = burning.quality and burning.quality.name or "normal"
+  }
+
+  local inserted = destination_inventory.insert(item)
+  if inserted > 0 then
+    -- The old burner cell is represented as one recipe ingredient in Hard
+    -- Mode. No burner timer is carried across the mode transition.
+    burner.currently_burning = nil
+  end
+end
+
+local function get_shell_burner_inventory(shell)
+  local burner = shell.burner
+  return burner and burner.inventory or nil
+end
+
+local function get_core_input_inventory(core)
+  return core.get_inventory(defines.inventory.assembling_machine_input)
+end
+
+local function create_core(shell)
+  local core = shell.surface.create_entity{
+    name = core_name_for(shell),
+    position = shell.position,
+    direction = shell.direction,
+    force = shell.force,
+    create_build_effect_smoke = false,
+    raise_built = false
+  }
+
+  if not core then
+    log("Stellar Energy: failed to create hidden reactor core for " .. shell.name)
+    return nil
+  end
+
+  local core_inventory = get_core_input_inventory(core)
+  transfer_fluid_storage(shell, core)
+  transfer_inventory(
+    get_shell_burner_inventory(shell),
+    core_inventory,
+    shell.surface,
+    shell.position,
+    shell.force,
+    true
+  )
+  transfer_current_burning_cell(shell, core_inventory)
+
+  return core
+end
+
+local function finish_in_progress_core_cycle(core, shell)
+  local progress = core.crafting_progress or 0
+  local working = core.status == defines.entity_status.working
+
+  if progress <= 0 and not working then
+    return
+  end
+
+  local suffix = shell.name:match("(mk[1-4])$")
+  local hot_name = "stellar-plasma-hot-" .. suffix
+  local hot_amount = balance.modes.hard.reactor_hot_plasma_per_cycle
+  local hot_temperature = balance.tiers[suffix].temperature
+
+  local added = shell.add_fluid(2, {
+    name = hot_name,
+    amount = hot_amount,
+    temperature = hot_temperature
+  })
+
+  if added < hot_amount then
+    log(
+      "Stellar Energy: could not fully transfer the in-progress Hard Mode "
+      .. "reactor cycle for " .. shell.name
+    )
+  end
+end
+
+local function transfer_core_to_shell(core, shell)
+  transfer_fluid_storage(core, shell)
+  transfer_inventory(
+    get_core_input_inventory(core),
+    get_shell_burner_inventory(shell),
+    shell.surface,
+    shell.position,
+    shell.force,
+    true
+  )
+  finish_in_progress_core_cycle(core, shell)
+end
+
+local function state_table()
+  storage.stellar_energy_hard_mode =
+    storage.stellar_energy_hard_mode or {}
+  return storage.stellar_energy_hard_mode
+end
+
+function hard_mode.get_core_entity(shell)
+  if not is_shell(shell) then
+    return shell
+  end
+
+  if balance.mode ~= "hard" then
+    return shell
+  end
+
+  local state = state_table()
+  local record = state[shell.unit_number]
+  if record and record.core and record.core.valid then
+    return record.core
+  end
+
+  local core = create_core(shell)
+  if not core then
+    return nil
+  end
+
+  state[shell.unit_number] = {
+    shell = shell,
+    core = core
+  }
+  return core
+end
+
+function hard_mode.on_shell_built(event)
+  if balance.mode ~= "hard" then
+    return
+  end
+
+  local shell = event.entity or event.destination
+  if not is_shell(shell) or not shell.unit_number then
+    return
+  end
+
+  local state = state_table()
+  local existing = state[shell.unit_number]
+  if existing and existing.core and existing.core.valid then
+    return
+  end
+
+  local core = create_core(shell)
+  if core then
+    state[shell.unit_number] = {
+      shell = shell,
+      core = core
+    }
+  end
+end
+
+function hard_mode.on_shell_removed(event)
+  local shell = event.entity or event.destination
+  local unit_number = shell and shell.unit_number
+  if not unit_number then return end
+
+  local state = storage.stellar_energy_hard_mode
+  local record = state and state[unit_number]
+  if record and record.core and record.core.valid then
+    record.core.destroy()
+  end
+
+  if state then
+    state[unit_number] = nil
+  end
+end
+
+function hard_mode.rebuild()
+  local state = state_table()
+
+  if balance.mode == "hard" then
+    local found = {}
+
+    for _, surface in pairs(game.surfaces) do
+      local shells = surface.find_entities_filtered({type = "fusion-reactor"})
+      for _, shell in pairs(shells) do
+        if is_shell(shell) then
+          local unit_number = shell.unit_number
+          found[unit_number] = true
+
+          local record = state[unit_number]
+          if not (record and record.core and record.core.valid) then
+            local core = create_core(shell)
+            if core then
+              state[unit_number] = {
+                shell = shell,
+                core = core
+              }
+            end
+          else
+            record.shell = shell
+          end
+        end
+      end
+    end
+
+    for unit_number, record in pairs(state) do
+      if not found[unit_number] then
+        if record.core and record.core.valid then
+          record.core.destroy()
+        end
+        state[unit_number] = nil
+      end
+    end
+  else
+    -- Returning to Easy Mode restores the native reactor. Move stored
+    -- fluids and unused fuel cells back before deleting hidden cores.
+    for unit_number, record in pairs(state) do
+      local shell = record.shell
+      local core = record.core
+
+      if shell and shell.valid and core and core.valid then
+        transfer_core_to_shell(core, shell)
+        core.destroy()
+      elseif core and core.valid then
+        core.destroy()
+      end
+
+      state[unit_number] = nil
+    end
   end
 end
 
 function hard_mode.register()
-  script.on_tick(hard_mode.on_tick)
-
   script.on_event({
     defines.events.on_built_entity,
     defines.events.on_robot_built_entity,
     defines.events.script_raised_built,
     defines.events.on_entity_cloned,
     defines.events.on_space_platform_built_entity
-  }, hard_mode.on_reactor_built)
+  }, hard_mode.on_shell_built)
 
   script.on_event({
     defines.events.on_player_mined_entity,
@@ -248,7 +334,7 @@ function hard_mode.register()
     defines.events.on_space_platform_mined_entity,
     defines.events.on_entity_died,
     defines.events.script_raised_destroy
-  }, hard_mode.on_reactor_removed)
+  }, hard_mode.on_shell_removed)
 end
 
 return hard_mode
