@@ -131,6 +131,7 @@ function Utils.status_caption(entity)
     {key = "stellar-energy.gui-no-fuel", value = statuses.item_ingredient_shortage},
     {key = "stellar-energy.gui-no-input", value = statuses.no_input_fluid},
     {key = "stellar-energy.gui-no-output", value = statuses.no_output_fluid},
+    {key = "stellar-energy.gui-no-output", value = statuses.waiting_for_space_in_destination},
     {key = "stellar-energy.gui-disabled", value = statuses.disabled},
     {key = "stellar-energy.gui-inactive", value = statuses.inactive},
     {key = "stellar-energy.gui-no-input", value = statuses.fluid_ingredient_shortage}
