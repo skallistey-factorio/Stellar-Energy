@@ -70,12 +70,21 @@ local function create_permanent_station(force)
   -- an actual planet. Stellar Orbit is intentionally a space-location, not
   -- a planet, so create the platform on Nauvis and then set its parked
   -- location to Stellar Orbit (LuaSpacePlatform.space_location is writable).
-  local station = force.create_space_platform{
-    name = STATION_NAME,
-    planet = "nauvis",
-    starter_pack = STARTER_PACK_NAME
-  }
+  local create_ok, station_or_error = pcall(function()
+    return force.create_space_platform{
+      name = STATION_NAME,
+      planet = "nauvis",
+      starter_pack = STARTER_PACK_NAME
+    }
+  end)
 
+  if not create_ok then
+    log("Stellar Energy: failed to create the station platform: "
+      .. tostring(station_or_error))
+    return nil, "create_space_platform_failed"
+  end
+
+  local station = station_or_error
   if not station or not station.valid then
     return nil, "create_space_platform_failed"
   end
