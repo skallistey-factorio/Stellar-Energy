@@ -19,7 +19,8 @@ local STATION_CLAMP = "stellar-station-docking-clamp"
 local SHIP_CLAMP = "stellar-ship-docking-clamp"
 local STATION_CARGO_PORT = "stellar-station-cargo-port"
 local SHIP_CARGO_PORT = "stellar-ship-cargo-port"
-local SCAN_INTERVAL = 60
+-- Keep this distinct from station_builder.lua's 60-tick polling.
+local SCAN_INTERVAL = 30
 local MAX_STACKS_PER_POD = 20
 
 local function platform_at_orbit(platform)
