@@ -80,6 +80,12 @@ local function create_permanent_station(force)
     return nil, "create_space_platform_failed"
   end
 
+  local hub = station.apply_starter_pack(true) or station.hub
+  if not hub or not hub.valid then
+    station.destroy()
+    return nil, "starter_pack_application_failed"
+  end
+
   local location_ok, location_error = pcall(function()
     station.space_location = ORBIT_NAME
   end)
@@ -89,12 +95,6 @@ local function create_permanent_station(force)
     log("Stellar Energy: failed to move the new station to Stellar Orbit: "
       .. tostring(location_error))
     return nil, "stellar_orbit_assignment_failed"
-  end
-
-  local hub = station.apply_starter_pack(true) or station.hub
-  if not hub or not hub.valid then
-    station.destroy()
-    return nil, "starter_pack_application_failed"
   end
 
   -- Register before destroying the hub so a later scan cannot create a
