@@ -1,4 +1,27 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.1
+Date: 2026-12-02
+
+  Features:
+    - [ru] Добавлена тестовая околозвёздная локация stellar-orbit рядом с центральной звездой. Это отдельная точка назначения для обычных космических платформ Space Age.
+    - [ru] Добавлен маршрут Nauvis — Stellar Orbit. Другие планеты могут достигать новой локации через существующую сеть маршрутов Space Age.
+    - [ru] Околозвёздная орбита открывается вместе со стандартной технологией space-platform.
+    - [en] Added the test star-orbit location stellar-orbit close to the central star. It is a separate destination for ordinary Space Age platforms.
+    - [en] Added a Nauvis-to-Stellar-Orbit space connection. Platforms from other planets can reach it through the existing Space Age route network.
+    - [en] Stellar Orbit is unlocked together with the standard space-platform technology.
+
+  Changes:
+    - [ru] Тестовый маршрут и сама локация пока не создают астероиды, чтобы отдельно проверить прибытие и остановку платформы.
+    - [en] The test route and destination currently have no asteroid spawns, isolating platform arrival and stopping behavior.
+
+  Notes:
+    - [ru] Это только первый этап Stellar Power. Постоянная станция, строительство платформы без хаба, физическая стыковка и объединение платформ, сбор звёздного света и передача луча пока не реализованы.
+    - [en] This is only the first Stellar Power stage. The permanent station, hub-less platform construction, physical docking and platform merging, stellar-light collection and beam transmission are not implemented yet.
+    - [ru] Для тестирования необходимо открыть технологию космических платформ, затем добавить Stellar Orbit в маршрут обычной платформы и задать условие ожидания на этой остановке.
+    - [en] To test it, unlock space platforms, add Stellar Orbit to a normal platform's schedule, and configure a wait condition at that stop.
+
+---------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-01
 

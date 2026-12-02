@@ -16,3 +16,30 @@ end
 if not found then
   table.insert(am3.crafting_categories, category)
 end
+
+
+-- Make the test star-orbit destination available with the standard Space Age
+-- platform technology. This keeps the prototype out of the route planner until
+-- the player has unlocked space-platform construction.
+local platform_technology = data.raw["technology"] and data.raw["technology"]["space-platform"]
+if not platform_technology then
+  error("Stellar Energy: required Space Age technology 'space-platform' was not found")
+end
+
+platform_technology.effects = platform_technology.effects or {}
+
+local stellar_orbit_unlocked = false
+for _, effect in ipairs(platform_technology.effects) do
+  if effect.type == "unlock-space-location" and effect.space_location == "stellar-orbit" then
+    stellar_orbit_unlocked = true
+    break
+  end
+end
+
+if not stellar_orbit_unlocked then
+  table.insert(platform_technology.effects, {
+    type = "unlock-space-location",
+    space_location = "stellar-orbit",
+    use_icon_overlay_constant = true
+  })
+end

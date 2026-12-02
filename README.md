@@ -1,8 +1,10 @@
-# Stellar Energy 0.2.0
+# Stellar Energy 0.2.1
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-Version **0.2.0** updates the Plasma Power implementation with two balance modes. Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
+Version **0.2.1** adds the first Stellar Power infrastructure prototype: a test destination in orbit close to the central star, reachable by standard Space Age platforms. The permanent station, physical platform docking/merging, stellar-light collection and beam transmission are not implemented yet.
+
+Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
 
 ## Features
 
@@ -15,6 +17,7 @@ Version **0.2.0** updates the Plasma Power implementation with two balance modes
 - A unified device GUI for reactors, heaters and generators.
 - English and Russian localization.
 - Centralized gameplay balance configuration in `config/balance.lua`.
+- Initial Stellar Power prototype: a platform-only star-orbit destination connected to Nauvis.
 
 ## How Plasma Power works
 
@@ -167,6 +170,8 @@ https://github.com/skallistey-factorio/Stellar-Energy
 
 ## Project scope
 
-The current implementation focuses on **Plasma Power**.
+The current implementation includes the completed **Plasma Power** system and the first infrastructure test for **Stellar Power**.
 
-**Stellar Power** is a separate future direction for the project. Planned ideas include stellar energy collection, orbital transmission and planetary infrastructure. These systems are not implemented and are not current gameplay features.
+The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
+
+The permanent star station, hub-less station construction, physical docking and platform merging, stellar-light collection, concentrated-beam transmission and planetary plasma conversion are **not implemented yet**.

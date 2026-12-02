@@ -1,6 +1,6 @@
 {
   "name": "stellar-energy",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "title": "[BETA] Stellar Energy",
   "author": "Stellar Energy Team",
   "contact": "",
@@ -10,5 +10,5 @@
     "base >= 2.1.7",
     "space-age >= 2.1.0"
   ],
-  "description": "[color=#66d9ef][font=default-bold]Harness the power of plasma![/font][/color] Build advanced plasma reactors and use a new energy system to power your factory. [color=#ffb347]Plasma heaters[/color] process energy through heat, while industrial generators turn steam into electricity. Develop your power infrastructure across four technology tiers. [color=#c792ea]Coming in future updates: Stellar Power — a star-powered energy network harnessing the power of distant stars.[/color]"
+  "description": "[color=#66d9ef][font=default-bold]Harness the power of plasma![/font][/color] Build advanced plasma reactors and use a new energy system to power your factory. [color=#ffb347]Plasma heaters[/color] process energy through heat, while industrial generators turn steam into electricity. Develop your power infrastructure across four technology tiers. [color=#c792ea]Stellar Power development has begun with a test star-orbit destination for Space Age platforms; stellar-light collection and transmission are planned for future updates.[/color]"
 }

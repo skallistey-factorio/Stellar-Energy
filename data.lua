@@ -1,4 +1,5 @@
 require("prototypes.categories")
+require("prototypes.space.stellar-orbit")
 require("prototypes.fluids.plasma-fluids")
 require("prototypes.fuel.plasma-fuel")
 require("prototypes.items")
