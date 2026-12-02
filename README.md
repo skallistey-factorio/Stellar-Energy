@@ -2,9 +2,19 @@
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-Version **0.2.2** continues the first Stellar Power infrastructure prototype. Standard Space Age platforms can travel to the test destination close to the central star, and platforms stopped there are explicitly exposed in the remote-view surface list. The permanent station and physical platform docking/merging are not implemented yet.
+The 0.2.2 development line now includes the first permanent Stellar Orbit station deployment prototype. A normal Space Age platform can deliver a construction kit; the mod then creates a second, independent platform at Stellar Orbit and removes its hub through the script API. The station remains as a separate platform without a hub. The mod version intentionally remains **0.2.2** while this station and its construction workflow are being completed.
 
 Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
+
+## Stellar Station prototype
+
+1. Research the standard **Space platform** technology. This unlocks Stellar Orbit and the station construction-kit recipe.
+2. Craft one **Permanent Stellar Station Construction Kit**. It consumes one Space Platform Starter Pack and one Satellite.
+3. Deliver the kit to the hub inventory of an ordinary Space Age platform stopped at **Stellar Orbit**.
+4. Within approximately one second, Stellar Energy consumes the kit and creates a second platform named **Stellar Station** at Stellar Orbit.
+5. The mod applies the station starter pack and destroys its hub through the script API. The platform remains paused, independent and visible in remote view.
+
+This is only the first station milestone. The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. Physical docking, ship-layout cloning, shared construction and undocking are not implemented yet.
 
 ## Features
 
@@ -19,6 +29,7 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 - Centralized gameplay balance configuration in `config/balance.lua`.
 - Initial Stellar Power prototype: a platform-only star-orbit destination connected to Nauvis.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
+- A deployable permanent, hub-less Stellar Station platform.
 
 ## How Plasma Power works
 
@@ -175,4 +186,4 @@ The current implementation includes the completed **Plasma Power** system and th
 
 The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. When a platform stops at Stellar Orbit, the mod explicitly sets its `LuaSpacePlatform.hidden` flag and its force's surface visibility to visible, so its automatically-created platform surface is available in remote view. Existing parked platforms are refreshed when the mod configuration changes. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
 
-The permanent star station, hub-less station construction, coordinate-based docking ports, physical platform merging through surface cloning, stellar-light collection, concentrated-beam transmission and planetary plasma conversion are **not implemented yet**.
+The first hub-less station deployment prototype is implemented. Physical docking, cloning a visiting ship's layout onto the station surface, shared construction-material access, undocking, stellar-light collection, beam transmission and planetary plasma conversion are **not implemented yet**.
