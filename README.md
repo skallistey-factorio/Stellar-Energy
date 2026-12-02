@@ -2,7 +2,7 @@
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-The 0.2.2 development line now includes the first permanent Stellar Orbit station deployment prototype. A normal Space Age platform can deliver a construction kit; the mod then creates a second, independent platform at Stellar Orbit and removes its hub through the script API. The station remains as a separate platform without a hub. The mod version intentionally remains **0.2.2** while this station and its construction workflow are being completed.
+The 0.2.2 development line now includes a permanent Stellar Orbit station prototype and the first docking handshake. A normal Space Age platform can deliver a construction kit; the mod creates a second, independent platform at Stellar Orbit without a hub. Two temporary docking-clamp buildings can identify a station/ship pair and pause the ship. The mod version intentionally remains **0.2.2** while docking and transfer are being developed.
 
 Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
 
@@ -14,9 +14,9 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 4. Within approximately one second, Stellar Energy consumes the kit and creates a second platform named **Stellar Station** at Stellar Orbit.
 5. The mod applies the station starter pack and destroys its hub through the script API. The platform remains paused, independent and visible in remote view.
 
-This is only the first station milestone. The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. Physical docking, ship-layout cloning, shared construction and undocking are not implemented yet.
+This is an early docking prototype, not physical merging yet. The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. The handshake only detects the two clamps and pauses the visitor platform; mining either clamp releases it. Reserved-footprint enforcement, ship-layout cloning, shared construction and full undocking synchronization are not implemented yet.
 
-## Features
+## Initial docking test\n\n1. Craft `Station docking clamp` and place it on the hub-less Stellar Station surface.\n2. Craft `Ship docking clamp` and place it on the surface of an ordinary platform.\n3. Bring that platform to Stellar Orbit and make it wait at the stop.\n4. Within approximately one second, the mod detects the pair and pauses the ship platform. A message confirms the handshake.\n5. Mine either docking clamp to release the pair. If the ship was already manually paused before docking, the mod preserves that paused state.\n\nThe clamp art is a temporary vanilla steel-chest placeholder. No Space Exploration artwork or code is bundled. This milestone does not yet create a reserved ship footprint or copy the ship onto the station.\n\n## Features
 
 - Four technology and equipment tiers: **MK1–MK4**.
 - Tier-specific plasma reactors, fuel cells, cold plasma and hot plasma.
@@ -29,7 +29,7 @@ This is only the first station milestone. The visitor and station remain separat
 - Centralized gameplay balance configuration in `config/balance.lua`.
 - Stellar Orbit destination connected to Nauvis, plus a construction-kit workflow for deploying a permanent station.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
-- A deployable permanent, hub-less Stellar Station platform.
+- A deployable permanent, hub-less Stellar Station platform.\n- Initial docking handshake: station and ship clamp buildings are detected at Stellar Orbit; the visitor platform is paused until either clamp is removed.
 
 ## How Plasma Power works
 
