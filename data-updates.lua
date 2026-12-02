@@ -43,3 +43,20 @@ if not stellar_orbit_unlocked then
     use_icon_overlay_constant = true
   })
 end
+
+-- The station kit is a physical construction item that must be delivered to
+-- Stellar Orbit aboard an ordinary Space Age platform.
+local station_recipe_unlocked = false
+for _, effect in ipairs(platform_technology.effects) do
+  if effect.type == "unlock-recipe" and effect.recipe == "stellar-station-construction-kit" then
+    station_recipe_unlocked = true
+    break
+  end
+end
+
+if not station_recipe_unlocked then
+  table.insert(platform_technology.effects, {
+    type = "unlock-recipe",
+    recipe = "stellar-station-construction-kit"
+  })
+end
