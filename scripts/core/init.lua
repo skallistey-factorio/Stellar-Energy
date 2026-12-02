@@ -10,6 +10,20 @@ hard_mode.register()
 plasma_gui.register()
 reactor_visuals.register()
 
+-- Keep Stellar Orbit available in existing saves where the standard
+-- space-platform technology was researched before Stellar Energy added its
+-- unlock-space-location effect.
+local function unlock_stellar_orbit_for_researched_forces()
+  for _, force in pairs(game.forces) do
+    local platform_technology = force.technologies["space-platform"]
+
+    if platform_technology and platform_technology.researched
+      and not force.is_space_location_unlocked("stellar-orbit") then
+      force.unlock_space_location("stellar-orbit")
+    end
+  end
+end
+
 local function initialize_storage()
   storage.stellar_energy_gui = storage.stellar_energy_gui or {}
   storage.stellar_energy_reactor_visuals =
@@ -21,9 +35,11 @@ end
 script.on_init(function()
   initialize_storage()
   reactor_visuals.rebuild()
+  unlock_stellar_orbit_for_researched_forces()
 end)
 
 script.on_configuration_changed(function()
   initialize_storage()
   reactor_visuals.rebuild()
+  unlock_stellar_orbit_for_researched_forces()
 end)
