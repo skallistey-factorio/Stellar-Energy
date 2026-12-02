@@ -27,7 +27,7 @@ This is only the first station milestone. The visitor and station remain separat
 - A unified device GUI for reactors, heaters and generators.
 - English and Russian localization.
 - Centralized gameplay balance configuration in `config/balance.lua`.
-- Initial Stellar Power prototype: a platform-only star-orbit destination connected to Nauvis.
+- Stellar Orbit destination connected to Nauvis, plus a construction-kit workflow for deploying a permanent station.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
 - A deployable permanent, hub-less Stellar Station platform.
 
@@ -182,8 +182,8 @@ https://github.com/skallistey-factorio/Stellar-Energy
 
 ## Project scope
 
-The current implementation includes the completed **Plasma Power** system and the first infrastructure test for **Stellar Power**.
+The current implementation includes the completed **Plasma Power** system and the first deployable **Stellar Power** station prototype.
 
 The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. When a platform stops at Stellar Orbit, the mod explicitly sets its `LuaSpacePlatform.hidden` flag and its force's surface visibility to visible, so its automatically-created platform surface is available in remote view. Existing parked platforms are refreshed when the mod configuration changes. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
 
-The first hub-less station deployment prototype is implemented. Physical docking, cloning a visiting ship's layout onto the station surface, shared construction-material access, undocking, stellar-light collection, beam transmission and planetary plasma conversion are **not implemented yet**.
+The station can now be deployed as a separate hub-less platform. Physical docking, cloning a visiting ship's layout onto the station surface, shared construction-material access, undocking, stellar-light collection, beam transmission and planetary plasma conversion are **not implemented yet**.
