@@ -21,9 +21,17 @@ local function unlock_stellar_orbit_for_researched_forces()
   for _, force in pairs(game.forces) do
     local platform_technology = force.technologies["space-platform"]
 
-    if platform_technology and platform_technology.researched
-      and not force.is_space_location_unlocked("stellar-orbit") then
-      force.unlock_space_location("stellar-orbit")
+    if platform_technology and platform_technology.researched then
+      if not force.is_space_location_unlocked("stellar-orbit") then
+        force.unlock_space_location("stellar-orbit")
+      end
+
+      -- Existing saves may already have researched Space Platform before
+      -- this recipe was added to that technology's effects.
+      local station_recipe = force.recipes["stellar-station-construction-kit"]
+      if station_recipe then
+        station_recipe.enabled = true
+      end
     end
   end
 end
