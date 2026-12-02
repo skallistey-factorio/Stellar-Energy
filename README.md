@@ -16,7 +16,17 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 
 This is an early docking prototype, not physical merging yet. The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. The handshake only detects the two clamps and pauses the visitor platform; mining either clamp releases it. Reserved-footprint enforcement, ship-layout cloning, shared construction and full undocking synchronization are not implemented yet.
 
-## Initial docking test\n\n1. Craft `Station docking clamp` and place it on the hub-less Stellar Station surface.\n2. Craft `Ship docking clamp` and place it on the surface of an ordinary platform.\n3. Bring that platform to Stellar Orbit and make it wait at the stop.\n4. Within approximately one second, the mod detects the pair and pauses the ship platform. A message confirms the handshake.\n5. Mine either docking clamp to release the pair. If the ship was already manually paused before docking, the mod preserves that paused state.\n\nThe clamp art is a temporary vanilla steel-chest placeholder. No Space Exploration artwork or code is bundled. This milestone does not yet create a reserved ship footprint or copy the ship onto the station.\n\n## Features
+## Initial docking test
+
+1. Craft `Station docking clamp` and place it on the hub-less Stellar Station surface.
+2. Craft `Ship docking clamp` and place it on the surface of an ordinary platform.
+3. Bring that platform to Stellar Orbit and make it wait at the stop.
+4. Within approximately one second, the mod detects the pair and pauses the ship platform. A message confirms the handshake.
+5. Mine either docking clamp to release the pair. If the ship was already manually paused before docking, the mod preserves that paused state.
+
+The clamp art is a temporary vanilla steel-chest placeholder. No Space Exploration artwork or code is bundled. This milestone does not yet create a reserved ship footprint or copy the ship onto the station.
+
+## Features
 
 - Four technology and equipment tiers: **MK1–MK4**.
 - Tier-specific plasma reactors, fuel cells, cold plasma and hot plasma.
@@ -29,7 +39,8 @@ This is an early docking prototype, not physical merging yet. The visitor and st
 - Centralized gameplay balance configuration in `config/balance.lua`.
 - Stellar Orbit destination connected to Nauvis, plus a construction-kit workflow for deploying a permanent station.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
-- A deployable permanent, hub-less Stellar Station platform.\n- Initial docking handshake: station and ship clamp buildings are detected at Stellar Orbit; the visitor platform is paused until either clamp is removed.
+- A deployable permanent, hub-less Stellar Station platform.
+- Initial docking handshake: station and ship clamp buildings are detected at Stellar Orbit; the visitor platform is paused until either clamp is removed.
 
 ## How Plasma Power works
 
