@@ -10,5 +10,5 @@
     "base >= 2.1.7",
     "space-age >= 2.1.0"
   ],
-  "description": "[color=#66d9ef][font=default-bold]Harness the power of plasma![/font][/color] Build advanced plasma reactors and use a new energy system to power your factory. [color=#ffb347]Plasma heaters[/color] process energy through heat, while industrial generators turn steam into electricity. Develop your power infrastructure across four technology tiers. [color=#c792ea]Stellar Power now includes a test star-orbit destination whose stopped platform surfaces are exposed in remote view. Permanent station construction and docking are planned for later updates.[/color]"
+  "description": "[color=#66d9ef][font=default-bold]Harness the power of plasma![/font][/color] Build advanced plasma reactors, heaters and industrial generators. [color=#c792ea]Stellar Power prototype: deploy a permanent, hub-less station at Stellar Orbit using a construction kit delivered by a normal Space Age platform.[/color]"
 }
