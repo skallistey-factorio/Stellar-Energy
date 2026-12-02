@@ -6,31 +6,23 @@ Date: 2026-12-02
     - [ru] Добавлен комплект строительства постоянной станции. Рецепт открывается с технологией космических платформ и требует платформенный стартовый комплект и спутник.
     - [ru] Доставка комплекта в хаб обычной платформы на stellar-orbit создаёт отдельную платформу Stellar Station.
     - [ru] Хаб станции уничтожается скриптом после применения стартового комплекта; сама платформа остаётся приостановленной, самостоятельной и видимой в удалённом просмотре.
+    - [ru] Платформы Space Age, остановившиеся на stellar-orbit, явно отображаются в списке поверхностей удалённого просмотра карты.
+    - [ru] Добавлена обработка уже припаркованных платформ при обновлении конфигурации мода: их поверхности также становятся видимыми.
     - [en] Added a permanent station construction kit, unlocked with Space Platform technology and crafted from a Space Platform Starter Pack and a Satellite.
     - [en] Delivering the kit to the hub of an ordinary platform stopped at stellar-orbit creates a separate Stellar Station platform.
     - [en] The station hub is destroyed through the script API after applying the starter pack; the platform remains independent, paused and visible in remote view.
-
-  Changes:
-    - [ru] Версия мода намеренно остаётся 0.2.2 на время разработки и тестирования постоянной станции.
-    - [en] The mod version intentionally remains 0.2.2 while the permanent station is being developed and tested.
-
-  Notes:
-    - [ru] Стыковка корабля, копирование его конструкции на поверхность станции, совместное строительство и расстыковка пока не реализованы.
-    - [en] Ship docking, cloning its layout onto the station surface, shared construction and undocking are not implemented yet.
-
-  Features:
-    - [ru] Платформы Space Age, остановившиеся на stellar-orbit, явно отображаются в списке поверхностей удалённого просмотра карты.
-    - [ru] Добавлена обработка уже припаркованных платформ при обновлении конфигурации мода: их поверхности также становятся видимыми.
     - [en] Space Age platforms stopped at stellar-orbit are explicitly exposed in the remote-view surface list.
     - [en] Added a refresh for platforms already parked at Stellar Orbit when the mod configuration is updated.
 
   Changes:
+    - [ru] Версия мода намеренно остаётся 0.2.2 на время разработки и тестирования постоянной станции.
     - [ru] Используется собственная поверхность каждой LuaSpacePlatform. Новая планета или отдельная поверхность для stellar-orbit не создаётся.
+    - [en] The mod version intentionally remains 0.2.2 while the permanent station is being developed and tested.
     - [en] The implementation uses each LuaSpacePlatform's own surface. No planet prototype or separate stellar-orbit surface is created.
 
   Notes:
-    - [ru] Постоянная платформа без хаба, координатные стыковочные порты, перенос конструкции корабля на поверхность станции и обратная расстыковка остаются следующими этапами.
-    - [en] The hub-less permanent platform, coordinate-based docking ports, ship-layout cloning onto the station surface and reverse undocking remain future stages.
+    - [ru] Это первый этап создания постоянной станции. Стыковка корабля, копирование его конструкции на поверхность станции, совместное строительство и расстыковка пока не реализованы.
+    - [en] This is the first permanent-station milestone. Ship docking, cloning its layout onto the station surface, shared construction and undocking are not implemented yet.
 
 ---------------------------------------------------------------------------------------------------
 ---------------------------------------------------------------------------------------------------
