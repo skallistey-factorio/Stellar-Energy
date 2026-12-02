@@ -9,7 +9,7 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 ## Stellar Station prototype
 
 1. Research the standard **Space platform** technology. This unlocks Stellar Orbit and the station construction-kit recipe.
-2. Craft one **Permanent Stellar Station Construction Kit**. It consumes one Space Platform Starter Pack and one Satellite.
+2. Craft one **Permanent Stellar Station Construction Kit**. It consumes one Space Platform Starter Pack plus the classic satellite material cost (100 processing units, 100 low-density structures and 100 rocket fuel).
 3. Deliver the kit to the hub inventory of an ordinary Space Age platform stopped at **Stellar Orbit**.
 4. Within approximately one second, Stellar Energy consumes the kit and creates a second platform named **Stellar Station** at Stellar Orbit.
 5. The mod applies the station starter pack and destroys its hub through the script API. The platform remains paused, independent and visible in remote view.
