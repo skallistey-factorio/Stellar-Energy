@@ -6,9 +6,11 @@ Date: 2026-12-02
     - [ru] Добавлена тестовая околозвёздная локация stellar-orbit рядом с центральной звездой. Это отдельная точка назначения для обычных космических платформ Space Age.
     - [ru] Добавлен маршрут Nauvis — Stellar Orbit. Другие планеты могут достигать новой локации через существующую сеть маршрутов Space Age.
     - [ru] Околозвёздная орбита открывается вместе со стандартной технологией space-platform.
+    - [ru] Добавлена runtime-проверка для старых сохранений: если space-platform уже исследована, Stellar Orbit открывается при инициализации или обновлении мода.
     - [en] Added the test star-orbit location stellar-orbit close to the central star. It is a separate destination for ordinary Space Age platforms.
     - [en] Added a Nauvis-to-Stellar-Orbit space connection. Platforms from other planets can reach it through the existing Space Age route network.
     - [en] Stellar Orbit is unlocked together with the standard space-platform technology.
+    - [en] Added a runtime migration for existing saves: if space-platform was already researched, Stellar Orbit is unlocked during initialization or mod configuration updates.
 
   Changes:
     - [ru] Тестовый маршрут и сама локация пока не создают астероиды, чтобы отдельно проверить прибытие и остановку платформы.
