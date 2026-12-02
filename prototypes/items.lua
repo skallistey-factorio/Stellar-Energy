@@ -64,7 +64,7 @@ for level = 1, 4 do
   }
 end
 
--- EMPTY FUEL CELL (section 7): crafted in assembling machine MK3, 60 s, 1 output.
+-- Empty fuel cell (section 7): crafted in assembling machine MK3, 60 s, 1 output.
 items[#items + 1] = {
   type = "item",
   name = "stellar-plasma-fuel-cell-empty",
@@ -73,6 +73,19 @@ items[#items + 1] = {
   subgroup = "stellar-energy-fuel",
   order = "z[plasma-fuel-cell-empty]",
   stack_size = 50
+}
+
+-- This kit is delivered to a normal platform at Stellar Orbit. Runtime code
+-- converts it into a separate, permanent platform and removes that platform's
+-- hub, leaving the station independent from a flying ship.
+items[#items + 1] = {
+  type = "item",
+  name = "stellar-station-construction-kit",
+  icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
+  icon_size = 64,
+  subgroup = "stellar-energy",
+  order = "z[stellar-station-construction-kit]",
+  stack_size = 1
 }
 
 data:extend(items)
