@@ -3,12 +3,12 @@ Version: 0.2.2
 Date: 2026-12-02
 
   Features:
-    - [ru] Добавлен комплект строительства постоянной станции. Рецепт открывается с технологией космических платформ и требует платформенный стартовый комплект и спутник.
+    - [ru] Добавлен комплект строительства постоянной станции. Рецепт открывается с технологией космических платформ и требует платформенный стартовый комплект, 100 процессоров, 100 структур низкой плотности и 100 ракетного топлива (материалы классического спутника).
     - [ru] Доставка комплекта в хаб обычной платформы на stellar-orbit создаёт отдельную платформу Stellar Station.
     - [ru] Хаб станции уничтожается скриптом после применения стартового комплекта; сама платформа остаётся приостановленной, самостоятельной и видимой в удалённом просмотре.
     - [ru] Платформы Space Age, остановившиеся на stellar-orbit, явно отображаются в списке поверхностей удалённого просмотра карты.
     - [ru] Добавлена обработка уже припаркованных платформ при обновлении конфигурации мода: их поверхности также становятся видимыми.
-    - [en] Added a permanent station construction kit, unlocked with Space Platform technology and crafted from a Space Platform Starter Pack and a Satellite.
+    - [en] Added a permanent station construction kit, unlocked with Space Platform technology and crafted from a Space Platform Starter Pack plus the classic satellite material cost: 100 processing units, 100 low-density structures and 100 rocket fuel.
     - [en] Delivering the kit to the hub of an ordinary platform stopped at stellar-orbit creates a separate Stellar Station platform.
     - [en] The station hub is destroyed through the script API after applying the starter pack; the platform remains independent, paused and visible in remote view.
     - [en] Space Age platforms stopped at stellar-orbit are explicitly exposed in the remote-view surface list.
