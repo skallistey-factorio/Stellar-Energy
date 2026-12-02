@@ -2,17 +2,6 @@
 -- STELLAR ENERGY - PERMANENT STELLAR ORBIT STATION
 -- Factorio 2.1 + Space Age
 -- ============================================================
---
--- A normal platform delivers one Stellar Station Construction Kit to
--- Stellar Orbit. The mod creates a second, independent Space Age platform
--- using Nauvis as the required creation planet, then moves its parked
--- location to Stellar Orbit through LuaSpacePlatform.space_location.
--- It applies the starter pack and destroys its hub through the script API.
--- Script-destroying the hub does not delete the platform.
---
--- This is deliberately only the station-creation milestone. Ship docking,
--- surface cloning and construction-material transfer are separate stages.
--- ============================================================
 
 local M = {}
 
@@ -21,6 +10,7 @@ local STATION_NAME = "Stellar Station"
 local KIT_NAME = "stellar-station-construction-kit"
 local STARTER_PACK_NAME = "space-platform-starter-pack"
 local HUB_INVENTORY = defines.inventory.hub_main
+local STATION_CARGO_PORT = "stellar-station-cargo-port"
 
 local function is_at_stellar_orbit(platform)
   local location = platform and platform.valid and platform.space_location
@@ -28,12 +18,8 @@ local function is_at_stellar_orbit(platform)
 end
 
 local function expose_station(platform)
-  if not platform or not platform.valid then
-    return
-  end
-
+  if not platform or not platform.valid then return end
   platform.hidden = false
-
   local surface = platform.surface
   if surface and surface.valid then
     platform.force.set_surface_hidden(surface, false)
@@ -49,8 +35,6 @@ local function find_station(force)
     end
   end
 
-  -- Recover the station if storage was absent or migrated from an earlier
-  -- development build, without creating a duplicate.
   for _, platform in pairs(force.platforms) do
     if platform.valid
       and platform.name == STATION_NAME
@@ -65,11 +49,48 @@ local function find_station(force)
   return nil
 end
 
+local function ensure_station_cargo_port(station)
+  if not station or not station.valid then return nil end
+  local surface = station.surface
+  if not surface or not surface.valid then return nil end
+
+  local existing = surface.find_entities_filtered{
+    name = STATION_CARGO_PORT,
+    limit = 1
+  }
+  if existing[1] then return existing[1] end
+
+  -- The first port is spawned by the mod itself. This avoids the bootstrap
+  -- deadlock where a hub-less station has no way to receive its first item.
+  local offsets = {
+    {x = 2, y = 0}, {x = -2, y = 0},
+    {x = 0, y = 2}, {x = 0, y = -2},
+    {x = 2, y = 2}, {x = -2, y = 2},
+    {x = 2, y = -2}, {x = -2, y = -2},
+    {x = 4, y = 0}, {x = 0, y = 4}
+  }
+
+  for _, offset in ipairs(offsets) do
+    local position = {x = offset.x, y = offset.y}
+    if surface.can_place_entity{
+      name = STATION_CARGO_PORT,
+      position = position,
+      force = station.force
+    } then
+      return surface.create_entity{
+        name = STATION_CARGO_PORT,
+        position = position,
+        force = station.force,
+        create_build_effect_smoke = false
+      }
+    end
+  end
+
+  log("Stellar Energy: could not place the initial Stellar Station cargo port.")
+  return nil
+end
+
 local function create_permanent_station(force)
-  -- LuaForce.create_space_platform requires its "planet" argument to be
-  -- an actual planet. Stellar Orbit is intentionally a space-location, not
-  -- a planet, so create the platform on Nauvis and then set its parked
-  -- location to Stellar Orbit (LuaSpacePlatform.space_location is writable).
   local create_ok, station_or_error = pcall(function()
     return force.create_space_platform{
       name = STATION_NAME,
@@ -98,7 +119,6 @@ local function create_permanent_station(force)
   local location_ok, location_error = pcall(function()
     station.space_location = ORBIT_NAME
   end)
-
   if not location_ok then
     station.destroy()
     log("Stellar Energy: failed to move the new station to Stellar Orbit: "
@@ -106,17 +126,13 @@ local function create_permanent_station(force)
     return nil, "stellar_orbit_assignment_failed"
   end
 
-  -- Register before destroying the hub so a later scan cannot create a
-  -- duplicate if the platform changes state during this tick.
   storage.stellar_energy_station[force.index] = station.index
-
   station.paused = true
   expose_station(station)
 
-  -- Important: destroy() is called by the script. Do not damage or kill the
-  -- hub; a hub that dies naturally causes the platform itself to be deleted.
+  -- Script-destroying the hub preserves the platform. The cargo port is
+  -- installed immediately afterwards, before the station is announced.
   hub.destroy()
-
   if hub.valid then
     storage.stellar_energy_station[force.index] = nil
     station.destroy()
@@ -124,6 +140,9 @@ local function create_permanent_station(force)
   end
 
   expose_station(station)
+  if not ensure_station_cargo_port(station) then
+    log("Stellar Energy: station created, but its initial cargo port could not be placed.")
+  end
   return station
 end
 
@@ -133,14 +152,10 @@ local function try_build_station_from_platform(platform)
   end
 
   local force = platform.force
-  if find_station(force) then
-    return
-  end
+  if find_station(force) then return end
 
   local hub = platform.hub
-  if not hub or not hub.valid then
-    return
-  end
+  if not hub or not hub.valid then return end
 
   local inventory = hub.get_inventory(HUB_INVENTORY)
   if not inventory or not inventory.valid
@@ -149,50 +164,43 @@ local function try_build_station_from_platform(platform)
   end
 
   local removed = inventory.remove{name = KIT_NAME, count = 1}
-  if removed ~= 1 then
-    return
-  end
+  if removed ~= 1 then return end
 
   local station = create_permanent_station(force)
   if not station then
-    -- Do not consume the kit if station creation fails.
     inventory.insert{name = KIT_NAME, count = 1}
     return
   end
 
-  game.print({
-    "stellar-energy.station-created",
-    station.name
-  }, {r = 0.35, g = 0.9, b = 1})
+  game.print({"stellar-energy.station-created", station.name},
+    {r = 0.35, g = 0.9, b = 1})
 end
 
 function M.refresh_all()
   storage.stellar_energy_station = storage.stellar_energy_station or {}
-
   for _, force in pairs(game.forces) do
     local station = find_station(force)
     if station then
       expose_station(station)
       station.paused = true
+      ensure_station_cargo_port(station)
     end
   end
 end
 
 function M.register()
-  -- Polling is intentional: the kit can arrive through platform requests,
-  -- rockets, inserters or manual inventory transfer. Those paths do not all
-  -- share one reliable item-insert event.
   script.on_nth_tick(60, function()
     for _, force in pairs(game.forces) do
       if not find_station(force) then
         for _, platform in pairs(force.platforms) do
           if is_at_stellar_orbit(platform) then
             try_build_station_from_platform(platform)
-            if find_station(force) then
-              break
-            end
+            if find_station(force) then break end
           end
         end
+      else
+        local station = find_station(force)
+        if station then ensure_station_cargo_port(station) end
       end
     end
   end)

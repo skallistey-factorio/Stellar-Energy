@@ -3,6 +3,25 @@ Version: 0.2.2
 Date: 2026-12-02
 
   Features:
+    - [ru] Добавлен грузовой порт станции, который автоматически создаётся при развёртывании постоянной станции без хаба.
+    - [ru] Добавлен грузовой порт корабля. Предметы из него отправляются настоящими грузовыми капсулами Space Age на поверхность Stellar Station.
+    - [ru] После доставки содержимое капсулы автоматически переносится в грузовой порт станции. Если порт заполнен, остаток остаётся в посадочном контейнере.
+    - [en] Added a station cargo port, automatically created when the permanent hub-less station is deployed.
+    - [en] Added a ship cargo port. Items staged there are sent to Stellar Station using real Space Age cargo pods.
+    - [en] Delivered cargo is moved into the station cargo port. If it is full, remaining items stay in the landing container.
+
+  Changes:
+    - [ru] При активной стыковке корабль скрывается из списка поверхностей и остаётся приостановленным; удаление любого зажима освобождает его.
+    - [en] While docked, the visitor platform is hidden from the surface list and remains paused; removing either clamp releases it.
+
+  Notes:
+    - [ru] Перенос конструкции корабля на станцию, занятая площадка, совместное строительство и обратная синхронизация при расстыковке ещё не реализованы.
+    - [en] Ship-layout transfer, reserved footprint, construction on the station copy and reverse synchronization on undocking are not implemented yet.
+
+Version: 0.2.2
+Date: 2026-12-02
+
+  Features:
     - [ru] Добавлены временные узлы стыковки станции и корабля. При наличии обоих узлов на платформах, остановившихся на Stellar Orbit, мод обнаруживает пару и приостанавливает корабль.
     - [ru] Удаление любого из двух узлов разрывает стыковку и возвращает корабль в исходное состояние движения. Если корабль был приостановлен вручную до стыковки, это состояние сохраняется.
     - [en] Added temporary station and ship docking clamps. When both clamps are present on platforms stopped at Stellar Orbit, the mod detects the pair and pauses the ship.

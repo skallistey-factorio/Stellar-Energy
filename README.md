@@ -2,7 +2,7 @@
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-The 0.2.2 development line now includes a permanent Stellar Orbit station prototype and the first docking handshake. A normal Space Age platform can deliver a construction kit; the mod creates a second, independent platform at Stellar Orbit without a hub. Two temporary docking-clamp buildings can identify a station/ship pair and pause the ship. The mod version intentionally remains **0.2.2** while docking and transfer are being developed.
+The 0.2.2 development line includes a permanent hub-less Stellar Orbit station, docking clamps and a first cargo-transfer route. The station receives an automatically installed cargo port; a visiting ship uses a craftable ship cargo port. While the ship is docked, the mod sends real Space Age cargo pods from the ship hub to the station surface. The mod version intentionally remains **0.2.2** while physical layout transfer and undocking synchronization are developed.
 
 Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
 
@@ -14,15 +14,17 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 4. Within approximately one second, Stellar Energy consumes the kit and creates a second platform named **Stellar Station** at Stellar Orbit.
 5. The mod applies the station starter pack and destroys its hub through the script API. The platform remains paused, independent and visible in remote view.
 
-This is an early docking prototype, not physical merging yet. The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. The handshake only detects the two clamps and pauses the visitor platform; mining either clamp releases it. Reserved-footprint enforcement, ship-layout cloning, shared construction and full undocking synchronization are not implemented yet.
+The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. Docking locks and hides the visitor platform from remote view. The ship cargo port is the outbound staging inventory: place it on the ship, put construction materials into it, and the mod launches cargo pods to the station's automatically installed cargo port. The station port receives delivered items; if it fills, the remaining items stay in the cargo pod landing container. The cargo route is implemented, but copying the ship's platform footprint, construction on a cloned ship layout and safe reverse synchronization on undocking are still in development.
 
-## Initial docking test
+## Docking and cargo-transfer test
 
-1. Craft `Station docking clamp` and place it on the hub-less Stellar Station surface.
-2. Craft `Ship docking clamp` and place it on the surface of an ordinary platform.
-3. Bring that platform to Stellar Orbit and make it wait at the stop.
-4. Within approximately one second, the mod detects the pair and pauses the ship platform. A message confirms the handshake.
-5. Mine either docking clamp to release the pair. If the ship was already manually paused before docking, the mod preserves that paused state.
+1. Craft `Station docking clamp` and place it on Stellar Station. Its cargo port is installed automatically when the station is created.
+2. On an ordinary ship, craft and place `Ship docking clamp` and `Ship cargo port`.
+3. Bring the ship to Stellar Orbit and make it wait at the stop.
+4. Place construction materials into the ship cargo port. Once both clamps are present, the mod pauses and hides the ship platform.
+5. The mod launches one cargo pod per scan cycle from the ship hub. The pod lands beside the station cargo port and its contents are moved into that port.
+6. Open the station cargo port and take materials to build. If the port is full, the remaining cargo is left in the pod's landing container.
+7. Mine either clamp to release the ship. A ship that was already manually paused before docking remains paused.
 
 The clamp art is a temporary vanilla steel-chest placeholder. No Space Exploration artwork or code is bundled. This milestone does not yet create a reserved ship footprint or copy the ship onto the station.
 
@@ -40,7 +42,9 @@ The clamp art is a temporary vanilla steel-chest placeholder. No Space Explorati
 - Stellar Orbit destination connected to Nauvis, plus a construction-kit workflow for deploying a permanent station.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
 - A deployable permanent, hub-less Stellar Station platform.
-- Initial docking handshake: station and ship clamp buildings are detected at Stellar Orbit; the visitor platform is paused until either clamp is removed.
+- Docking handshake: station and ship clamps lock the visitor platform at Stellar Orbit.
+- Station cargo port is automatically installed on station creation, so the hub-less station can receive its first building materials.
+- Ship cargo port sends items through genuine Space Age cargo pods to the station surface.
 
 ## How Plasma Power works
 
@@ -193,8 +197,8 @@ https://github.com/skallistey-factorio/Stellar-Energy
 
 ## Project scope
 
-The current implementation includes the completed **Plasma Power** system and the first deployable **Stellar Power** station prototype.
+The current implementation includes the completed **Plasma Power** system and the deployable **Stellar Power** station prototype with a working cargo-delivery path.
 
 The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. When a platform stops at Stellar Orbit, the mod explicitly sets its `LuaSpacePlatform.hidden` flag and its force's surface visibility to visible, so its automatically-created platform surface is available in remote view. Existing parked platforms are refreshed when the mod configuration changes. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
 
-The station can now be deployed as a separate hub-less platform. Physical docking, cloning a visiting ship's layout onto the station surface, shared construction-material access, undocking, stellar-light collection, beam transmission and planetary plasma conversion are **not implemented yet**.
+The station is a separate hub-less platform. Its initial cargo port is created automatically. A visiting ship can transfer materials through the ship cargo port and genuine Space Age cargo pods. Physical cloning of the ship layout, reserved-footprint enforcement, construction on the cloned layout, reverse synchronization on undocking, stellar-light collection, beam transmission and planetary plasma conversion remain **in development**.
