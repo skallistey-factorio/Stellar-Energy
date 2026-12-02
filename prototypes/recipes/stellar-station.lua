@@ -5,7 +5,7 @@ data:extend({
   {
     type = "recipe",
     name = "stellar-station-construction-kit",
-    category = "crafting",
+    categories = {"crafting"},
     enabled = false,
     energy_required = 60,
     ingredients = {
