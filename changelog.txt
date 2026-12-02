@@ -3,6 +3,24 @@ Version: 0.2.2
 Date: 2026-12-02
 
   Features:
+    - [ru] Добавлены временные узлы стыковки станции и корабля. При наличии обоих узлов на платформах, остановившихся на Stellar Orbit, мод обнаруживает пару и приостанавливает корабль.
+    - [ru] Удаление любого из двух узлов разрывает стыковку и возвращает корабль в исходное состояние движения. Если корабль был приостановлен вручную до стыковки, это состояние сохраняется.
+    - [en] Added temporary station and ship docking clamps. When both clamps are present on platforms stopped at Stellar Orbit, the mod detects the pair and pauses the ship.
+    - [en] Mining either clamp releases the docking pair. A ship that was already manually paused before docking remains paused.
+
+  Changes:
+    - [ru] Добавлены отдельные рецепты узлов стыковки для тестирования. Графика временно использует спрайт стального сундука из базовой игры.
+    - [en] Added separate docking-clamp recipes for testing. The current clamp artwork is a temporary vanilla steel-chest placeholder.
+
+  Notes:
+    - [ru] Это только проверка обнаружения пары и блокировки платформы. Зарезервированная площадка, запрет перестройки, перенос конструкции на станцию и синхронизация при расстыковке пока не реализованы.
+    - [en] This milestone only tests pair detection and platform pausing. Reserved-footprint enforcement, construction locking, ship-layout transfer and undocking synchronization are not implemented yet.
+
+---------------------------------------------------------------------------------------------------
+Version: 0.2.2
+Date: 2026-12-02
+
+  Features:
     - [ru] Добавлен комплект строительства постоянной станции. Рецепт открывается с технологией космических платформ и требует платформенный стартовый комплект, 100 процессоров, 100 структур низкой плотности и 100 ракетного топлива (материалы классического спутника).
     - [ru] Доставка комплекта в хаб обычной платформы на stellar-orbit создаёт отдельную платформу Stellar Station.
     - [ru] Хаб станции уничтожается скриптом после применения стартового комплекта; сама платформа остаётся приостановленной, самостоятельной и видимой в удалённом просмотре.
