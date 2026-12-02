@@ -172,6 +172,6 @@ https://github.com/skallistey-factorio/Stellar-Energy
 
 The current implementation includes the completed **Plasma Power** system and the first infrastructure test for **Stellar Power**.
 
-The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
+The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
 
 The permanent star station, hub-less station construction, physical docking and platform merging, stellar-light collection, concentrated-beam transmission and planetary plasma conversion are **not implemented yet**.
