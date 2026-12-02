@@ -1,4 +1,23 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.2
+Date: 2026-12-02
+
+  Features:
+    - [ru] Платформы Space Age, остановившиеся на stellar-orbit, явно отображаются в списке поверхностей удалённого просмотра карты.
+    - [ru] Добавлена обработка уже припаркованных платформ при обновлении конфигурации мода: их поверхности также становятся видимыми.
+    - [en] Space Age platforms stopped at stellar-orbit are explicitly exposed in the remote-view surface list.
+    - [en] Added a refresh for platforms already parked at Stellar Orbit when the mod configuration is updated.
+
+  Changes:
+    - [ru] Используется собственная поверхность каждой LuaSpacePlatform. Новая планета или отдельная поверхность для stellar-orbit не создаётся.
+    - [en] The implementation uses each LuaSpacePlatform's own surface. No planet prototype or separate stellar-orbit surface is created.
+
+  Notes:
+    - [ru] Постоянная платформа без хаба, координатные стыковочные порты, перенос конструкции корабля на поверхность станции и обратная расстыковка остаются следующими этапами.
+    - [en] The hub-less permanent platform, coordinate-based docking ports, ship-layout cloning onto the station surface and reverse undocking remain future stages.
+
+---------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------
 Version: 0.2.1
 Date: 2026-12-02
 

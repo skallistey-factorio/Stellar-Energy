@@ -1,8 +1,8 @@
-# Stellar Energy 0.2.1
+# Stellar Energy 0.2.2
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-Version **0.2.1** adds the first Stellar Power infrastructure prototype: a test destination in orbit close to the central star, reachable by standard Space Age platforms. The permanent station, physical platform docking/merging, stellar-light collection and beam transmission are not implemented yet.
+Version **0.2.2** continues the first Stellar Power infrastructure prototype. Standard Space Age platforms can travel to the test destination close to the central star, and platforms stopped there are explicitly exposed in the remote-view surface list. The permanent station and physical platform docking/merging are not implemented yet.
 
 Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
 
@@ -18,6 +18,7 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 - English and Russian localization.
 - Centralized gameplay balance configuration in `config/balance.lua`.
 - Initial Stellar Power prototype: a platform-only star-orbit destination connected to Nauvis.
+- Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
 
 ## How Plasma Power works
 
@@ -172,6 +173,6 @@ https://github.com/skallistey-factorio/Stellar-Energy
 
 The current implementation includes the completed **Plasma Power** system and the first infrastructure test for **Stellar Power**.
 
-The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
+The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. When a platform stops at Stellar Orbit, the mod explicitly sets its `LuaSpacePlatform.hidden` flag and its force's surface visibility to visible, so its automatically-created platform surface is available in remote view. Existing parked platforms are refreshed when the mod configuration changes. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
 
-The permanent star station, hub-less station construction, physical docking and platform merging, stellar-light collection, concentrated-beam transmission and planetary plasma conversion are **not implemented yet**.
+The permanent star station, hub-less station construction, coordinate-based docking ports, physical platform merging through surface cloning, stellar-light collection, concentrated-beam transmission and planetary plasma conversion are **not implemented yet**.

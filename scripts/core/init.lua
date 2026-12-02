@@ -2,6 +2,7 @@ local diagnostics = require("scripts.plasma.diagnostics")
 local hard_mode = require("scripts.plasma.hard_mode")
 local plasma_gui = require("scripts.gui.plasma_gui")
 local reactor_visuals = require("scripts.reactor.visuals")
+local platform_visibility = require("scripts.stellar.platform_visibility")
 
 -- Event handlers and remote interfaces must be registered while control.lua
 -- is loaded. on_init does not run when an existing save is loaded.
@@ -9,6 +10,7 @@ diagnostics.register()
 hard_mode.register()
 plasma_gui.register()
 reactor_visuals.register()
+platform_visibility.register()
 
 -- Keep Stellar Orbit available in existing saves where the standard
 -- space-platform technology was researched before Stellar Energy added its
@@ -36,10 +38,12 @@ script.on_init(function()
   initialize_storage()
   reactor_visuals.rebuild()
   unlock_stellar_orbit_for_researched_forces()
+  platform_visibility.refresh_all()
 end)
 
 script.on_configuration_changed(function()
   initialize_storage()
   reactor_visuals.rebuild()
   unlock_stellar_orbit_for_researched_forces()
+  platform_visibility.refresh_all()
 end)
