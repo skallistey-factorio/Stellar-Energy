@@ -20,8 +20,8 @@ The visitor and station remain separate `LuaSpacePlatform` objects with separate
 
 1. Craft `Station docking clamp` and place it on Stellar Station. Its cargo port is installed automatically when the station is created.
 2. On an ordinary ship, craft and place `Ship docking clamp` and `Ship cargo port`.
-3. Bring the ship to Stellar Orbit and make it wait at the stop.
-4. Place construction materials into the ship cargo port. Once both clamps are present, the mod pauses and hides the ship platform.
+3. Put the construction materials into the ship cargo port **before the ship arrives**. Once both clamps are present and the ship reaches Stellar Orbit, the mod pauses and hides the ship platform.
+4. Bring the loaded ship to Stellar Orbit and make it wait at the stop.
 5. The mod launches one cargo pod per scan cycle from the ship hub. The pod lands beside the station cargo port and its contents are moved into that port.
 6. Open the station cargo port and take materials to build. If the port is full, the remaining cargo is left in the pod's landing container.
 7. Mine either clamp to release the ship. A ship that was already manually paused before docking remains paused.
