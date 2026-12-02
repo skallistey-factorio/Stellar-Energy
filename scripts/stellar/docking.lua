@@ -220,7 +220,7 @@ local function try_dock(force)
 
   local was_paused = ship.paused
   local was_hidden = ship.hidden
-  local surface_was_hidden = force.is_surface_hidden(ship.surface)
+  local surface_was_hidden = force.get_surface_hidden(ship.surface)
   ship.paused = true
   ship.hidden = true
   force.set_surface_hidden(ship.surface, true)
