@@ -4,6 +4,7 @@ local plasma_gui = require("scripts.gui.plasma_gui")
 local reactor_visuals = require("scripts.reactor.visuals")
 local platform_visibility = require("scripts.stellar.platform_visibility")
 local station_builder = require("scripts.stellar.station_builder")
+local docking = require("scripts.stellar.docking")
 
 -- Event handlers and remote interfaces must be registered while control.lua
 -- is loaded. on_init does not run when an existing save is loaded.
@@ -13,6 +14,7 @@ plasma_gui.register()
 reactor_visuals.register()
 platform_visibility.register()
 station_builder.register()
+docking.register()
 
 -- Keep Stellar Orbit available in existing saves where the standard
 -- space-platform technology was researched before Stellar Energy added its
@@ -42,7 +44,9 @@ local function initialize_storage()
     storage.stellar_energy_reactor_visuals or {}
   storage.stellar_energy_hard_mode = storage.stellar_energy_hard_mode or {}
   storage.stellar_energy_station = storage.stellar_energy_station or {}
+  storage.stellar_energy_docking = storage.stellar_energy_docking or {}
   hard_mode.rebuild()
+  docking.refresh_all()
 end
 
 script.on_init(function()
