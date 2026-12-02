@@ -4,10 +4,11 @@
 -- ============================================================
 --
 -- A normal platform delivers one Stellar Station Construction Kit to
--- Stellar Orbit. The mod then creates a second, independent Space Age
--- platform at the same location, applies its starter pack and destroys
--- its hub through the script API. Script-destroying the hub does not
--- delete the platform, so the new platform remains as a permanent station.
+-- Stellar Orbit. The mod creates a second, independent Space Age platform
+-- using Nauvis as the required creation planet, then moves its parked
+-- location to Stellar Orbit through LuaSpacePlatform.space_location.
+-- It applies the starter pack and destroys its hub through the script API.
+-- Script-destroying the hub does not delete the platform.
 --
 -- This is deliberately only the station-creation milestone. Ship docking,
 -- surface cloning and construction-material transfer are separate stages.
@@ -65,14 +66,29 @@ local function find_station(force)
 end
 
 local function create_permanent_station(force)
+  -- LuaForce.create_space_platform requires its "planet" argument to be
+  -- an actual planet. Stellar Orbit is intentionally a space-location, not
+  -- a planet, so create the platform on Nauvis and then set its parked
+  -- location to Stellar Orbit (LuaSpacePlatform.space_location is writable).
   local station = force.create_space_platform{
     name = STATION_NAME,
-    planet = ORBIT_NAME,
+    planet = "nauvis",
     starter_pack = STARTER_PACK_NAME
   }
 
   if not station or not station.valid then
     return nil, "create_space_platform_failed"
+  end
+
+  local location_ok, location_error = pcall(function()
+    station.space_location = ORBIT_NAME
+  end)
+
+  if not location_ok then
+    station.destroy()
+    log("Stellar Energy: failed to move the new station to Stellar Orbit: "
+      .. tostring(location_error))
+    return nil, "stellar_orbit_assignment_failed"
   end
 
   local hub = station.apply_starter_pack(true) or station.hub
