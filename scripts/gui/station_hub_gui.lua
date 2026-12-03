@@ -1,0 +1,642 @@
+-- STELLAR ENERGY - CUSTOM STELLAR STATION HUB GUI
+-- Replaces only the GUI of stellar-station-core-hub.
+-- Ordinary Space Age platform hubs keep the native Factorio GUI.
+
+local M = {}
+
+local CORE_NAME = "stellar-station-core-hub"
+local FRAME_NAME = "stellar-energy-station-hub-gui"
+local PLAYER_INVENTORY = defines.inventory.character_main
+local HUB_INVENTORY = defines.inventory.hub_main
+local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
+local PROVIDER_POINT = defines.logistic_member_index.space_platform_hub_provider
+local REQUEST_SLOTS_PER_SECTION = 40
+
+local function valid(object)
+  return object and object.valid
+end
+
+local function get_state(player_index)
+  return storage.stellar_energy_station_gui
+    and storage.stellar_energy_station_gui[player_index]
+end
+
+local function get_hub(player_index)
+  local state = get_state(player_index)
+  local hub = state and state.hub
+  if valid(hub) then return hub end
+  return nil
+end
+
+local function get_platform(hub)
+  local surface = valid(hub) and hub.surface
+  return valid(surface) and surface.platform or nil
+end
+
+local function destroy_frame(player)
+  local frame = player.gui.screen[FRAME_NAME]
+  if valid(frame) then frame.destroy() end
+end
+
+local function add_label(parent, name, caption, style)
+  return parent.add{
+    type = "label",
+    name = name,
+    caption = caption,
+    style = style or "caption_label"
+  }
+end
+
+local function add_checkbox(parent, name, caption, checked, action)
+  local element = parent.add{
+    type = "checkbox",
+    name = name,
+    caption = caption,
+    state = checked == true
+  }
+  element.tags = {se_action = action}
+  return element
+end
+
+local function get_requester(hub)
+  if not valid(hub) then return nil end
+  local ok, point = pcall(function()
+    return hub.get_logistic_point(REQUESTER_POINT)
+  end)
+  if ok and valid(point) then return point end
+  return nil
+end
+
+local function get_provider(hub)
+  if not valid(hub) then return nil end
+  local ok, point = pcall(function()
+    return hub.get_logistic_point(PROVIDER_POINT)
+  end)
+  if ok and valid(point) then return point end
+  return nil
+end
+
+local function get_sections(hub)
+  local point = get_requester(hub)
+  if not valid(point) then return {} end
+  local result = {}
+  for _, section in pairs(point.sections) do
+    if valid(section) and section.is_manual then
+      result[#result + 1] = section
+    end
+  end
+  return result
+end
+
+local function item_name_from_filter(filter)
+  local value = filter and filter.value
+  if type(value) == "table" and value.type == "item" then
+    return value.name
+  end
+  if type(value) == "string" then return value end
+  return nil
+end
+
+local function build_request_section(parent, section)
+  local scroll = parent.add{
+    type = "scroll-pane",
+    name = "se_station_request_scroll_" .. section.index,
+    direction = "vertical"
+  }
+  scroll.style.maximal_height = 360
+  scroll.style.minimal_width = 430
+
+  local grid = scroll.add{
+    type = "table",
+    name = "se_station_request_grid_" .. section.index,
+    column_count = 3
+  }
+  grid.style.horizontal_spacing = 8
+  grid.style.vertical_spacing = 3
+
+  add_label(grid, "se_request_item_header_" .. section.index, {"stellar-energy.station-gui-item"})
+  add_label(grid, "se_request_amount_header_" .. section.index, {"stellar-energy.station-gui-amount"})
+  add_label(grid, "se_request_minimum_header_" .. section.index, {"stellar-energy.station-gui-minimum-delivery"})
+
+  for slot_index = 1, REQUEST_SLOTS_PER_SECTION do
+    local filter = section.get_slot(slot_index)
+    local item_name = item_name_from_filter(filter)
+    local amount = filter and filter.min or 0
+    local minimum_delivery = filter and filter.minimum_delivery_count or 0
+
+    local selector = grid.add{
+      type = "choose-elem-button",
+      name = "se_station_request_item_" .. section.index .. "_" .. slot_index,
+      elem_type = "item",
+      item = item_name,
+      tags = {
+        se_action = "request-item",
+        section_index = section.index,
+        slot_index = slot_index
+      }
+    }
+    selector.style.width = 40
+    selector.style.height = 40
+
+    local amount_input = grid.add{
+      type = "textfield",
+      name = "se_station_request_amount_" .. section.index .. "_" .. slot_index,
+      text = tostring(amount or 0),
+      numeric = true,
+      allow_decimal = false,
+      tags = {
+        se_action = "request-amount",
+        section_index = section.index,
+        slot_index = slot_index
+      }
+    }
+    amount_input.style.width = 72
+
+    local minimum_input = grid.add{
+      type = "textfield",
+      name = "se_station_request_minimum_" .. section.index .. "_" .. slot_index,
+      text = tostring(minimum_delivery or 0),
+      numeric = true,
+      allow_decimal = false,
+      tags = {
+        se_action = "request-minimum",
+        section_index = section.index,
+        slot_index = slot_index
+      }
+    }
+    minimum_input.style.width = 72
+  end
+end
+
+local function build_requests(parent, hub)
+  local section_frame = parent.add{
+    type = "frame",
+    name = "se_station_requests_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-requests"},
+    style = "inside_shallow_frame"
+  }
+  section_frame.style.padding = 8
+
+  local point = get_requester(hub)
+  local sections = get_sections(hub)
+  if not valid(point) then
+    add_label(section_frame, "se_station_requests_unavailable",
+      {"stellar-energy.station-gui-requests-unavailable"})
+    return
+  end
+
+  local toolbar = section_frame.add{type = "flow", direction = "horizontal"}
+  local add_button = toolbar.add{
+    type = "button",
+    name = "se_station_add_request_section",
+    caption = {"stellar-energy.station-gui-add-section"},
+    tags = {se_action = "add-section"}
+  }
+
+  if #sections == 0 then
+    add_label(section_frame, "se_station_no_request_sections",
+      {"stellar-energy.station-gui-no-sections"})
+    return
+  end
+
+  local tabs = section_frame.add{
+    type = "tabbed-pane",
+    name = "se_station_request_tabs"
+  }
+
+  for _, section in ipairs(sections) do
+    local tab = tabs.add{
+      type = "tab",
+      caption = section.group ~= "" and section.group
+        or {"stellar-energy.station-gui-section", section.index}
+    }
+    local content = section_frame.add{
+      type = "flow",
+      name = "se_station_request_section_" .. section.index,
+      direction = "vertical"
+    }
+    local section_toolbar = content.add{type = "flow", direction = "horizontal"}
+    local remove_button = section_toolbar.add{
+      type = "button",
+      name = "se_station_remove_section_" .. section.index,
+      caption = {"stellar-energy.station-gui-remove-section"},
+      tags = {se_action = "remove-section", section_index = section.index}
+    }
+    tabs.add_tab(tab, content)
+    build_request_section(content, section)
+  end
+end
+
+local function build_circuit(parent, hub)
+  local frame = parent.add{
+    type = "frame",
+    name = "se_station_circuit_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-circuit"},
+    style = "inside_shallow_frame"
+  }
+  frame.style.padding = 8
+
+  local ok, behavior = pcall(function()
+    return hub.get_or_create_control_behavior()
+  end)
+  if not ok or not valid(behavior) then
+    add_label(frame, "se_station_circuit_unavailable",
+      {"stellar-energy.station-gui-circuit-unavailable"})
+    return
+  end
+
+  -- These three signals describe travel/connection state. The permanent
+  -- station has no route, so they are intentionally disabled and not exposed.
+  pcall(function()
+    behavior.read_moving_from = false
+    behavior.read_moving_to = false
+    behavior.read_speed = false
+  end)
+
+  local input = behavior.input_networks or {red = true, green = true}
+  local output = behavior.output_networks or {red = true, green = true}
+
+  add_label(frame, "se_station_circuit_input_title",
+    {"stellar-energy.station-gui-circuit-input"}, "bold_label")
+  local input_flow = frame.add{type = "flow", direction = "horizontal"}
+  add_checkbox(input_flow, "se_station_input_red",
+    {"stellar-energy.station-gui-red-wire"}, input.red, "input-red")
+  add_checkbox(input_flow, "se_station_input_green",
+    {"stellar-energy.station-gui-green-wire"}, input.green, "input-green")
+
+  add_label(frame, "se_station_circuit_output_title",
+    {"stellar-energy.station-gui-circuit-output"}, "bold_label")
+  local output_flow = frame.add{type = "flow", direction = "horizontal"}
+  add_checkbox(output_flow, "se_station_output_red",
+    {"stellar-energy.station-gui-red-wire"}, output.red, "output-red")
+  add_checkbox(output_flow, "se_station_output_green",
+    {"stellar-energy.station-gui-green-wire"}, output.green, "output-green")
+
+  add_label(frame, "se_station_circuit_signals_title",
+    {"stellar-energy.station-gui-signals"}, "bold_label")
+  add_checkbox(frame, "se_station_read_contents",
+    {"stellar-energy.station-gui-read-contents"}, behavior.read_contents, "read-contents")
+  add_checkbox(frame, "se_station_read_empty_slots",
+    {"stellar-energy.station-gui-read-empty-slots"}, behavior.read_empty_slots, "read-empty-slots")
+  add_checkbox(frame, "se_station_set_requests",
+    {"stellar-energy.station-gui-set-requests"}, behavior.set_requests, "set-requests")
+  add_checkbox(frame, "se_station_send_to_platform",
+    {"stellar-energy.station-gui-send-to-platform"}, behavior.send_to_platform, "send-to-platform")
+  add_checkbox(frame, "se_station_read_damage",
+    {"stellar-energy.station-gui-read-damage"}, behavior.read_damage_taken, "read-damage")
+
+  local signal_flow = frame.add{type = "flow", direction = "horizontal"}
+  add_label(signal_flow, "se_station_empty_slots_signal_label",
+    {"stellar-energy.station-gui-empty-slots-signal"})
+  local empty_signal = signal_flow.add{
+    type = "choose-elem-button",
+    name = "se_station_empty_slots_signal",
+    elem_type = "signal",
+    signal = behavior.empty_slots_signal,
+    tags = {se_action = "empty-slots-signal"}
+  }
+
+  local damage_flow = frame.add{type = "flow", direction = "horizontal"}
+  add_label(damage_flow, "se_station_damage_signal_label",
+    {"stellar-energy.station-gui-damage-signal"})
+  local damage_signal = damage_flow.add{
+    type = "choose-elem-button",
+    name = "se_station_damage_signal",
+    elem_type = "signal",
+    signal = behavior.damage_taken_signal,
+    tags = {se_action = "damage-signal"}
+  }
+end
+
+local function build_station_options(parent, hub, platform)
+  local frame = parent.add{
+    type = "frame",
+    name = "se_station_options_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-options"},
+    style = "inside_shallow_frame"
+  }
+  frame.style.padding = 8
+
+  add_checkbox(frame, "se_station_request_construction",
+    {"stellar-energy.station-gui-request-construction"},
+    hub.request_missing_construction_materials, "request-construction")
+  add_checkbox(frame, "se_station_provide_other_platforms",
+    {"stellar-energy.station-gui-provide-other-platforms"},
+    hub.providing_to_other_platforms, "provide-other-platforms")
+
+  local provider = get_provider(hub)
+  if valid(provider) then
+    add_checkbox(frame, "se_station_provider_enabled",
+      {"stellar-energy.station-gui-provider-enabled"},
+      provider.enabled, "provider-enabled")
+  end
+
+  if valid(platform) then
+    add_label(frame, "se_station_platform_name",
+      {"stellar-energy.station-gui-platform-name", platform.name})
+    add_label(frame, "se_station_platform_status",
+      {"stellar-energy.station-gui-platform-status", tostring(platform.state)})
+  end
+end
+
+local function draw(player, hub)
+  destroy_frame(player)
+
+  local frame = player.gui.screen.add{
+    type = "frame",
+    name = FRAME_NAME,
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-title"},
+    style = "entity_frame"
+  }
+  frame.auto_center = true
+  frame.style.minimal_width = 980
+  frame.style.maximal_height = 760
+
+  local titlebar = frame.add{type = "flow", direction = "horizontal"}
+  titlebar.drag_target = frame
+  titlebar.add{
+    type = "label",
+    caption = {"stellar-energy.station-gui-title"},
+    style = "frame_title"
+  }.ignored_by_interaction = true
+  titlebar.add{type = "empty-widget"}.style.horizontally_stretchable = true
+  titlebar.add{
+    type = "sprite-button",
+    name = "se_station_gui_close",
+    sprite = "utility/close",
+    style = "frame_action_button",
+    tags = {se_action = "close"}
+  }
+
+  local content = frame.add{type = "flow", direction = "horizontal"}
+  content.style.horizontal_spacing = 12
+
+  local left = content.add{type = "flow", direction = "vertical"}
+  left.style.width = 300
+
+  local player_frame = left.add{
+    type = "frame",
+    name = "se_station_player_inventory_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-player-inventory"},
+    style = "inside_shallow_frame"
+  }
+  local player_inventory = player.get_inventory(PLAYER_INVENTORY)
+  if valid(player_inventory) then
+    local player_widget = player_frame.add{
+      type = "inventory",
+      name = "se_station_player_inventory",
+      slots_per_row = 10
+    }
+    player_widget.inventory = player_inventory
+  else
+    add_label(player_frame, "se_station_player_inventory_unavailable",
+      {"stellar-energy.station-gui-player-inventory-unavailable"})
+  end
+
+  build_station_options(left, hub, get_platform(hub))
+
+  local right = content.add{type = "flow", direction = "vertical"}
+  right.style.width = 650
+
+  local hub_frame = right.add{
+    type = "frame",
+    name = "se_station_hub_inventory_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-station-inventory"},
+    style = "inside_shallow_frame"
+  }
+  local hub_inventory = hub.get_inventory(HUB_INVENTORY)
+  if valid(hub_inventory) then
+    local hub_widget = hub_frame.add{
+      type = "inventory",
+      name = "se_station_hub_inventory",
+      slots_per_row = 10
+    }
+    hub_widget.inventory = hub_inventory
+  end
+
+  build_requests(right, hub)
+  build_circuit(right, hub)
+
+  return frame
+end
+
+local function find_section(hub, section_index)
+  local point = get_requester(hub)
+  if not valid(point) then return nil end
+  return point.get_section(section_index)
+end
+
+local function update_request_slot(hub, element, event)
+  local tags = element.tags
+  local section = find_section(hub, tags.section_index)
+  if not valid(section) or not section.is_manual then return end
+
+  local slot_index = tags.slot_index
+  local current = section.get_slot(slot_index) or {}
+  local item_name = item_name_from_filter(current)
+  local amount = current.min or 0
+  local minimum_delivery = current.minimum_delivery_count or 0
+
+  if tags.se_action == "request-item" then
+    local selected = element.elem_value
+    if not selected then
+      section.clear_slot(slot_index)
+      return
+    end
+    item_name = selected.name or selected
+  elseif tags.se_action == "request-amount" then
+    amount = math.max(0, math.floor(tonumber(element.text) or 0))
+  elseif tags.se_action == "request-minimum" then
+    minimum_delivery = math.max(0, math.floor(tonumber(element.text) or 0))
+  end
+
+  if not item_name then
+    if tags.se_action ~= "request-item" then return end
+    section.clear_slot(slot_index)
+    return
+  end
+
+  section.set_slot(slot_index, {
+    value = {type = "item", name = item_name},
+    min = amount,
+    minimum_delivery_count = minimum_delivery
+  })
+end
+
+local function update_network_selection(behavior, direction, color, checked)
+  local property = direction == "input" and "input_networks" or "output_networks"
+  local selection = behavior[property] or {red = true, green = true}
+  selection[color] = checked
+  behavior[property] = selection
+end
+
+local function handle_checkbox(event)
+  local element = event.element
+  if not valid(element) then return end
+  local action = element.tags and element.tags.se_action
+  if not action then return end
+
+  local hub = get_hub(event.player_index)
+  if not valid(hub) then return end
+  local checked = element.state == true
+
+  if action == "request-construction" then
+    hub.request_missing_construction_materials = checked
+  elseif action == "provide-other-platforms" then
+    hub.providing_to_other_platforms = checked
+  elseif action == "provider-enabled" then
+    local provider = get_provider(hub)
+    if valid(provider) then provider.enabled = checked end
+  else
+    local behavior = hub.get_or_create_control_behavior()
+    if not valid(behavior) then return end
+
+    if action == "input-red" then
+      update_network_selection(behavior, "input", "red", checked)
+    elseif action == "input-green" then
+      update_network_selection(behavior, "input", "green", checked)
+    elseif action == "output-red" then
+      update_network_selection(behavior, "output", "red", checked)
+    elseif action == "output-green" then
+      update_network_selection(behavior, "output", "green", checked)
+    elseif action == "read-contents" then
+      behavior.read_contents = checked
+    elseif action == "read-empty-slots" then
+      behavior.read_empty_slots = checked
+    elseif action == "set-requests" then
+      behavior.set_requests = checked
+    elseif action == "send-to-platform" then
+      behavior.send_to_platform = checked
+    elseif action == "read-damage" then
+      behavior.read_damage_taken = checked
+    end
+  end
+end
+
+local function handle_element_changed(event)
+  local element = event.element
+  if not valid(element) then return end
+  local action = element.tags and element.tags.se_action
+  local hub = get_hub(event.player_index)
+  if not valid(hub) then return end
+
+  if action == "request-item" or action == "request-amount" or action == "request-minimum" then
+    update_request_slot(hub, element, event)
+    return
+  end
+
+  local behavior = hub.get_or_create_control_behavior()
+  if not valid(behavior) then return end
+  if action == "empty-slots-signal" then
+    behavior.empty_slots_signal = element.elem_value
+  elseif action == "damage-signal" then
+    behavior.damage_taken_signal = element.elem_value
+  end
+end
+
+local function handle_text_changed(event)
+  local element = event.element
+  if not valid(element) then return end
+  local action = element.tags and element.tags.se_action
+  if action ~= "request-amount" and action ~= "request-minimum" then return end
+  local hub = get_hub(event.player_index)
+  if valid(hub) then update_request_slot(hub, element, event) end
+end
+
+function M.matches(entity)
+  return valid(entity) and entity.name == CORE_NAME
+end
+
+function M.open(player, hub)
+  if not (valid(player) and M.matches(hub)) then return nil end
+
+  storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
+  storage.stellar_energy_station_gui[player.index] = {hub = hub}
+
+  -- Close the native hub window before assigning the custom one.
+  player.opened = nil
+
+  local frame = draw(player, hub)
+  if valid(frame) then player.opened = frame end
+  return frame
+end
+
+function M.handle_opened(event)
+  local player = game.get_player(event.player_index)
+  if not valid(player) then return false end
+
+  if event.element and valid(event.element) and event.element.name == FRAME_NAME then
+    return true
+  end
+
+  if not M.matches(event.entity) then return false end
+  M.open(player, event.entity)
+  return true
+end
+
+function M.on_gui_closed(event)
+  local element = event.element
+  if not (valid(element) and element.name == FRAME_NAME) then return false end
+
+  local player = game.get_player(event.player_index)
+  if valid(player) then destroy_frame(player) end
+  if storage.stellar_energy_station_gui then
+    storage.stellar_energy_station_gui[event.player_index] = nil
+  end
+  return true
+end
+
+function M.on_gui_click(event)
+  local element = event.element
+  if not valid(element) then return false end
+  local action = element.tags and element.tags.se_action
+  if not action then return false end
+
+  local player = game.get_player(event.player_index)
+  local hub = get_hub(event.player_index)
+  if action == "close" then
+    if valid(player) then
+      player.opened = nil
+      destroy_frame(player)
+    end
+    if storage.stellar_energy_station_gui then
+      storage.stellar_energy_station_gui[event.player_index] = nil
+    end
+    return true
+  end
+
+  if not valid(hub) then return true end
+  local point = get_requester(hub)
+
+  if action == "add-section" then
+    if valid(point) then
+      point.add_section()
+      M.open(player, hub)
+    end
+    return true
+  elseif action == "remove-section" then
+    if valid(point) then
+      point.remove_section(element.tags.section_index)
+      M.open(player, hub)
+    end
+    return true
+  end
+
+  return false
+end
+
+function M.register()
+  storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
+
+  script.on_event(defines.events.on_gui_checked_state_changed, handle_checkbox)
+  script.on_event(defines.events.on_gui_elem_changed, handle_element_changed)
+  script.on_event(defines.events.on_gui_text_changed, handle_text_changed)
+end
+
+return M
