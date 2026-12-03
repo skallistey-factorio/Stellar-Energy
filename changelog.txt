@@ -3,6 +3,24 @@ Version: 0.2.2
 Date: 2026-12-03
 
   Features:
+    - [ru] Добавлено собственное GUI ядра Stellar Station на основе стандартного окна космического хаба.
+    - [ru] В интерфейсе доступны инвентари игрока и станции, слоты выгрузки, логистические группы и запросы, источник импорта, минимальный размер доставки, настройки станции и параметры логической сети.
+    - [ru] Убраны расписание/маршруты, а также параметры логической сети «Считать движение от/до» и «Считать скорость». Эти три сигнала принудительно отключаются для ядра.
+    - [ru] Обычные хабы стандартных космических платформ продолжают открывать оригинальное GUI Factorio.
+    - [en] Added a custom Stellar Station Core GUI based on the standard Space Platform Hub window.
+    - [en] The interface includes player and station inventories, orbital drop slots, logistic request sections, import source, minimum delivery amount, station options and circuit network controls.
+    - [en] Route scheduling and the circuit options "Read moving from/to" and "Read speed" are omitted. These three travel-state outputs are forced off for the Station Core.
+    - [en] Ordinary Space Platform Hubs continue to use the original Factorio GUI.
+
+  Notes:
+    - [ru] Требуется проверить в игре редактирование запросов, импорт с выбранной планеты, перемещение предметов между инвентарями, слоты выгрузки и все переключатели логической сети.
+    - [en] In-game testing is required for request editing, selected import sources, inventory transfers, orbital drop slots and all circuit network toggles.
+
+---------------------------------------------------------------------------------------------------
+Version: 0.2.2
+Date: 2026-12-03
+
+  Features:
     - [ru] Добавлено отдельное ядро Stellar Station на основе настоящего прототипа Space Age `space-platform-hub`. Оно наследует стандартную графику, размер 8×8, инвентарь, грузовые люки и разъём цепей ванильного хаба.
     - [ru] Установка предмета «Ядро звёздной станции» запускает автоматическую замену хаба только на отдельной Stellar Station. Обычные платформенные хабы не изменяются.
     - [ru] Перед заменой содержимое инвентаря старого хаба переносится в новое ядро; если места недостаточно, остаток выбрасывается рядом, а не удаляется.
