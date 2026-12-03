@@ -1,5 +1,27 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.2
+Date: 2026-12-03
+
+  Features:
+    - [ru] Добавлено отдельное ядро Stellar Station на основе настоящего прототипа Space Age `space-platform-hub`. Оно наследует стандартную графику, размер 8×8, инвентарь, грузовые люки и разъём цепей ванильного хаба.
+    - [ru] Установка предмета «Ядро звёздной станции» запускает автоматическую замену хаба только на отдельной Stellar Station. Обычные платформенные хабы не изменяются.
+    - [ru] Перед заменой содержимое инвентаря старого хаба переносится в новое ядро; если места недостаточно, остаток выбрасывается рядом, а не удаляется.
+    - [en] Added a dedicated Stellar Station core based on the real Space Age `space-platform-hub` prototype. It inherits the vanilla hub graphics, 8×8 footprint, inventory, cargo hatches and circuit connector.
+    - [en] Placing the Station Core item triggers automatic hub replacement only on the separate Stellar Station. Ordinary platform hubs are not modified.
+    - [en] The old hub inventory is transferred to the new core; any overflow is spilled nearby instead of being deleted.
+
+  Changes:
+    - [ru] Для установки используется небольшой временный маркер; после срабатывания скрипта он заменяется полноразмерным ядром на прежнем месте хаба.
+    - [en] Installation uses a small temporary marker; once the script runs, it is replaced by the full-size core at the original hub position.
+
+  Notes:
+    - [ru] Собственный GUI ядра пока не реализован: до следующего этапа используется стандартное окно хаба.
+    - [ru] Требуется проверить в игре приём грузовых капсул, расширение инвентаря грузовыми отсеками и работу цепных соединений на новой сущности.
+    - [en] The custom core GUI is not implemented yet; the standard hub GUI is used for now.
+    - [en] In-game testing is still required for incoming cargo pods, cargo-bay inventory expansion and circuit connections on the new entity.
+
+---------------------------------------------------------------------------------------------------
+Version: 0.2.2
 Date: 2026-12-02
 
   Features:
