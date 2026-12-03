@@ -857,15 +857,6 @@ function M.on_custom_input(event)
   open_gui(player, selected)
 end
 
-dock_ship = function(player, station_node)
-  local ok, message = perform_docking(player, station_node)
-  report_to_player(player, message)
-  if ok then
-    refresh_open_gui(player, station_node, message)
-  end
-  return ok
-end
-
 function M.on_gui_click(event)
   local element = event.element
   if not valid(element) then return false end
@@ -1284,6 +1275,15 @@ local function perform_docking(player, station_node)
 
   clear_reservation(station_node.unit_number)
   return true, {"stellar-energy.docking-gui-docked"}
+end
+
+dock_ship = function(player, station_node)
+  local ok, message = perform_docking(player, station_node)
+  report_to_player(player, message)
+  if ok then
+    refresh_open_gui(player, station_node, message)
+  end
+  return ok
 end
 
 local function cleanup_stale_nodes()
