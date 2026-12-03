@@ -518,7 +518,8 @@ local function get_ship_node_options(station_entry)
       entry.platform = get_platform(entry.entity)
       if valid(entry.platform)
         and entry.platform.force.index == station_platform.force.index
-        and entry.platform.index ~= station_platform.index then
+        and entry.platform.index ~= station_platform.index
+        and not (get_state().docks and get_state().docks[entry.platform.index]) then
         choices[#choices + 1] = {
           id = id,
           name = entry.platform.name
@@ -567,7 +568,8 @@ local function add_direction_selector(frame, entry)
     type = "drop-down",
     name = "se_docking_direction",
     items = DIRECTION_ITEMS,
-    selected_index = direction_index(entry.direction)
+    selected_index = direction_index(entry.direction),
+    enabled = entry.docked_platform_index == nil
   }
   dropdown.tags = {
     se_docking_action = "set-direction",
@@ -733,6 +735,7 @@ local function refresh_open_gui(player, entity, message)
   local direction_dropdown = frame["se_docking_direction"]
   if valid(direction_dropdown) then
     direction_dropdown.selected_index = direction_index(entry.direction)
+    direction_dropdown.enabled = entry.docked_platform_index == nil
   end
 
   if entry.kind == "station" then
