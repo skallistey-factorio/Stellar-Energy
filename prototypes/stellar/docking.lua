@@ -1,6 +1,8 @@
 -- Stellar Energy docking nodes and the Station Core.
 -- The actual Station Core is a dedicated Space Age hub prototype cloned from
--- the vanilla hub. A small placement marker is used only to trigger the swap.
+-- the vanilla hub. The existing stellar-station-core simple entity is kept as
+-- the small placement marker so existing saves can migrate without changing
+-- an entity's prototype type.
 
 local function make_node(name)
   return {
@@ -26,7 +28,7 @@ end
 local function make_core_placement()
   return {
     type = "simple-entity-with-owner",
-    name = "stellar-station-core-placement",
+    name = "stellar-station-core",
     localised_name = {"entity-name.stellar-station-core"},
     icon = "__space-age__/graphics/icons/space-platform-hub.png",
     icon_size = 64,
@@ -55,13 +57,13 @@ if not vanilla_hub then
   error("Stellar Energy: Space Age prototype 'space-platform-hub' was not found.")
 end
 
--- Keep every vanilla hub property: 8x8 footprint, graphics, inventory,
+-- Clone the complete vanilla hub: graphics, 8x8 footprint, inventory,
 -- cargo hatches, circuit connector, health, weight and surface restrictions.
--- Only the prototype name/localised name differ.
+-- The standard hub prototype itself is never modified.
 local station_core = table.deepcopy(vanilla_hub)
-station_core.name = "stellar-station-core"
-station_core.localised_name = {"entity-name.stellar-station-core"}
-station_core.order = "z[stellar-station-core]"
+station_core.name = "stellar-station-core-hub"
+station_core.localised_name = {"entity-name.stellar-station-core-hub"}
+station_core.order = "z[stellar-station-core-hub]"
 station_core.minable = nil
 
 data:extend({
