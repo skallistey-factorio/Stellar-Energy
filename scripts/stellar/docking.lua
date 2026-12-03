@@ -211,9 +211,9 @@ local function draw_reservation(surface, area, station_node, ship_node, ship_id,
     surface = surface,
     left_top = area.left_top,
     right_bottom = area.right_bottom,
-    color = {r = 1, g = 0.12, b = 0.12, a = 0.8},
-    width = 4,
-    filled = false,
+    color = {r = 1, g = 0.12, b = 0.12, a = 0.22},
+    width = 3,
+    filled = true,
     draw_on_ground = false
   }
 
