@@ -369,7 +369,7 @@ local function build_construction_header(parent, hub)
   toolbar.add{
     type = "sprite-button",
     name = "se_station_toggle_logic",
-    sprite = "utility/logistic_network",
+    sprite = "utility/logistic_network_panel_white",
     tooltip = {"stellar-energy.station-gui-circuit"},
     style = "tool_button",
     tags = {se_action = "toggle-logic"}
