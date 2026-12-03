@@ -2,6 +2,7 @@ local reactor_device = require("scripts.gui.devices.reactor")
 local heater_device = require("scripts.gui.devices.heater")
 local generator_device = require("scripts.gui.devices.generator")
 local Constants = require("scripts.gui.core.constants")
+local station_hub_gui = require("scripts.gui.station_hub_gui")
 
 local gui = {}
 
@@ -83,6 +84,10 @@ function gui.register()
   storage.stellar_energy_gui = storage.stellar_energy_gui or {}
 
   script.on_event(defines.events.on_gui_opened, function(event)
+    -- The custom station hub window replaces only the dedicated Stellar Station core.
+    -- Every ordinary space-platform hub keeps the native Factorio interface.
+    if station_hub_gui.handle_opened(event) then return end
+
     local player = game.get_player(event.player_index)
     if not (player and player.valid) then return end
 
@@ -121,6 +126,8 @@ function gui.register()
   end)
 
   script.on_event(defines.events.on_gui_closed, function(event)
+    if station_hub_gui.on_gui_closed(event) then return end
+
     local player = game.get_player(event.player_index)
     if not (player and player.valid) then return end
 
@@ -138,6 +145,8 @@ function gui.register()
   end)
 
   script.on_event(defines.events.on_gui_click, function(event)
+    if station_hub_gui.on_gui_click(event) then return end
+
     local element = event.element
     if not (element and element.valid) then return end
 
