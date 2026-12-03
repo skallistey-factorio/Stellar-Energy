@@ -487,6 +487,7 @@ local function update_request_slot(hub, element, event)
   local item_value = item_value_from_filter(current)
   local amount = current.min or 0
   local minimum_delivery = current.minimum_delivery_count or 0
+  local max_amount = current.max
   local import_from = current.import_from
 
   if tags.se_action == "request-item" then
@@ -521,6 +522,7 @@ local function update_request_slot(hub, element, event)
       comparator = item_value.comparator
     },
     min = amount,
+    max = max_amount,
     minimum_delivery_count = minimum_delivery,
     import_from = import_from
   })
