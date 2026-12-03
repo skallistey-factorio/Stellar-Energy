@@ -1,7 +1,8 @@
 -- STELLAR ENERGY - PERMANENT STELLAR ORBIT STATION
 -- The visiting platform only delivers the kit. The script creates a SEPARATE
 -- Stellar Station platform at Stellar Orbit. Its vanilla hub remains until
--- the player builds the Station Core, which then replaces the hub.
+-- the player places the Station Core marker; that marker is then replaced by
+-- a real Space Age hub entity using the dedicated stellar-station-core prototype.
 
 local M = {}
 local ORBIT_NAME = "stellar-orbit"
@@ -9,6 +10,9 @@ local STATION_NAME = "Stellar Station"
 local KIT_NAME = "stellar-station-construction-kit"
 local STARTER_PACK_NAME = "space-platform-starter-pack"
 local CORE_NAME = "stellar-station-core"
+local CORE_PLACEMENT_NAME = "stellar-station-core-placement"
+local VANILLA_HUB_NAME = "space-platform-hub"
+local CORE_ITEM_NAME = "stellar-station-core"
 local HUB_INVENTORY = defines.inventory.hub_main
 local SCAN_INTERVAL = 60
 
@@ -26,8 +30,8 @@ end
 
 local function find_station(force)
   -- Only platforms created by this kit workflow are recognized as the
-  -- permanent station. This prevents a platform renamed by the previous
-  -- experimental core-conversion logic from being mistaken for the station.
+  -- permanent station. This prevents an arriving carrier from being mistaken
+  -- for the independently created Stellar Station.
   local station_index = storage.stellar_energy_station_created[force.index]
   if not station_index then return nil end
   local station = force.platforms[station_index]
@@ -40,46 +44,185 @@ local function find_station(force)
   return nil
 end
 
-local function find_station_core(platform)
+local function is_permanent_station(platform)
+  return platform and platform.valid
+    and platform.name == STATION_NAME
+    and is_at_stellar_orbit(platform)
+    and storage.stellar_energy_station_created[platform.force.index] == platform.index
+end
+
+local function find_entity(platform, name)
   local surface = platform and platform.valid and platform.surface
   if not surface or not surface.valid then return nil end
-  local entities = surface.find_entities_filtered{name = CORE_NAME, limit = 1}
+  local entities = surface.find_entities_filtered{name = name, limit = 1}
   return entities and entities[1] or nil
 end
 
-local function finalize_station(platform, core)
-  if not platform or not platform.valid or platform.name ~= STATION_NAME or not is_at_stellar_orbit(platform) then return false end
-  if not core or not core.valid or core.name ~= CORE_NAME then return false end
-  local hub = platform.hub
-  if not hub or not hub.valid then return false end
-  local hub_position = {x = hub.position.x, y = hub.position.y}
+local function find_station_core(platform)
+  local hub = platform and platform.valid and platform.hub
+  if hub and hub.valid and hub.name == CORE_NAME then return hub end
+  return find_entity(platform, CORE_NAME)
+end
 
-  -- The vanilla hub is removed ONLY after the player builds the Station Core.
+local function find_core_placement(platform)
+  return find_entity(platform, CORE_PLACEMENT_NAME)
+end
+
+local function find_vanilla_hub(platform)
+  local hub = platform and platform.valid and platform.hub
+  if hub and hub.valid and hub.name == VANILLA_HUB_NAME then return hub end
+  return find_entity(platform, VANILLA_HUB_NAME)
+end
+
+local function move_inventory_to_temporary(hub)
+  local source = hub and hub.valid and hub.get_inventory(HUB_INVENTORY)
+  if not source or not source.valid then return nil end
+
+  local temporary = game.create_inventory(#source)
+  if not temporary or not temporary.valid then return nil end
+
+  -- Move complete LuaItemStacks, preserving quality, tags, spoilage and
+  -- special item data. If any transfer fails, put everything back.
+  for i = 1, #source do
+    if source[i].valid_for_read and not temporary[i].transfer_stack(source[i]) then
+      for j = 1, #temporary do
+        if temporary[j].valid_for_read then source[j].transfer_stack(temporary[j]) end
+      end
+      temporary.destroy()
+      return nil
+    end
+  end
+  return temporary
+end
+
+local function restore_temporary_inventory(temporary, entity, surface, position, force)
+  if not temporary or not temporary.valid then return end
+
+  local destination = entity and entity.valid and entity.get_inventory(HUB_INVENTORY)
+  if destination and destination.valid then
+    for i = 1, #temporary do
+      if temporary[i].valid_for_read then
+        local empty = destination.find_empty_stack()
+        if empty then empty.transfer_stack(temporary[i]) end
+      end
+    end
+  end
+
+  -- This is only a fallback for inventories larger than the new hub can hold.
+  -- Items are spilled rather than silently deleted.
+  if not temporary.is_empty() then
+    surface.spill_inventory{
+      position = position,
+      inventory = temporary,
+      force = force,
+      enable_looted = true
+    }
+  end
+  temporary.destroy()
+end
+
+local function return_core_item(platform, position)
+  local hub = platform and platform.valid and platform.hub
+  local inventory = hub and hub.valid and hub.get_inventory(HUB_INVENTORY)
+  local inserted = 0
+  if inventory and inventory.valid then
+    inserted = inventory.insert{name = CORE_ITEM_NAME, count = 1}
+  end
+  if inserted < 1 and platform and platform.valid then
+    platform.surface.spill_item_stack{
+      position = position,
+      stack = {name = CORE_ITEM_NAME, count = 1},
+      force = platform.force,
+      enable_looted = true
+    }
+  end
+end
+
+local function create_hub_entity(surface, name, position, direction, force)
+  local ok, entity_or_error = pcall(function()
+    return surface.create_entity{
+      name = name,
+      position = position,
+      direction = direction,
+      force = force,
+      create_build_effect_smoke = false
+    }
+  end)
+  if not ok then
+    log("Stellar Energy: failed to create " .. name .. ": " .. tostring(entity_or_error))
+    return nil
+  end
+  return entity_or_error
+end
+
+local function finalize_station(platform, placement)
+  if not is_permanent_station(platform) then return false end
+  if not placement or not placement.valid or placement.name ~= CORE_PLACEMENT_NAME then return false end
+
+  local placement_position = {x = placement.position.x, y = placement.position.y}
+  local existing_core = find_station_core(platform)
+  if existing_core then
+    placement.destroy()
+    return_core_item(platform, placement_position)
+    storage.stellar_energy_station[platform.force.index] = platform.index
+    return true
+  end
+
+  local hub = find_vanilla_hub(platform)
+  if not hub then
+    log("Stellar Energy: Station Core placement found, but the station's vanilla hub is missing.")
+    return false
+  end
+
+  local hub_position = {x = hub.position.x, y = hub.position.y}
+  local hub_direction = hub.direction
+  local surface = platform.surface
+  local temporary = move_inventory_to_temporary(hub)
+  if not temporary then
+    log("Stellar Energy: could not safely preserve the vanilla hub inventory; conversion cancelled.")
+    return false
+  end
+
+  -- The temporary inventory protects all hub contents while the vanilla hub
+  -- is replaced. Ordinary platform hubs are never processed by this function.
   hub.destroy()
   if hub.valid then
-    log("Stellar Energy: failed to remove the vanilla hub during station conversion.")
+    restore_temporary_inventory(temporary, hub, surface, hub_position, platform.force)
+    log("Stellar Energy: failed to remove the vanilla hub; conversion cancelled.")
     return false
   end
 
-  -- The player-built core takes the exact position formerly occupied by the hub.
-  if not core.teleport(hub_position) then
-    log("Stellar Energy: hub removed, but Station Core could not be moved to the hub position.")
-    game.print({"stellar-energy.station-core-move-failed"})
+  local core = create_hub_entity(surface, CORE_NAME, hub_position, hub_direction, platform.force)
+  if not core or not core.valid then
+    -- Roll back to a standard hub if creation of the dedicated prototype fails.
+    local restored_hub = create_hub_entity(surface, VANILLA_HUB_NAME, hub_position, hub_direction, platform.force)
+    restore_temporary_inventory(temporary, restored_hub, surface, hub_position, platform.force)
+    placement.destroy()
+    return_core_item(platform, placement_position)
+    game.print({"stellar-energy.station-core-create-failed"})
     return false
   end
+
+  restore_temporary_inventory(temporary, core, surface, hub_position, platform.force)
+  placement.destroy()
 
   platform.paused = true
   storage.stellar_energy_station[platform.force.index] = platform.index
   expose_station(platform)
+
+  if not platform.hub or not platform.hub.valid or platform.hub.name ~= CORE_NAME then
+    log("Stellar Energy: dedicated core was created, but LuaSpacePlatform.hub does not resolve to it.")
+  end
+
   game.print({"stellar-energy.station-finalized", platform.name}, {r = 0.35, g = 0.9, b = 1})
   return true
 end
 
 local function try_finalize_station(platform)
-  if not platform or not platform.valid or platform.name ~= STATION_NAME or not is_at_stellar_orbit(platform) then return false end
-  local core = find_station_core(platform)
-  if not core then return false end
-  return finalize_station(platform, core)
+  if not is_permanent_station(platform) then return false end
+  local placement = find_core_placement(platform)
+  if not placement then return false end
+  return finalize_station(platform, placement)
 end
 
 local function create_permanent_station(force)
@@ -107,7 +250,7 @@ local function create_permanent_station(force)
     return nil
   end
 
-  -- Preserve the vanilla hub. It is replaced only when the Station Core is built.
+  -- Preserve the vanilla hub. It is replaced only when the core marker is built.
   station.paused = true
   storage.stellar_energy_station[force.index] = station.index
   storage.stellar_energy_station_created[force.index] = station.index
@@ -144,11 +287,17 @@ function M.refresh_all()
         platform.name = "Stellar Station (legacy carrier)"
       end
     end
+
     local station = find_station(force)
     if station then
       station.paused = true
       expose_station(station)
-      try_finalize_station(station)
+      local core = find_station_core(station)
+      if core then
+        storage.stellar_energy_station[force.index] = station.index
+      else
+        try_finalize_station(station)
+      end
     end
   end
 end
@@ -156,13 +305,22 @@ end
 function M.register()
   script.on_event(defines.events.on_space_platform_built_entity, function(event)
     local entity = event.entity
-    if entity and entity.valid and entity.name == CORE_NAME then try_finalize_station(event.platform) end
+    if not entity or not entity.valid or entity.name ~= CORE_PLACEMENT_NAME then return end
+
+    if is_permanent_station(event.platform) then
+      try_finalize_station(event.platform)
+    else
+      local position = {x = entity.position.x, y = entity.position.y}
+      entity.destroy()
+      return_core_item(event.platform, position)
+    end
   end)
 
   script.on_nth_tick(SCAN_INTERVAL, function()
     for _, force in pairs(game.forces) do
       local station = find_station(force)
       if station then
+        station.paused = true
         try_finalize_station(station)
       else
         for _, platform in pairs(force.platforms) do
