@@ -1,8 +1,6 @@
 -- Stellar Energy docking nodes and the Station Core.
--- The actual Station Core is a dedicated Space Age hub prototype cloned from
--- the vanilla hub. The existing stellar-station-core simple entity is kept as
--- the small placement marker so existing saves can migrate without changing
--- an entity's prototype type.
+-- Docking nodes remain simple-entity-with-owner so existing saves do not
+-- need an entity-type migration. Their custom GUI is opened on selection.
 
 local function make_node(name)
   return {
@@ -21,6 +19,30 @@ local function make_node(name)
       width = 64,
       height = 64,
       shift = {0, 0}
+    },
+    surface_conditions = {
+      {property = "pressure", min = 0, max = 0}
+    }
+  }
+end
+
+local function make_reservation_blocker()
+  return {
+    type = "simple-entity-with-owner",
+    name = "stellar-docking-reservation-blocker",
+    flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-selectable"},
+    max_health = 1,
+    collision_box = {{-0.48, -0.48}, {0.48, 0.48}},
+    selection_box = {{0, 0}, {0, 0}},
+    collision_mask = {layers = {object = true}},
+    picture = {
+      filename = "__core__/graphics/empty.png",
+      priority = "very-low",
+      width = 1,
+      height = 1
+    },
+    surface_conditions = {
+      {property = "pressure", min = 0, max = 0}
     }
   }
 end
@@ -57,9 +79,6 @@ if not vanilla_hub then
   error("Stellar Energy: Space Age prototype 'space-platform-hub' was not found.")
 end
 
--- Clone the complete vanilla hub: graphics, 8x8 footprint, inventory,
--- cargo hatches, circuit connector, health, weight and surface restrictions.
--- The standard hub prototype itself is never modified.
 local station_core = table.deepcopy(vanilla_hub)
 station_core.name = "stellar-station-core-hub"
 station_core.localised_name = {"entity-name.stellar-station-core-hub"}
@@ -69,6 +88,7 @@ station_core.minable = nil
 data:extend({
   make_node("stellar-station-docking-clamp"),
   make_node("stellar-ship-docking-clamp"),
+  make_reservation_blocker(),
   make_core_placement(),
   station_core
 })
