@@ -600,7 +600,7 @@ local function update_request_slot(hub, element)
       comparator = selected.comparator
     },
     min = amount,
-    max = current.max,
+    max = maximum,
     minimum_delivery_count = current.minimum_delivery_count,
     import_from = current.import_from,
     request_from = current.request_from
@@ -685,6 +685,11 @@ local function adjust_request_slot(hub, event)
     amount = math.max(0, amount - step)
   else
     return
+  end
+
+  local maximum = current.max
+  if maximum and amount > maximum then
+    maximum = amount
   end
 
   section.set_slot(slot_index, {
@@ -773,9 +778,6 @@ local function handle_text_changed(event)
     return
   end
 
-  if action ~= "request-amount" and action ~= "request-minimum" then return end
-  local hub = get_hub(event.player_index)
-  if valid(hub) then update_request_slot(hub, element, event) end
 end
 
 function M.matches(entity)
