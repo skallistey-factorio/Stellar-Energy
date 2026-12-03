@@ -8,24 +8,24 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 
 ## Stellar Station prototype
 
-1. Research the standard **Space platform** technology. This unlocks Stellar Orbit and the Stellar Station Core recipe.
-2. Build an ordinary Space Age platform and send it to **Stellar Orbit**.
-3. Transfer building materials using vanilla Space Age platform-to-platform logistics. The source platform must allow providing items; on the receiving platform, request the required materials with the source set to **Platforms**.
-4. Craft and deliver one **Stellar Station Core** to the platform.
-5. In remote view, manually build the core on the platform surface.
-6. Stellar Energy detects the core, renames the platform **Stellar Station** and pauses it at Stellar Orbit.
+1. Research **Space platform** technology. This unlocks Stellar Orbit, the construction kit and the Station Core.
+2. Craft one **Permanent Stellar Station Construction Kit**. It requires one Space Platform Starter Pack, 100 processing units, 100 low-density structures and 100 rocket fuel.
+3. Build and launch an ordinary Space Age platform to **Stellar Orbit**.
+4. When the platform arrives, Stellar Energy checks its vanilla hub inventory. If it finds the construction kit, it consumes the kit and creates a separate platform named **Stellar Station** directly at Stellar Orbit.
+5. The new Stellar Station is paused and visible in remote view. Its vanilla hub is intentionally preserved. Deliver the **Stellar Station Core** to this hub using vanilla platform logistics.
+6. Build the Station Core on the Stellar Station surface, away from the vanilla hub. Only then does the script destroy the vanilla hub and move the core into the exact position it occupied.
 
-The platform keeps its original Space Age hub. This is intentional: the hub remains responsible for construction, item requests and platform logistics. Stellar Energy does not destroy or replace it.
+The visiting platform is only the carrier for the construction kit; it is not converted into Stellar Station. The separate station is created by the original scripted construction flow. Cargo ports, cargo chests and custom cargo pods are not used.
 
 ## Docking test
 
-1. Craft and place a **Station docking clamp** on Stellar Station.
+1. After the Station Core has replaced the hub, craft and place a **Station docking clamp** on Stellar Station.
 2. On an ordinary visiting platform, craft and place a **Ship docking clamp**.
 3. Bring the ship to Stellar Orbit and make it wait at the stop.
 4. When both clamps are present, Stellar Energy pauses and hides the visiting platform.
 5. Mine either clamp to release the ship. A ship that was already manually paused before docking remains paused.
 
-Item transfer is performed by vanilla Space Age platform-to-platform logistics. Physical cloning of the ship layout, reserved-footprint enforcement and reverse synchronization on undocking remain in development.
+Materials are transferred by vanilla Space Age platform-to-platform logistics while the station still has its hub. Physical cloning of the ship layout, reserved-footprint enforcement and reverse synchronization on undocking remain in development.
 
 ## Features
 
