@@ -394,8 +394,9 @@ local function direction_name(entity)
     or {"stellar-energy.docking-direction-unknown"}
 end
 
-local function destroy_gui(player)
+local function destroy_gui(player, expected_frame)
   local frame = player.gui.screen[FRAME_NAME]
+  if expected_frame and valid(frame) and frame ~= expected_frame then return end
   if valid(frame) then frame.destroy() end
   if storage.stellar_energy_docking and storage.stellar_energy_docking.gui then
     storage.stellar_energy_docking.gui[player.index] = nil
@@ -490,28 +491,33 @@ local function open_gui(player, entity, message)
     )
 
     local reservation = get_state().reservations[entity.unit_number]
-    if reservation then
-      frame.add{
-        type = "label",
-        caption = {
-          "stellar-energy.docking-gui-reserved-size",
-          reservation.width,
-          reservation.height
-        }
-      }
-      frame.add{
-        type = "label",
-        caption = {
-          "stellar-energy.docking-gui-waiting",
-          reservation.ship_node_id
-        }
-      }
-    else
-      frame.add{
-        type = "label",
-        caption = {"stellar-energy.docking-gui-no-reservation"}
-      }
-    end
+    local size_label = frame.add{
+      type = "label",
+      name = "se_docking_reserved_size",
+      caption = reservation and {
+        "stellar-energy.docking-gui-reserved-size",
+        reservation.width,
+        reservation.height
+      } or ""
+    }
+    size_label.visible = reservation ~= nil
+
+    local waiting_label = frame.add{
+      type = "label",
+      name = "se_docking_waiting",
+      caption = reservation and {
+        "stellar-energy.docking-gui-waiting",
+        reservation.ship_node_id
+      } or ""
+    }
+    waiting_label.visible = reservation ~= nil
+
+    local empty_label = frame.add{
+      type = "label",
+      name = "se_docking_no_reservation",
+      caption = {"stellar-energy.docking-gui-no-reservation"}
+    }
+    empty_label.visible = reservation == nil
   end
 
   local status = frame.add{
@@ -534,6 +540,44 @@ local function open_gui(player, entity, message)
     unit_number = entity.unit_number
   }
   player.opened = frame
+end
+
+local function refresh_open_gui(player, entity, message)
+  if not valid(player) or not valid(entity) then return end
+  local frame = player.gui.screen[FRAME_NAME]
+  if not valid(frame) then
+    open_gui(player, entity, message)
+    return
+  end
+
+  local entry = ensure_node(entity)
+  local field = frame["se_docking_target_id"]
+  if valid(field) and entry then field.text = entry.target_id or "" end
+
+  local reservation = get_state().reservations[entity.unit_number]
+  local size_label = frame["se_docking_reserved_size"]
+  local waiting_label = frame["se_docking_waiting"]
+  local empty_label = frame["se_docking_no_reservation"]
+
+  if valid(size_label) then
+    size_label.visible = reservation ~= nil
+    size_label.caption = reservation and {
+      "stellar-energy.docking-gui-reserved-size",
+      reservation.width,
+      reservation.height
+    } or ""
+  end
+  if valid(waiting_label) then
+    waiting_label.visible = reservation ~= nil
+    waiting_label.caption = reservation and {
+      "stellar-energy.docking-gui-waiting",
+      reservation.ship_node_id
+    } or ""
+  end
+  if valid(empty_label) then empty_label.visible = reservation == nil end
+
+  local status = frame["se_docking_status"]
+  if valid(status) then status.caption = message or "" end
 end
 
 local function report_to_player(player, message)
@@ -570,7 +614,7 @@ local function set_node_target(player, station_node, target_id)
   report_to_player(player, message)
   if ok then
     -- Refresh the station-node panel with the confirmed target and reserved size.
-    open_gui(player, station_node, message)
+    refresh_open_gui(player, station_node, message)
   end
   return ok
 end
@@ -597,8 +641,9 @@ function M.on_gui_click(event)
   if not valid(player) then return true end
 
   if action == "close" then
+    local frame = player.gui.screen[FRAME_NAME]
     player.opened = nil
-    destroy_gui(player)
+    destroy_gui(player, frame)
     return true
   end
 
@@ -611,7 +656,7 @@ function M.on_gui_click(event)
 
   if action == "clear-target" then
     clear_node_target(entity)
-    open_gui(player, entity, {"stellar-energy.docking-gui-zone-cleared"})
+    refresh_open_gui(player, entity, {"stellar-energy.docking-gui-zone-cleared"})
     return true
   elseif action == "set-target" and entry.kind == "station" then
     local frame = player.gui.screen[FRAME_NAME]
@@ -629,7 +674,11 @@ function M.on_gui_closed(event)
   if not valid(element) or element.name ~= FRAME_NAME then return false end
 
   local player = game.get_player(event.player_index)
-  if valid(player) then destroy_gui(player) end
+  if valid(player) then
+    local current = player.gui.screen[FRAME_NAME]
+    if valid(current) and current ~= element then return true end
+    destroy_gui(player, element)
+  end
   return true
 end
 
