@@ -7,6 +7,7 @@ local M = {}
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
 local PLAYER_INVENTORY = defines.inventory.character_main
+local PLAYER_TRASH_INVENTORY = defines.inventory.character_trash
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
@@ -423,6 +424,23 @@ local function draw(player, hub)
   else
     add_label(player_frame, "se_station_player_inventory_unavailable",
       {"stellar-energy.station-gui-player-inventory-unavailable"})
+  end
+
+  local player_trash = player.get_inventory(PLAYER_TRASH_INVENTORY)
+  if valid(player_trash) then
+    local player_trash_frame = left.add{
+      type = "frame",
+      name = "se_station_player_trash_frame",
+      direction = "vertical",
+      caption = {"stellar-energy.station-gui-player-trash"},
+      style = "inside_shallow_frame"
+    }
+    local player_trash_widget = player_trash_frame.add{
+      type = "inventory",
+      name = "se_station_player_trash_inventory",
+      slots_per_row = 10
+    }
+    player_trash_widget.inventory = player_trash
   end
 
   build_station_options(left, hub, get_platform(hub))
