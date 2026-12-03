@@ -6,8 +6,7 @@ local M = {}
 
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
-local PLAYER_INVENTORY = defines.inventory.character_main
-local PLAYER_TRASH_INVENTORY = defines.inventory.character_trash
+local CIRCUIT_FRAME_NAME = "stellar-energy-station-circuit-gui"
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
@@ -269,26 +268,16 @@ local function build_requests(parent, hub)
 end
 
 local function build_circuit(parent, hub)
-  local frame = parent.add{
-    type = "frame",
-    name = "se_station_circuit_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-circuit"},
-    style = "inside_shallow_frame"
-  }
-  frame.style.padding = 8
-
   local ok, behavior = pcall(function()
     return hub.get_or_create_control_behavior()
   end)
   if not ok or not valid(behavior) then
-    add_label(frame, "se_station_circuit_unavailable",
+    add_label(parent, "se_station_circuit_unavailable",
       {"stellar-energy.station-gui-circuit-unavailable"})
     return
   end
 
-  -- These three signals describe travel/connection state. The permanent
-  -- station has no route, so they are intentionally disabled and not exposed.
+  -- A permanent station has no route. Keep all route-related signals disabled.
   pcall(function()
     behavior.read_moving_from = false
     behavior.read_moving_to = false
@@ -298,39 +287,57 @@ local function build_circuit(parent, hub)
   local input = behavior.input_networks or {red = true, green = true}
   local output = behavior.output_networks or {red = true, green = true}
 
-  add_label(frame, "se_station_circuit_input_title",
-    {"stellar-energy.station-gui-circuit-input"}, "bold_label")
-  local input_flow = frame.add{type = "flow", direction = "horizontal"}
+  local input_frame = parent.add{
+    type = "frame",
+    name = "se_station_circuit_input_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-circuit-input"},
+    style = "inside_shallow_frame"
+  }
+  input_frame.style.padding = 8
+  local input_flow = input_frame.add{type = "flow", direction = "horizontal"}
   add_checkbox(input_flow, "se_station_input_red",
     {"stellar-energy.station-gui-red-wire"}, input.red, "input-red")
   add_checkbox(input_flow, "se_station_input_green",
     {"stellar-energy.station-gui-green-wire"}, input.green, "input-green")
 
-  add_label(frame, "se_station_circuit_output_title",
-    {"stellar-energy.station-gui-circuit-output"}, "bold_label")
-  local output_flow = frame.add{type = "flow", direction = "horizontal"}
+  local output_frame = parent.add{
+    type = "frame",
+    name = "se_station_circuit_output_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-circuit-output"},
+    style = "inside_shallow_frame"
+  }
+  output_frame.style.padding = 8
+  local output_flow = output_frame.add{type = "flow", direction = "horizontal"}
   add_checkbox(output_flow, "se_station_output_red",
     {"stellar-energy.station-gui-red-wire"}, output.red, "output-red")
   add_checkbox(output_flow, "se_station_output_green",
     {"stellar-energy.station-gui-green-wire"}, output.green, "output-green")
 
-  add_label(frame, "se_station_circuit_signals_title",
-    {"stellar-energy.station-gui-signals"}, "bold_label")
-  add_checkbox(frame, "se_station_read_contents",
+  local signals_frame = parent.add{
+    type = "frame",
+    name = "se_station_circuit_signals_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-signals"},
+    style = "inside_shallow_frame"
+  }
+  signals_frame.style.padding = 8
+  add_checkbox(signals_frame, "se_station_read_contents",
     {"stellar-energy.station-gui-read-contents"}, behavior.read_contents, "read-contents")
-  add_checkbox(frame, "se_station_read_empty_slots",
+  add_checkbox(signals_frame, "se_station_read_empty_slots",
     {"stellar-energy.station-gui-read-empty-slots"}, behavior.read_empty_slots, "read-empty-slots")
-  add_checkbox(frame, "se_station_set_requests",
+  add_checkbox(signals_frame, "se_station_set_requests",
     {"stellar-energy.station-gui-set-requests"}, behavior.set_requests, "set-requests")
-  add_checkbox(frame, "se_station_send_to_platform",
+  add_checkbox(signals_frame, "se_station_send_to_platform",
     {"stellar-energy.station-gui-send-to-platform"}, behavior.send_to_platform, "send-to-platform")
-  add_checkbox(frame, "se_station_read_damage",
+  add_checkbox(signals_frame, "se_station_read_damage",
     {"stellar-energy.station-gui-read-damage"}, behavior.read_damage_taken, "read-damage")
 
-  local signal_flow = frame.add{type = "flow", direction = "horizontal"}
+  local signal_flow = signals_frame.add{type = "flow", direction = "horizontal"}
   add_label(signal_flow, "se_station_empty_slots_signal_label",
     {"stellar-energy.station-gui-empty-slots-signal"})
-  local empty_signal = signal_flow.add{
+  signal_flow.add{
     type = "choose-elem-button",
     name = "se_station_empty_slots_signal",
     elem_type = "signal",
@@ -338,10 +345,10 @@ local function build_circuit(parent, hub)
     tags = {se_action = "empty-slots-signal"}
   }
 
-  local damage_flow = frame.add{type = "flow", direction = "horizontal"}
+  local damage_flow = signals_frame.add{type = "flow", direction = "horizontal"}
   add_label(damage_flow, "se_station_damage_signal_label",
     {"stellar-energy.station-gui-damage-signal"})
-  local damage_signal = damage_flow.add{
+  damage_flow.add{
     type = "choose-elem-button",
     name = "se_station_damage_signal",
     elem_type = "signal",
@@ -350,31 +357,93 @@ local function build_circuit(parent, hub)
   }
 end
 
-local function build_station_options(parent, hub, platform)
-  local frame = parent.add{
-    type = "frame",
-    name = "se_station_options_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-options"},
-    style = "inside_shallow_frame"
-  }
-  frame.style.padding = 8
+local function destroy_circuit_frame(player)
+  local frame = player.gui.screen[CIRCUIT_FRAME_NAME]
+  if valid(frame) then frame.destroy() end
+end
 
-  add_checkbox(frame, "se_station_request_construction",
+local function open_circuit_frame(player, hub, main_frame)
+  destroy_circuit_frame(player)
+
+  local frame = player.gui.screen.add{
+    type = "frame",
+    name = CIRCUIT_FRAME_NAME,
+    direction = "vertical",
+    style = "entity_frame"
+  }
+  frame.style.minimal_width = 380
+  frame.style.maximal_height = 700
+
+  local titlebar = frame.add{type = "flow", direction = "horizontal"}
+  titlebar.drag_target = frame
+  titlebar.add{
+    type = "label",
+    caption = {"stellar-energy.station-gui-circuit"},
+    style = "frame_title"
+  }.ignored_by_interaction = true
+  titlebar.add{type = "empty-widget"}.style.horizontally_stretchable = true
+  titlebar.add{
+    type = "sprite-button",
+    name = "se_station_circuit_close",
+    sprite = "utility/close",
+    style = "frame_action_button",
+    tags = {se_action = "close-circuit"}
+  }
+
+  local content = frame.add{
+    type = "scroll-pane",
+    name = "se_station_circuit_scroll",
+    direction = "vertical"
+  }
+  content.style.maximal_height = 660
+  build_circuit(content, hub)
+
+  -- Keep the circuit window beside the main window without changing player.opened.
+  -- This lets both windows remain visible and independently interactive.
+  if valid(main_frame) then
+    local location = main_frame.location
+    if location then
+      frame.location = {x = location.x + 1000, y = location.y}
+    else
+      frame.auto_center = true
+    end
+  else
+    frame.auto_center = true
+  end
+  return frame
+end
+
+local function build_station_options(parent, hub)
+  local toolbar = parent.add{type = "flow", direction = "horizontal"}
+  toolbar.style.vertical_align = "center"
+
+  add_checkbox(toolbar, "se_station_request_construction",
     {"stellar-energy.station-gui-request-construction"},
     hub.request_missing_construction_materials, "request-construction")
-  add_checkbox(frame, "se_station_provide_other_platforms",
-    {"stellar-energy.station-gui-provide-other-platforms"},
-    hub.providing_to_other_platforms, "provide-other-platforms")
 
-  if valid(platform) then
-    add_label(frame, "se_station_platform_name",
-      {"stellar-energy.station-gui-platform-name", platform.name})
-  end
+  local spacer = toolbar.add{type = "empty-widget"}
+  spacer.style.horizontally_stretchable = true
+
+  toolbar.add{
+    type = "button",
+    name = "se_station_toggle_circuit",
+    caption = {"stellar-energy.station-gui-circuit"},
+    tags = {se_action = "toggle-circuit"}
+  }
+
+  local construction_frame = parent.add{
+    type = "frame",
+    name = "se_station_construction_requests_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-construction-requests"},
+    style = "inside_shallow_frame"
+  }
+  construction_frame.style.padding = 8
 end
 
 local function draw(player, hub)
   destroy_frame(player)
+  destroy_circuit_frame(player)
 
   local frame = player.gui.screen.add{
     type = "frame",
@@ -384,7 +453,7 @@ local function draw(player, hub)
     style = "entity_frame"
   }
   frame.auto_center = true
-  frame.style.minimal_width = 980
+  frame.style.minimal_width = 1080
   frame.style.maximal_height = 760
 
   local titlebar = frame.add{type = "flow", direction = "horizontal"}
@@ -404,61 +473,20 @@ local function draw(player, hub)
   }
 
   local content = frame.add{type = "flow", direction = "horizontal"}
-  content.style.horizontal_spacing = 12
+  content.style.horizontal_spacing = 10
 
+  -- Left side: only the station's own hub inventory.
   local left = content.add{type = "flow", direction = "vertical"}
-  left.style.width = 300
+  left.style.width = 480
 
-  local player_frame = left.add{
-    type = "frame",
-    name = "se_station_player_inventory_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-player-inventory"},
-    style = "inside_shallow_frame"
-  }
-  local player_inventory = player.get_inventory(PLAYER_INVENTORY)
-  if valid(player_inventory) then
-    local player_widget = player_frame.add{
-      type = "inventory",
-      name = "se_station_player_inventory",
-      slots_per_row = 10
-    }
-    player_widget.inventory = player_inventory
-  else
-    add_label(player_frame, "se_station_player_inventory_unavailable",
-      {"stellar-energy.station-gui-player-inventory-unavailable"})
-  end
-
-  local player_trash = player.get_inventory(PLAYER_TRASH_INVENTORY)
-  if valid(player_trash) then
-    local player_trash_frame = left.add{
-      type = "frame",
-      name = "se_station_player_trash_frame",
-      direction = "vertical",
-      caption = {"stellar-energy.station-gui-player-trash"},
-      style = "inside_shallow_frame"
-    }
-    local player_trash_widget = player_trash_frame.add{
-      type = "inventory",
-      name = "se_station_player_trash_inventory",
-      slots_per_row = 10
-    }
-    player_trash_widget.inventory = player_trash
-  end
-
-  build_station_options(left, hub, get_platform(hub))
-
-  local right = content.add{type = "scroll-pane", name = "se_station_right_scroll", direction = "vertical"}
-  right.style.width = 650
-  right.style.maximal_height = 700
-
-  local hub_frame = right.add{
+  local hub_frame = left.add{
     type = "frame",
     name = "se_station_hub_inventory_frame",
     direction = "vertical",
     caption = {"stellar-energy.station-gui-station-inventory"},
     style = "inside_shallow_frame"
   }
+  hub_frame.style.padding = 8
   local hub_inventory = hub.get_inventory(HUB_INVENTORY)
   if valid(hub_inventory) then
     local hub_widget = hub_frame.add{
@@ -469,15 +497,35 @@ local function draw(player, hub)
     hub_widget.inventory = hub_inventory
   end
 
+  -- Right side: construction requests, grouped logistics requests and unload slots.
+  local right = content.add{
+    type = "flow",
+    name = "se_station_right_column",
+    direction = "vertical"
+  }
+  right.style.width = 560
+
+  build_station_options(right, hub)
+
+  local requests_scroll = right.add{
+    type = "scroll-pane",
+    name = "se_station_requests_scroll",
+    direction = "vertical"
+  }
+  requests_scroll.style.maximal_height = 430
+  requests_scroll.style.minimal_height = 300
+  build_requests(requests_scroll, hub)
+
+  local trash_frame = right.add{
+    type = "frame",
+    name = "se_station_hub_trash_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-drop-slots"},
+    style = "inside_shallow_frame"
+  }
+  trash_frame.style.padding = 8
   local trash_inventory = hub.get_inventory(HUB_TRASH_INVENTORY)
   if valid(trash_inventory) then
-    local trash_frame = right.add{
-      type = "frame",
-      name = "se_station_hub_trash_frame",
-      direction = "vertical",
-      caption = {"stellar-energy.station-gui-drop-slots"},
-      style = "inside_shallow_frame"
-    }
     local trash_widget = trash_frame.add{
       type = "inventory",
       name = "se_station_hub_trash_inventory",
@@ -485,9 +533,6 @@ local function draw(player, hub)
     }
     trash_widget.inventory = trash_inventory
   end
-
-  build_requests(right, hub)
-  build_circuit(right, hub)
 
   return frame
 end
@@ -576,8 +621,6 @@ local function handle_checkbox(event)
 
   if action == "request-construction" then
     hub.request_missing_construction_materials = checked
-  elseif action == "provide-other-platforms" then
-    hub.providing_to_other_platforms = checked
   elseif action == "section-active" then
     local section = find_section(hub, element.tags.section_index)
     if valid(section) and section.is_manual then section.active = checked end
@@ -660,10 +703,9 @@ end
 function M.open(player, hub)
   if not (valid(player) and M.matches(hub)) then return nil end
 
-  -- Close the previous/native window first. Closing an existing instance of
-  -- this GUI raises on_gui_closed and clears its old per-player state.
   player.opened = nil
   destroy_frame(player)
+  destroy_circuit_frame(player)
 
   storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
   storage.stellar_energy_station_gui[player.index] = {hub = hub}
@@ -688,10 +730,19 @@ end
 
 function M.on_gui_closed(event)
   local element = event.element
-  if not (valid(element) and element.name == FRAME_NAME) then return false end
+  if not valid(element) then return false end
 
   local player = game.get_player(event.player_index)
-  if valid(player) then destroy_frame(player) end
+  if element.name == CIRCUIT_FRAME_NAME then
+    if valid(player) then destroy_circuit_frame(player) end
+    return true
+  end
+
+  if element.name ~= FRAME_NAME then return false end
+  if valid(player) then
+    destroy_frame(player)
+    destroy_circuit_frame(player)
+  end
   if storage.stellar_energy_station_gui then
     storage.stellar_energy_station_gui[event.player_index] = nil
   end
@@ -710,26 +761,47 @@ function M.on_gui_click(event)
     if valid(player) then
       player.opened = nil
       destroy_frame(player)
+      destroy_circuit_frame(player)
     end
     if storage.stellar_energy_station_gui then
       storage.stellar_energy_station_gui[event.player_index] = nil
     end
+    return true
+  elseif action == "close-circuit" then
+    if valid(player) then destroy_circuit_frame(player) end
     return true
   end
 
   if not valid(hub) then return true end
   local point = get_requester(hub)
 
-  if action == "add-section" then
+  if action == "toggle-circuit" then
+    if not valid(player) then return true end
+    local circuit_frame = player.gui.screen[CIRCUIT_FRAME_NAME]
+    if valid(circuit_frame) then
+      circuit_frame.destroy()
+    else
+      local main_frame = player.gui.screen[FRAME_NAME]
+      open_circuit_frame(player, hub, main_frame)
+    end
+    return true
+  elseif action == "add-section" then
     if valid(point) then
-      point.add_section()
+      local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
       M.open(player, hub)
+      if circuit_was_open then
+        open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
+      end
     end
     return true
   elseif action == "remove-section" then
     if valid(point) then
+      local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
       point.remove_section(element.tags.section_index)
       M.open(player, hub)
+      if circuit_was_open then
+        open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
+      end
     end
     return true
   end
