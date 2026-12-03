@@ -109,7 +109,8 @@ local function get_section_visible_slots(section)
 
   -- Two rows are visible initially. One spare row is always kept after
   -- the last occupied slot; the grid expands as more slots are used.
-  local required_rows = math.floor(highest_index / REQUEST_COLUMNS) + 1
+  local required_rows = highest_index > 0
+    and (math.floor((highest_index - 1) / REQUEST_COLUMNS) + 1) or 0
   return math.max(MIN_REQUEST_ROWS, required_rows + 1) * REQUEST_COLUMNS
 end
 
@@ -248,14 +249,23 @@ local function build_manual_section_grid(parent, section)
 end
 
 local function build_requests(parent, hub)
+  local section_frame = parent.add{
+    type = "frame",
+    name = "se_station_requests_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-requests"},
+    style = "inside_shallow_frame"
+  }
+  section_frame.style.padding = 4
+
   local point = get_requester(hub)
   if not valid(point) then
-    add_label(parent, "se_station_requests_unavailable",
+    add_label(section_frame, "se_station_requests_unavailable",
       {"stellar-energy.station-gui-requests-unavailable"})
     return
   end
 
-  local toolbar = parent.add{type = "flow", direction = "horizontal"}
+  local toolbar = section_frame.add{type = "flow", direction = "horizontal"}
   toolbar.add{
     type = "button",
     name = "se_station_add_request_section",
@@ -265,17 +275,17 @@ local function build_requests(parent, hub)
 
   local sections = get_sections(hub)
   if #sections == 0 then
-    add_label(parent, "se_station_no_request_sections",
+    add_label(section_frame, "se_station_no_request_sections",
       {"stellar-energy.station-gui-no-sections"})
     return
   end
 
-  local groups_scroll = parent.add{
+  local groups_scroll = section_frame.add{
     type = "scroll-pane",
     name = "se_station_request_groups_scroll",
     direction = "vertical"
   }
-  groups_scroll.style.maximal_height = 390
+  groups_scroll.style.maximal_height = 350
   groups_scroll.style.minimal_width = 520
 
   for _, section in ipairs(sections) do
@@ -648,6 +658,25 @@ local function handle_checkbox(event)
   end
 end
 
+local function refresh_station_gui(player_index, hub)
+  local player = game.get_player(player_index)
+  if not valid(player) or not valid(hub) then return end
+  local old_state = get_state(player_index)
+  local keep_logic_open = old_state and old_state.logic_open == true
+
+  M.open(player, hub)
+
+  if keep_logic_open then
+    local state = get_state(player_index)
+    local root = state and state.root
+    local logic_frame = valid(root) and root[LOGIC_FRAME_NAME]
+    if valid(logic_frame) then
+      logic_frame.visible = true
+      state.logic_open = true
+    end
+  end
+end
+
 local function handle_element_changed(event)
   local element = event.element
   if not valid(element) then return end
@@ -657,7 +686,14 @@ local function handle_element_changed(event)
 
   if action == "request-item" or action == "request-amount"
       or action == "request-minimum" or action == "request-import" then
+    local section = find_section(hub, element.tags.section_index)
+    local should_expand = action == "request-item" and element.elem_value ~= nil
+      and valid(section)
+      and element.tags.slot_index == get_section_visible_slots(section)
     update_request_slot(hub, element, event)
+    if should_expand then
+      refresh_station_gui(event.player_index, hub)
+    end
     return
   end
 
