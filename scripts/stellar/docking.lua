@@ -29,10 +29,13 @@ end
 
 local function find_station(force)
   for _, platform in pairs(force.platforms) do
+    local hub = platform.valid and platform.hub
     if platform.valid and platform.name == STATION_NAME
       and platform_at_orbit(platform)
-      and (not platform.hub or not platform.hub.valid)
-      and find_entity(platform, STATION_CORE) then return platform end
+      and hub and hub.valid and hub.name == STATION_CORE
+      and find_entity(platform, STATION_CORE) then
+      return platform
+    end
   end
 end
 
