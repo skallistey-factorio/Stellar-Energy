@@ -998,6 +998,27 @@ local function scan_nodes()
   end
 end
 
+local function entity_intersects_tile_lookup(entity, lookup)
+  if not valid(entity) or not lookup then return false end
+
+  local ok, box = pcall(function() return entity.bounding_box end)
+  if not ok or not box then
+    return lookup[tile_key(math.floor(entity.position.x), math.floor(entity.position.y))] == true
+  end
+
+  local min_x = math.floor(box.left_top.x)
+  local max_x = math.ceil(box.right_bottom.x) - 1
+  local min_y = math.floor(box.left_top.y)
+  local max_y = math.ceil(box.right_bottom.y) - 1
+
+  for x = min_x, max_x do
+    for y = min_y, max_y do
+      if lookup[tile_key(x, y)] then return true end
+    end
+  end
+  return false
+end
+
 local function handle_built_tile(event)
   local platform = event.platform
   if not valid(platform) or not valid(platform.surface) then return end
@@ -1008,11 +1029,19 @@ local function handle_built_tile(event)
   for _, old in pairs(event.tiles or {}) do
     local p = old.position
     for _, reservation in pairs(state.reservations) do
-      if reservation.surface_index == platform.surface.index
-        and p.x >= reservation.area.left_top.x
-        and p.x < reservation.area.right_bottom.x
-        and p.y >= reservation.area.left_top.y
-        and p.y < reservation.area.right_bottom.y then
+      local reserved = reservation.surface_index == platform.surface.index
+      if reserved then
+        if reservation.tile_lookup then
+          reserved = reservation.tile_lookup[tile_key(p.x, p.y)] == true
+        else
+          reserved = p.x >= reservation.area.left_top.x
+            and p.x < reservation.area.right_bottom.x
+            and p.y >= reservation.area.left_top.y
+            and p.y < reservation.area.right_bottom.y
+        end
+      end
+
+      if reserved then
         restore[#restore + 1] = {name = "empty-space", position = p}
         refund_count = refund_count + 1
         break
@@ -1048,11 +1077,19 @@ local function handle_built_entity(event)
 
   local state = get_state()
   for _, reservation in pairs(state.reservations) do
-    if reservation.surface_index == entity.surface.index
-      and entity.position.x >= reservation.area.left_top.x
-      and entity.position.x < reservation.area.right_bottom.x
-      and entity.position.y >= reservation.area.left_top.y
-      and entity.position.y < reservation.area.right_bottom.y then
+    local reserved = reservation.surface_index == entity.surface.index
+    if reserved then
+      if reservation.tile_lookup then
+        reserved = entity_intersects_tile_lookup(entity, reservation.tile_lookup)
+      else
+        reserved = entity.position.x >= reservation.area.left_top.x
+          and entity.position.x < reservation.area.right_bottom.x
+          and entity.position.y >= reservation.area.left_top.y
+          and entity.position.y < reservation.area.right_bottom.y
+      end
+    end
+
+    if reserved then
       local stack = event.stack
       local item_name = valid(stack) and stack.valid_for_read and stack.name
       local quality = valid(stack) and stack.valid_for_read and stack.quality
