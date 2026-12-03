@@ -313,13 +313,32 @@ local function build_requests(parent, hub)
       tags = {se_action = "section-active", section_index = section.index}
     }
 
+    local group_label = section_toolbar.add{
+      type = "label",
+      name = "se_station_section_group_label_" .. section.index,
+      caption = section.group ~= "" and section.group
+        or {"stellar-energy.station-gui-unnamed-group"}
+    }
+    group_label.style.width = 170
+
     local group_name = section_toolbar.add{
       type = "textfield",
       name = "se_station_section_group_" .. section.index,
       text = section.group or "",
+      visible = false,
+      lose_focus_on_confirm = true,
       tags = {se_action = "section-group", section_index = section.index}
     }
     group_name.style.width = 170
+
+    section_toolbar.add{
+      type = "button",
+      name = "se_station_edit_group_" .. section.index,
+      caption = "✎",
+      style = "tool_button",
+      tooltip = {"stellar-energy.station-gui-rename-section"},
+      tags = {se_action = "edit-group-name", section_index = section.index}
+    }
 
     local multiplier = section_toolbar.add{
       type = "textfield",
@@ -763,7 +782,14 @@ local function handle_text_changed(event)
   if action == "section-group" then
     local hub = get_hub(event.player_index)
     local section = valid(hub) and find_section(hub, element.tags.section_index)
-    if valid(section) and section.is_manual then section.group = element.text end
+    if valid(section) and section.is_manual then
+      section.group = element.text
+    end
+    local label = element.parent["se_station_section_group_label_" .. element.tags.section_index]
+    if valid(label) then
+      label.caption = element.text ~= "" and element.text
+        or {"stellar-energy.station-gui-unnamed-group"}
+    end
     return
   elseif action == "section-multiplier" then
     local hub = get_hub(event.player_index)
@@ -850,6 +876,19 @@ function M.on_gui_click(event)
     return true
   end
 
+  if action == "edit-group-name" then
+    local parent = element.parent
+    local group_index = element.tags.section_index
+    local field = parent["se_station_section_group_" .. group_index]
+    local label = parent["se_station_section_group_label_" .. group_index]
+    if valid(field) and valid(label) then
+      field.visible = true
+      label.visible = false
+      field.focus()
+    end
+    return true
+  end
+
   if action == "request-slot-adjust" then
     if valid(hub) then adjust_request_slot(hub, event) end
     return true
@@ -908,6 +947,19 @@ function M.register()
   script.on_event(defines.events.on_gui_checked_state_changed, handle_checkbox)
   script.on_event(defines.events.on_gui_elem_changed, handle_element_changed)
   script.on_event(defines.events.on_gui_text_changed, handle_text_changed)
+  script.on_event(defines.events.on_gui_confirmed, function(event)
+    local element = event.element
+    if not valid(element) then return end
+    local action = element.tags and element.tags.se_action
+    if action ~= "section-group" then return end
+
+    local index = element.tags.section_index
+    local label = element.parent["se_station_section_group_label_" .. index]
+    if valid(label) then
+      label.visible = true
+      element.visible = false
+    end
+  end)
 end
 
 return M
