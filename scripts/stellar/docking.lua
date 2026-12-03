@@ -25,6 +25,31 @@ local DIR = {
   [defines.direction.west] = {x = -1, y = 0, name = "west"}
 }
 
+local DIRECTION_VALUES = {
+  defines.direction.north,
+  defines.direction.east,
+  defines.direction.south,
+  defines.direction.west
+}
+
+local DIRECTION_ITEMS = {
+  {"stellar-energy.docking-direction-north"},
+  {"stellar-energy.docking-direction-east"},
+  {"stellar-energy.docking-direction-south"},
+  {"stellar-energy.docking-direction-west"}
+}
+
+local function default_direction(kind)
+  return kind == "ship" and defines.direction.west or defines.direction.east
+end
+
+local function direction_index(direction)
+  for index, value in ipairs(DIRECTION_VALUES) do
+    if value == direction then return index end
+  end
+  return 1
+end
+
 local OPPOSITE = {
   [defines.direction.north] = defines.direction.south,
   [defines.direction.east] = defines.direction.west,
@@ -74,6 +99,7 @@ local function ensure_node(entity)
   if entry and entry.entity == entity then
     entry.platform = get_platform(entity)
     entry.kind = kind
+    entry.direction = entry.direction or default_direction(kind)
     return entry
   end
 
@@ -86,6 +112,7 @@ local function ensure_node(entity)
     entity = entity,
     platform = get_platform(entity),
     target_id = nil,
+    direction = default_direction(kind),
     direction_render_id = nil
   }
 
@@ -129,21 +156,19 @@ local function get_foundation_bounds(surface)
   }
 end
 
-local function node_is_on_facing_edge(entity, bounds)
-  if not valid(entity) or not bounds then return false end
-  local direction = DIR[entity.direction]
-  if not direction then return false end
+local function node_is_on_facing_edge(entity, bounds, selected_direction)
+  if not valid(entity) or not bounds or not DIR[selected_direction] then return false end
 
   local x = math.floor(entity.position.x)
   local y = math.floor(entity.position.y)
 
-  if entity.direction == defines.direction.west then
+  if selected_direction == defines.direction.west then
     return x == bounds.left
-  elseif entity.direction == defines.direction.east then
+  elseif selected_direction == defines.direction.east then
     return x == bounds.right - 1
-  elseif entity.direction == defines.direction.north then
+  elseif selected_direction == defines.direction.north then
     return y == bounds.top
-  elseif entity.direction == defines.direction.south then
+  elseif selected_direction == defines.direction.south then
     return y == bounds.bottom - 1
   end
 
@@ -206,7 +231,7 @@ local function area_has_foreign_reservation(state, station_unit, surface_index, 
   return false
 end
 
-local function draw_reservation(surface, area, station_node, ship_node, ship_id, width, height)
+local function draw_reservation(surface, area, station_node, station_direction, ship_id, width, height)
   local rectangle = rendering.draw_rectangle{
     surface = surface,
     left_top = area.left_top,
@@ -221,8 +246,8 @@ local function draw_reservation(surface, area, station_node, ship_node, ship_id,
     surface = surface,
     from = station_node.position,
     to = {
-      x = station_node.position.x + DIR[station_node.direction].x * 1.5,
-      y = station_node.position.y + DIR[station_node.direction].y * 1.5
+      x = station_node.position.x + DIR[station_direction].x * 1.5,
+      y = station_node.position.y + DIR[station_direction].y * 1.5
     },
     color = {r = 0.25, g = 0.85, b = 1, a = 0.95},
     width = 4
@@ -302,16 +327,16 @@ local function create_reservation(station_node, ship_entry)
     return false, {"stellar-energy.docking-gui-no-foundation"}
   end
 
-  if not node_is_on_facing_edge(station_node, station_bounds)
-    or not node_is_on_facing_edge(ship_node, ship_bounds) then
+  if not node_is_on_facing_edge(station_node, station_bounds, station_entry.direction)
+    or not node_is_on_facing_edge(ship_node, ship_bounds, ship_entry.direction) then
     return false, {"stellar-energy.docking-gui-not-edge"}
   end
 
-  if OPPOSITE[station_node.direction] ~= ship_node.direction then
+  if OPPOSITE[station_entry.direction] ~= ship_entry.direction then
     return false, {"stellar-energy.docking-gui-direction-mismatch"}
   end
 
-  local direction = DIR[station_node.direction]
+  local direction = DIR[station_entry.direction]
   local destination_ship_node = {
     x = math.floor(station_node.position.x) + direction.x + 0.5,
     y = math.floor(station_node.position.y) + direction.y + 0.5
@@ -364,7 +389,7 @@ local function create_reservation(station_node, ship_entry)
   end
 
   local rectangle_id, connector_id, label_id = draw_reservation(
-    surface, area, station_node, ship_node, ship_entry.id,
+    surface, area, station_node, station_entry.direction, ship_entry.id,
     ship_bounds.width, ship_bounds.height
   )
 
@@ -396,8 +421,8 @@ local function create_reservation(station_node, ship_entry)
   }
 end
 
-local function direction_name(entity)
-  local direction = DIR[entity.direction]
+local function direction_name(direction_value)
+  local direction = DIR[direction_value]
   return direction and {"stellar-energy.docking-direction-" .. direction.name}
     or {"stellar-energy.docking-direction-unknown"}
 end
@@ -411,11 +436,12 @@ local function destroy_gui(player, expected_frame)
   end
 end
 
-local function add_button(parent, name, caption, action, unit_number)
+local function add_button(parent, name, caption, action, unit_number, tooltip)
   local button = parent.add{
     type = "button",
     name = name,
-    caption = caption
+    caption = caption,
+    tooltip = tooltip
   }
   button.tags = {
     se_docking_action = action,
@@ -424,10 +450,93 @@ local function add_button(parent, name, caption, action, unit_number)
   return button
 end
 
+local function refresh_ship_node_index(force)
+  if not valid(force) then return end
+  for _, platform in pairs(force.platforms) do
+    if valid(platform) and valid(platform.surface) then
+      local entities = platform.surface.find_entities_filtered{name = SHIP_CLAMP}
+      for _, entity in pairs(entities) do
+        ensure_node(entity)
+      end
+    end
+  end
+end
+
+local function get_ship_node_options(station_entry)
+  local ids = {}
+  local choices = {}
+  local station_platform = station_entry and station_entry.platform
+  if not valid(station_platform) then
+    return ids, {{"stellar-energy.docking-gui-select-ship-id"}}
+  end
+
+  for id, entry in pairs(get_state().nodes_by_id) do
+    if entry.kind == "ship" and valid(entry.entity) then
+      entry.platform = get_platform(entry.entity)
+      if valid(entry.platform)
+        and entry.platform.force.index == station_platform.force.index
+        and entry.platform.index ~= station_platform.index then
+        choices[#choices + 1] = {
+          id = id,
+          name = entry.platform.name
+        }
+      end
+    end
+  end
+
+  table.sort(choices, function(a, b) return a.id < b.id end)
+
+  local items = {{"stellar-energy.docking-gui-select-ship-id"}}
+  for _, choice in ipairs(choices) do
+    ids[#ids + 1] = choice.id
+    items[#items + 1] = choice.id .. " — " .. choice.name
+  end
+  return ids, items
+end
+
+local function update_target_dropdown(dropdown, station_entry)
+  if not valid(dropdown) or not station_entry then return end
+
+  local ids, items = get_ship_node_options(station_entry)
+  dropdown.items = items
+  local tags = dropdown.tags or {}
+  tags.se_docking_action = "target-selection"
+  tags.unit_number = station_entry.entity.unit_number
+  tags.target_ids = ids
+  dropdown.tags = tags
+
+  local selected_index = 1
+  for index, id in ipairs(ids) do
+    if id == station_entry.target_id then
+      selected_index = index + 1
+      break
+    end
+  end
+  dropdown.selected_index = selected_index
+end
+
+local function add_direction_selector(frame, entry)
+  frame.add{
+    type = "label",
+    caption = {"stellar-energy.docking-gui-direction-label"}
+  }
+  local dropdown = frame.add{
+    type = "drop-down",
+    name = "se_docking_direction",
+    items = DIRECTION_ITEMS,
+    selected_index = direction_index(entry.direction)
+  }
+  dropdown.tags = {
+    se_docking_action = "set-direction",
+    unit_number = entry.entity.unit_number
+  }
+end
+
 local function open_gui(player, entity, message)
   if not valid(player) or not valid(entity) then return end
   local entry = ensure_node(entity)
   if not entry then return end
+  refresh_ship_node_index(entity.force)
 
   local old = player.gui.screen[FRAME_NAME]
   if valid(old) then old.destroy() end
@@ -435,28 +544,35 @@ local function open_gui(player, entity, message)
   local frame = player.gui.screen.add{
     type = "frame",
     name = FRAME_NAME,
-    direction = "vertical",
-    caption = {"stellar-energy.docking-gui-title"}
+    direction = "vertical"
   }
   frame.auto_center = true
   frame.style.padding = 12
 
-  local title = frame.add{
+  local titlebar = frame.add{
+    type = "flow",
+    name = "se_docking_titlebar",
+    direction = "horizontal"
+  }
+  local title = titlebar.add{
     type = "label",
     caption = entry.kind == "ship"
       and {"stellar-energy.docking-gui-ship-node"}
-      or {"stellar-energy.docking-gui-station-node"}
+      or {"stellar-energy.docking-gui-station-node"},
+    style = "subheader_label"
   }
-  title.style.bottom_margin = 6
+  title.style.horizontally_stretchable = true
+  add_button(
+    titlebar, "se_docking_close", "×", "close", entity.unit_number,
+    {"stellar-energy.docking-gui-close"}
+  )
 
   frame.add{
     type = "label",
     caption = {"stellar-energy.docking-gui-node-id", entry.id}
   }
-  frame.add{
-    type = "label",
-    caption = {"stellar-energy.docking-gui-direction", direction_name(entity)}
-  }
+
+  add_direction_selector(frame, entry)
 
   if entry.kind == "ship" then
     local platform = entry.platform
@@ -477,14 +593,13 @@ local function open_gui(player, entity, message)
       caption = {"stellar-energy.docking-gui-target"}
     }
     local target = frame.add{
-      type = "textfield",
+      type = "drop-down",
       name = "se_docking_target_id",
-      text = entry.target_id or "",
-      numeric = false,
-      allow_decimal = false,
-      allow_negative = false
+      items = {{"stellar-energy.docking-gui-select-ship-id"}},
+      selected_index = 1
     }
-    target.style.minimal_width = 220
+    target.style.minimal_width = 260
+    update_target_dropdown(target, entry)
 
     local actions = frame.add{type = "flow", direction = "horizontal"}
     add_button(
@@ -536,13 +651,6 @@ local function open_gui(player, entity, message)
   status.style.single_line = false
   status.style.maximal_width = 380
 
-  local footer = frame.add{type = "flow", direction = "horizontal"}
-  add_button(
-    footer, "se_docking_close",
-    {"stellar-energy.docking-gui-close"},
-    "close", entity.unit_number
-  )
-
   storage.stellar_energy_docking.gui[player.index] = {
     entity = entity,
     unit_number = entity.unit_number
@@ -559,8 +667,14 @@ local function refresh_open_gui(player, entity, message)
   end
 
   local entry = ensure_node(entity)
-  local field = frame["se_docking_target_id"]
-  if valid(field) and entry then field.text = entry.target_id or "" end
+  local direction_dropdown = frame["se_docking_direction"]
+  if valid(direction_dropdown) then
+    direction_dropdown.selected_index = direction_index(entry.direction)
+  end
+
+  if entry.kind == "station" then
+    update_target_dropdown(frame["se_docking_target_id"], entry)
+  end
 
   local reservation = get_state().reservations[entity.unit_number]
   local size_label = frame["se_docking_reserved_size"]
@@ -627,14 +741,33 @@ local function set_node_target(player, station_node, target_id)
   return ok
 end
 
-function M.on_selected_entity_changed(event)
+function M.on_custom_input(event)
   local player = game.get_player(event.player_index)
   if not valid(player) then return end
 
-  local selected = player.selected
-  if not valid(selected) or not node_kind(selected) then return end
+  local selected = nil
+  local surface = player.surface
+  if valid(surface) and event.cursor_position then
+    local found = surface.find_entities_filtered{
+      position = event.cursor_position,
+      name = {STATION_CLAMP, SHIP_CLAMP},
+      limit = 1
+    }
+    selected = found and found[1] or nil
+  end
 
-  ensure_node(selected)
+  -- In remote view the player's selected entity can be available even when
+  -- player.surface is not the viewed platform surface.
+  if not node_kind(selected) then
+    local candidate = player.selected
+    if valid(candidate) and node_kind(candidate) and event.cursor_position then
+      local dx = math.abs(candidate.position.x - event.cursor_position.x)
+      local dy = math.abs(candidate.position.y - event.cursor_position.y)
+      if dx <= 0.75 and dy <= 0.75 then selected = candidate end
+    end
+  end
+
+  if not node_kind(selected) then return end
   open_gui(player, selected)
 end
 
@@ -668,8 +801,14 @@ function M.on_gui_click(event)
     return true
   elseif action == "set-target" and entry.kind == "station" then
     local frame = player.gui.screen[FRAME_NAME]
-    local field = valid(frame) and frame["se_docking_target_id"]
-    local target_id = valid(field) and string.gsub(field.text, "^%s*(.-)%s*$", "%1") or ""
+    local dropdown = valid(frame) and frame["se_docking_target_id"]
+    local ids = valid(dropdown) and dropdown.tags and dropdown.tags.target_ids or {}
+    local selected_index = valid(dropdown) and dropdown.selected_index or 0
+    local target_id = selected_index > 1 and ids[selected_index - 1] or nil
+    if not target_id then
+      report_to_player(player, {"stellar-energy.docking-gui-select-valid-ship"})
+      return true
+    end
     set_node_target(player, entity, target_id)
     return true
   end
@@ -690,13 +829,61 @@ function M.on_gui_closed(event)
   return true
 end
 
+local function refresh_reservations_for_ship(ship_entry)
+  local state = get_state()
+  for station_unit, station_entry in pairs(state.nodes_by_unit) do
+    if station_entry.kind == "station" and station_entry.target_id == ship_entry.id
+      and valid(station_entry.entity) then
+      clear_reservation(station_unit)
+      local ok = create_reservation(station_entry.entity, ship_entry)
+      if not ok then
+        station_entry.reservation = nil
+      end
+    end
+  end
+end
+
+function M.on_gui_selection_state_changed(event)
+  local element = event.element
+  if not valid(element) then return end
+  local tags = element.tags
+  if not tags or tags.se_docking_action ~= "set-direction" then return end
+
+  local player = game.get_player(event.player_index)
+  local entry = get_entry_by_unit(tags.unit_number)
+  if not valid(player) or not entry or not valid(entry.entity) then return end
+
+  local new_direction = DIRECTION_VALUES[element.selected_index]
+  if not new_direction or entry.direction == new_direction then return end
+
+  entry.direction = new_direction
+  destroy_render(entry.direction_render_id)
+  entry.direction_render_id = nil
+  ensure_direction_visual(entry)
+
+  local message = {"stellar-energy.docking-gui-direction-updated"}
+  if entry.kind == "station" and entry.target_id then
+    local ship_entry = resolve_node(entry.target_id)
+    clear_reservation(entry.entity.unit_number)
+    if ship_entry then
+      local ok, result = create_reservation(entry.entity, ship_entry)
+      if not ok then message = result end
+    end
+  elseif entry.kind == "ship" then
+    refresh_reservations_for_ship(entry)
+    message = {"stellar-energy.docking-gui-direction-updated"}
+  end
+
+  refresh_open_gui(player, entry.entity, message)
+end
+
 local function ensure_direction_visual(entry)
   if not valid(entry.entity) then return end
   local id = entry.direction_render_id
   local object = id and rendering.get_object_by_id(id)
   if valid(object) then return end
 
-  local vector = DIR[entry.entity.direction]
+  local vector = DIR[entry.direction or default_direction(entry.kind)]
   if not vector then return end
 
   local p = entry.entity.position
@@ -861,7 +1048,8 @@ function M.register()
   end)
 
   script.on_event(defines.events.on_space_platform_built_tile, handle_built_tile)
-  script.on_event(defines.events.on_selected_entity_changed, M.on_selected_entity_changed)
+  script.on_event("stellar-energy-open-docking-node", M.on_custom_input)
+  script.on_event(defines.events.on_gui_selection_state_changed, M.on_gui_selection_state_changed)
 
   script.on_nth_tick(SCAN_INTERVAL, scan_nodes)
 end
