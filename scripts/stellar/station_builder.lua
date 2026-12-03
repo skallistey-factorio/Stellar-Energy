@@ -1,17 +1,15 @@
--- ============================================================
 -- STELLAR ENERGY - PERMANENT STELLAR ORBIT STATION
--- Factorio 2.1 + Space Age
--- ============================================================
--- A normal Space Age platform becomes the permanent Stellar Station when
--- the player builds the Stellar Station Core on it at Stellar Orbit.
--- The vanilla hub is deliberately retained for construction and logistics.
--- ============================================================
+-- The visiting platform only delivers the kit. The script creates a SEPARATE
+-- Stellar Station platform at Stellar Orbit. Its vanilla hub remains until
+-- the player builds the Station Core, which then replaces the hub.
 
 local M = {}
-
 local ORBIT_NAME = "stellar-orbit"
 local STATION_NAME = "Stellar Station"
+local KIT_NAME = "stellar-station-construction-kit"
+local STARTER_PACK_NAME = "space-platform-starter-pack"
 local CORE_NAME = "stellar-station-core"
+local HUB_INVENTORY = defines.inventory.hub_main
 local SCAN_INTERVAL = 60
 
 local function is_at_stellar_orbit(platform)
@@ -23,30 +21,21 @@ local function expose_station(platform)
   if not platform or not platform.valid then return end
   platform.hidden = false
   local surface = platform.surface
-  if surface and surface.valid then
-    platform.force.set_surface_hidden(surface, false)
-  end
+  if surface and surface.valid then platform.force.set_surface_hidden(surface, false) end
 end
 
 local function find_station(force)
   local stored_index = storage.stellar_energy_station[force.index]
   if stored_index then
     local stored = force.platforms[stored_index]
-    if stored and stored.valid and stored.name == STATION_NAME
-      and is_at_stellar_orbit(stored) and stored.hub and stored.hub.valid then
-      return stored
-    end
+    if stored and stored.valid and stored.name == STATION_NAME and is_at_stellar_orbit(stored) then return stored end
   end
-
   for _, platform in pairs(force.platforms) do
-    if platform.valid and platform.name == STATION_NAME
-      and is_at_stellar_orbit(platform)
-      and platform.hub and platform.hub.valid then
+    if platform.valid and platform.name == STATION_NAME and is_at_stellar_orbit(platform) then
       storage.stellar_energy_station[force.index] = platform.index
       return platform
     end
   end
-
   storage.stellar_energy_station[force.index] = nil
   return nil
 end
@@ -58,44 +47,87 @@ local function find_station_core(platform)
   return entities and entities[1] or nil
 end
 
-local function activate_station(platform)
-  if not platform or not platform.valid or not is_at_stellar_orbit(platform) then
-    return false
-  end
-
+local function finalize_station(platform, core)
+  if not platform or not platform.valid or platform.name ~= STATION_NAME or not is_at_stellar_orbit(platform) then return false end
+  if not core or not core.valid or core.name ~= CORE_NAME then return false end
   local hub = platform.hub
-  if not hub or not hub.valid then
-    log("Stellar Energy: station core found on a platform without a valid hub; conversion skipped.")
+  if not hub or not hub.valid then return false end
+  local hub_position = {x = hub.position.x, y = hub.position.y}
+
+  -- The vanilla hub is removed ONLY after the player builds the Station Core.
+  hub.destroy()
+  if hub.valid then
+    log("Stellar Energy: failed to remove the vanilla hub during station conversion.")
     return false
   end
 
-  local existing = find_station(platform.force)
-  if existing and existing.index ~= platform.index then return false end
+  -- The player-built core takes the exact position formerly occupied by the hub.
+  if not core.teleport(hub_position) then
+    log("Stellar Energy: hub removed, but Station Core could not be moved to the hub position.")
+    game.print({"stellar-energy.station-core-move-failed"})
+    return false
+  end
 
-  platform.name = STATION_NAME
   platform.paused = true
   storage.stellar_energy_station[platform.force.index] = platform.index
   expose_station(platform)
-
-  game.print({"stellar-energy.station-created", platform.name},
-    {r = 0.35, g = 0.9, b = 1})
+  game.print({"stellar-energy.station-finalized", platform.name}, {r = 0.35, g = 0.9, b = 1})
   return true
 end
 
-local function try_activate_from_core(platform)
-  if not platform or not platform.valid or not is_at_stellar_orbit(platform) then
-    return false
-  end
-  if find_station(platform.force) then return false end
-  if find_station_core(platform) then return activate_station(platform) end
-  return false
+local function try_finalize_station(platform)
+  if not platform or not platform.valid or platform.name ~= STATION_NAME or not is_at_stellar_orbit(platform) then return false end
+  local core = find_station_core(platform)
+  if not core then return false end
+  return finalize_station(platform, core)
 end
 
-local function on_space_platform_built_entity(event)
-  local entity = event.entity
-  if entity and entity.valid and entity.name == CORE_NAME then
-    try_activate_from_core(event.platform)
+local function create_permanent_station(force)
+  local create_ok, station_or_error = pcall(function()
+    return force.create_space_platform{
+      name = STATION_NAME,
+      planet = "nauvis",
+      starter_pack = STARTER_PACK_NAME
+    }
+  end)
+  if not create_ok then
+    log("Stellar Energy: failed to create the station platform: " .. tostring(station_or_error))
+    return nil
   end
+
+  local station = station_or_error
+  if not station or not station.valid then return nil end
+  local hub = station.apply_starter_pack(true) or station.hub
+  if not hub or not hub.valid then station.destroy(); return nil end
+
+  local location_ok, location_error = pcall(function() station.space_location = ORBIT_NAME end)
+  if not location_ok then
+    station.destroy()
+    log("Stellar Energy: failed to move the new station to Stellar Orbit: " .. tostring(location_error))
+    return nil
+  end
+
+  -- Preserve the vanilla hub. It is replaced only when the Station Core is built.
+  station.paused = true
+  storage.stellar_energy_station[force.index] = station.index
+  expose_station(station)
+  return station
+end
+
+local function try_build_station_from_platform(platform)
+  if not platform or not platform.valid or not is_at_stellar_orbit(platform) then return end
+  local force = platform.force
+  if find_station(force) then return end
+  local hub = platform.hub
+  if not hub or not hub.valid then return end
+  local inventory = hub.get_inventory(HUB_INVENTORY)
+  if not inventory or not inventory.valid or inventory.get_item_count(KIT_NAME) < 1 then return end
+
+  local removed = inventory.remove{name = KIT_NAME, count = 1}
+  if removed ~= 1 then return end
+  local station = create_permanent_station(force)
+  if not station then inventory.insert{name = KIT_NAME, count = 1}; return end
+  game.print({"stellar-energy.station-created", station.name}, {r = 0.35, g = 0.9, b = 1})
 end
 
 function M.refresh_all()
@@ -105,38 +137,28 @@ function M.refresh_all()
     if station then
       station.paused = true
       expose_station(station)
-    else
-      for _, platform in pairs(force.platforms) do
-        if is_at_stellar_orbit(platform) then
-          if platform.name == STATION_NAME and (not platform.hub or not platform.hub.valid) then
-            -- Old releases created a separate hub-less platform. Keep it visible
-            -- for save compatibility, but do not mistake it for the new station.
-            platform.name = "Stellar Station (legacy)"
-          end
-          if platform.name == STATION_NAME and platform.hub and platform.hub.valid then
-            storage.stellar_energy_station[force.index] = platform.index
-            platform.paused = true
-            expose_station(platform)
-            break
-          end
-          if try_activate_from_core(platform) then break end
-        end
-      end
+      try_finalize_station(station)
     end
   end
 end
 
 function M.register()
-  script.on_event(defines.events.on_space_platform_built_entity,
-    on_space_platform_built_entity)
+  script.on_event(defines.events.on_space_platform_built_entity, function(event)
+    local entity = event.entity
+    if entity and entity.valid and entity.name == CORE_NAME then try_finalize_station(event.platform) end
+  end)
 
-  -- Also catches a core built before the platform reaches Stellar Orbit,
-  -- or a save loaded after the core was already placed.
   script.on_nth_tick(SCAN_INTERVAL, function()
     for _, force in pairs(game.forces) do
-      if not find_station(force) then
+      local station = find_station(force)
+      if station then
+        try_finalize_station(station)
+      else
         for _, platform in pairs(force.platforms) do
-          if try_activate_from_core(platform) then break end
+          if is_at_stellar_orbit(platform) then
+            try_build_station_from_platform(platform)
+            if find_station(force) then break end
+          end
         end
       end
     end
