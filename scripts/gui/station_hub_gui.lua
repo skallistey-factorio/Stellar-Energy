@@ -392,9 +392,10 @@ local function draw(player, hub)
   destroy_frame(player)
 
   local root = player.gui.screen.add{
-    type = "flow",
+    type = "frame",
     name = FRAME_NAME,
-    direction = "horizontal"
+    direction = "horizontal",
+    style = "invisible_frame"
   }
   root.auto_center = true
   root.style.horizontal_spacing = 8
