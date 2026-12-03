@@ -195,10 +195,10 @@ local function clear_reservation(station_unit)
   state.reservations[station_unit] = nil
 end
 
-local function area_has_foreign_reservation(state, station_unit, area)
+local function area_has_foreign_reservation(state, station_unit, surface_index, area)
   for other_unit, reservation in pairs(state.reservations) do
     if other_unit ~= station_unit and reservation.area
-      and reservation.surface_index == reservation.surface_index
+      and reservation.surface_index == surface_index
       and areas_overlap(area, reservation.area) then
       return true
     end
@@ -322,7 +322,7 @@ local function create_reservation(station_node, ship_entry)
     return false, {"stellar-energy.docking-gui-area-out-of-bounds"}
   end
 
-  if area_has_foreign_reservation(state, station_node.unit_number, area) then
+  if area_has_foreign_reservation(state, station_node.unit_number, surface.index, area) then
     return false, {"stellar-energy.docking-gui-area-reserved"}
   end
 
@@ -340,8 +340,12 @@ local function create_reservation(station_node, ship_entry)
   local existing = surface.find_entities_filtered{
     area = {area.left_top, area.right_bottom}
   }
-  if existing and #existing > 0 then
-    return false, {"stellar-energy.docking-gui-area-blocked"}
+  for _, entity in pairs(existing or {}) do
+    -- Blockers from this node's previous reservation are expected here.
+    -- A different reservation was already rejected by the overlap check.
+    if entity.name ~= BLOCKER then
+      return false, {"stellar-energy.docking-gui-area-blocked"}
+    end
   end
 
   clear_reservation(station_node.unit_number)
@@ -432,8 +436,7 @@ local function open_gui(player, entity, message)
     type = "label",
     caption = entry.kind == "ship"
       and {"stellar-energy.docking-gui-ship-node"}
-      or {"stellar-energy.docking-gui-station-node"},
-    style = "subheader_label"
+      or {"stellar-energy.docking-gui-station-node"}
   }
   title.style.bottom_margin = 6
 
@@ -520,11 +523,6 @@ local function open_gui(player, entity, message)
   status.style.maximal_width = 380
 
   local footer = frame.add{type = "flow", direction = "horizontal"}
-  footer.add{
-    type = "empty-widget",
-    style = "draggable_space",
-    ignored_by_interaction = true
-  }.style.horizontally_stretchable = true
   add_button(
     footer, "se_docking_close",
     {"stellar-energy.docking-gui-close"},
