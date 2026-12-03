@@ -1,122 +1,798 @@
 -- ============================================================
--- STELLAR ENERGY - DOCKING HANDSHAKE
+-- STELLAR ENERGY - DOCKING NODES AND RESERVED BERTHS
 -- Factorio 2.1 + Space Age
 -- ============================================================
--- Matching docking clamps lock a visiting Space Age platform at Stellar
--- Orbit. Item transfer is handled by vanilla platform logistics.
+-- This module owns stable docking-node IDs, node GUIs, connector
+-- orientation checks and station-side berth reservations.
+-- Actual platform-area transfer is deliberately kept separate: the
+-- reserved geometry must be verified before any platform is hidden.
 -- ============================================================
 
 local M = {}
-local ORBIT_NAME = "stellar-orbit"
+
 local STATION_NAME = "Stellar Station"
 local STATION_CORE = "stellar-station-core-hub"
 local STATION_CLAMP = "stellar-station-docking-clamp"
 local SHIP_CLAMP = "stellar-ship-docking-clamp"
-local SCAN_INTERVAL = 30
+local BLOCKER = "stellar-docking-reservation-blocker"
+local FRAME_NAME = "stellar-energy-docking-node-gui"
+local SCAN_INTERVAL = 60
 
-local function platform_at_orbit(platform)
-  if not platform or not platform.valid then return false end
-  local location = platform.space_location
-  return location and location.name == ORBIT_NAME
+local DIR = {
+  [defines.direction.north] = {x = 0, y = -1, name = "north"},
+  [defines.direction.east] = {x = 1, y = 0, name = "east"},
+  [defines.direction.south] = {x = 0, y = 1, name = "south"},
+  [defines.direction.west] = {x = -1, y = 0, name = "west"}
+}
+
+local OPPOSITE = {
+  [defines.direction.north] = defines.direction.south,
+  [defines.direction.east] = defines.direction.west,
+  [defines.direction.south] = defines.direction.north,
+  [defines.direction.west] = defines.direction.east
+}
+
+local function valid(object)
+  return object and object.valid
 end
 
-local function find_entity(platform, name)
-  local surface = platform and platform.valid and platform.surface
-  if not surface or not surface.valid then return nil end
-  local found = surface.find_entities_filtered{name = name, limit = 1}
-  return found and found[1] or nil
+local function get_state()
+  storage.stellar_energy_docking = storage.stellar_energy_docking or {}
+  local state = storage.stellar_energy_docking
+
+  -- The old experimental implementation stored docks directly under force
+  -- indices. Keep those legacy entries untouched while migrating to named
+  -- tables so existing saves can be recovered safely.
+  state.next_node_id = state.next_node_id or 1
+  state.nodes_by_unit = state.nodes_by_unit or {}
+  state.nodes_by_id = state.nodes_by_id or {}
+  state.reservations = state.reservations or {}
+  state.gui = state.gui or {}
+  return state
 end
 
-local function find_station(force)
-  for _, platform in pairs(force.platforms) do
-    local hub = platform.valid and platform.hub
-    if platform.valid and platform.name == STATION_NAME
-      and platform_at_orbit(platform)
-      and hub and hub.valid and hub.name == STATION_CORE
-      and find_entity(platform, STATION_CORE) then
-      return platform
-    end
+local function node_kind(entity)
+  if not valid(entity) then return nil end
+  if entity.name == SHIP_CLAMP then return "ship" end
+  if entity.name == STATION_CLAMP then return "station" end
+  return nil
+end
+
+local function get_platform(entity)
+  local surface = valid(entity) and entity.surface
+  if not valid(surface) then return nil end
+  local platform = surface.platform
+  return valid(platform) and platform or nil
+end
+
+local function ensure_node(entity)
+  local kind = node_kind(entity)
+  if not kind or not entity.unit_number then return nil end
+
+  local state = get_state()
+  local entry = state.nodes_by_unit[entity.unit_number]
+  if entry and entry.entity == entity then
+    entry.platform = get_platform(entity)
+    entry.kind = kind
+    return entry
   end
-end
 
-local function find_platform_clamp(force, station)
-  for _, platform in pairs(force.platforms) do
-    if platform.valid and platform.index ~= station.index
-      and platform.hub and platform.hub.valid and platform_at_orbit(platform)
-      and (platform.state == defines.space_platform_state.waiting_at_station
-        or platform.state == defines.space_platform_state.paused) then
-      local clamp = find_entity(platform, SHIP_CLAMP)
-      if clamp then return platform, clamp end
-    end
-  end
-end
+  local id = string.format("SE-%06d", state.next_node_id)
+  state.next_node_id = state.next_node_id + 1
 
-local function release_dock(force, ship_index, dock, announce)
-  local ship = force.platforms[ship_index]
-  if ship and ship.valid then
-    if not dock.was_paused then ship.paused = false end
-    ship.hidden = dock.was_hidden or false
-    local surface = ship.surface
-    if surface and surface.valid then force.set_surface_hidden(surface, dock.surface_was_hidden or false) end
-  end
-  storage.stellar_energy_docking[force.index][ship_index] = nil
-  if announce then game.print({"stellar-energy.docking-released", ship and ship.name or tostring(ship_index)}) end
-end
-
-local function validate_existing_docks(force)
-  local docks = storage.stellar_energy_docking[force.index]
-  for ship_index, dock in pairs(docks) do
-    local station = force.platforms[dock.station_index]
-    local ship = force.platforms[ship_index]
-    local station_clamp = station and station.valid and find_entity(station, STATION_CLAMP)
-    local ship_clamp = ship and ship.valid and find_entity(ship, SHIP_CLAMP)
-    if not station_clamp or not ship_clamp or not platform_at_orbit(station) or not platform_at_orbit(ship) then
-      release_dock(force, ship_index, dock, true)
-    end
-  end
-end
-
-local function try_dock(force)
-  local docks = storage.stellar_energy_docking[force.index]
-  if next(docks) then return end
-  local station = find_station(force)
-  if not station or not find_entity(station, STATION_CLAMP) then return end
-  local ship = find_platform_clamp(force, station)
-  if not ship then return end
-
-  local was_paused = ship.paused
-  local was_hidden = ship.hidden
-  local surface_was_hidden = force.get_surface_hidden(ship.surface)
-  ship.paused = true
-  ship.hidden = true
-  force.set_surface_hidden(ship.surface, true)
-  docks[ship.index] = {
-    station_index = station.index,
-    was_paused = was_paused,
-    was_hidden = was_hidden,
-    surface_was_hidden = surface_was_hidden,
-    docked_tick = game.tick
+  entry = {
+    id = id,
+    kind = kind,
+    entity = entity,
+    platform = get_platform(entity),
+    target_id = nil,
+    direction_render_id = nil
   }
-  game.print({"stellar-energy.docking-locked", ship.name, station.name}, {r = 0.35, g = 0.9, b = 1})
+
+  state.nodes_by_unit[entity.unit_number] = entry
+  state.nodes_by_id[id] = entry
+  return entry
 end
 
-local function scan_all()
+local function resolve_node(id)
+  if type(id) ~= "string" or id == "" then return nil end
+  local entry = get_state().nodes_by_id[id]
+  if not entry or not valid(entry.entity) then return nil end
+  entry.platform = get_platform(entry.entity)
+  return entry
+end
+
+local function get_foundation_bounds(surface)
+  if not valid(surface) then return nil end
+
+  local tiles = surface.find_tiles_filtered{name = "space-platform-foundation"}
+  if not tiles or #tiles == 0 then return nil end
+
+  local left, top = math.huge, math.huge
+  local right, bottom = -math.huge, -math.huge
+
+  for _, tile in pairs(tiles) do
+    local p = tile.position
+    left = math.min(left, p.x)
+    top = math.min(top, p.y)
+    right = math.max(right, p.x + 1)
+    bottom = math.max(bottom, p.y + 1)
+  end
+
+  return {
+    left = left,
+    top = top,
+    right = right,
+    bottom = bottom,
+    width = right - left,
+    height = bottom - top
+  }
+end
+
+local function node_is_on_facing_edge(entity, bounds)
+  if not valid(entity) or not bounds then return false end
+  local direction = DIR[entity.direction]
+  if not direction then return false end
+
+  local x = math.floor(entity.position.x)
+  local y = math.floor(entity.position.y)
+
+  if entity.direction == defines.direction.west then
+    return x == bounds.left
+  elseif entity.direction == defines.direction.east then
+    return x == bounds.right - 1
+  elseif entity.direction == defines.direction.north then
+    return y == bounds.top
+  elseif entity.direction == defines.direction.south then
+    return y == bounds.bottom - 1
+  end
+
+  return false
+end
+
+local function make_area(bounds, dx, dy)
+  return {
+    left_top = {x = bounds.left + dx, y = bounds.top + dy},
+    right_bottom = {x = bounds.right + dx, y = bounds.bottom + dy}
+  }
+end
+
+local function areas_overlap(a, b)
+  return a.left_top.x < b.right_bottom.x
+    and a.right_bottom.x > b.left_top.x
+    and a.left_top.y < b.right_bottom.y
+    and a.right_bottom.y > b.left_top.y
+end
+
+local function destroy_render(id)
+  if not id then return end
+  local object = rendering.get_object_by_id(id)
+  if valid(object) then object.destroy() end
+end
+
+local function clear_reservation(station_unit)
+  local state = get_state()
+  local reservation = state.reservations[station_unit]
+  if not reservation then return end
+
+  local surface = game.surfaces[reservation.surface_index]
+  if valid(surface) and reservation.area then
+    local blockers = surface.find_entities_filtered{
+      name = BLOCKER,
+      area = {
+        reservation.area.left_top,
+        reservation.area.right_bottom
+      }
+    }
+    for _, blocker in pairs(blockers) do
+      if valid(blocker) then blocker.destroy() end
+    end
+  end
+
+  destroy_render(reservation.rectangle_render_id)
+  destroy_render(reservation.connector_render_id)
+  destroy_render(reservation.label_render_id)
+  state.reservations[station_unit] = nil
+end
+
+local function area_has_foreign_reservation(state, station_unit, area)
+  for other_unit, reservation in pairs(state.reservations) do
+    if other_unit ~= station_unit and reservation.area
+      and reservation.surface_index == reservation.surface_index
+      and areas_overlap(area, reservation.area) then
+      return true
+    end
+  end
+  return false
+end
+
+local function draw_reservation(surface, area, station_node, ship_node, ship_id, width, height)
+  local rectangle = rendering.draw_rectangle{
+    surface = surface,
+    left_top = area.left_top,
+    right_bottom = area.right_bottom,
+    color = {r = 1, g = 0.12, b = 0.12, a = 0.8},
+    width = 4,
+    filled = false,
+    draw_on_ground = false
+  }
+
+  local connector = rendering.draw_line{
+    surface = surface,
+    from = station_node.position,
+    to = {
+      x = station_node.position.x + DIR[station_node.direction].x * 1.5,
+      y = station_node.position.y + DIR[station_node.direction].y * 1.5
+    },
+    color = {r = 0.25, g = 0.85, b = 1, a = 0.95},
+    width = 4
+  }
+
+  local label = rendering.draw_text{
+    surface = surface,
+    target = {
+      x = (area.left_top.x + area.right_bottom.x) / 2,
+      y = area.left_top.y + 0.5
+    },
+    text = ship_id .. "  " .. width .. "x" .. height,
+    color = {r = 1, g = 0.35, b = 0.35},
+    scale = 1.5,
+    alignment = "center",
+    vertical_alignment = "top",
+    draw_on_ground = false
+  }
+
+  return rectangle.id, connector.id, label.id
+end
+
+local function create_blockers(surface, force, area)
+  local positions = {}
+  for y = area.left_top.y, area.right_bottom.y - 1 do
+    for x = area.left_top.x, area.right_bottom.x - 1 do
+      local blocker = surface.create_entity{
+        name = BLOCKER,
+        position = {x = x + 0.5, y = y + 0.5},
+        force = force,
+        create_build_effect_smoke = false
+      }
+      if not valid(blocker) then
+        local created = surface.find_entities_filtered{
+          name = BLOCKER,
+          area = {area.left_top, area.right_bottom}
+        }
+        for _, entity in pairs(created) do
+          if valid(entity) then entity.destroy() end
+        end
+        return nil
+      end
+      positions[#positions + 1] = {x = x, y = y}
+    end
+  end
+  return positions
+end
+
+local function create_reservation(station_node, ship_entry)
+  local state = get_state()
+  local station_entry = ensure_node(station_node)
+  local ship_node = ship_entry and ship_entry.entity
+  local ship_platform = ship_entry and ship_entry.platform
+  local station_platform = get_platform(station_node)
+
+  if not valid(station_platform) or not valid(ship_platform) then
+    return false, {"stellar-energy.docking-gui-no-platform"}
+  end
+  if station_platform.index == ship_platform.index then
+    return false, {"stellar-energy.docking-gui-same-platform"}
+  end
+  if station_node.force.index ~= ship_node.force.index then
+    return false, {"stellar-energy.docking-gui-wrong-force"}
+  end
+
+  local station_bounds = get_foundation_bounds(station_platform.surface)
+  local ship_bounds = get_foundation_bounds(ship_platform.surface)
+  if not station_bounds or not ship_bounds then
+    return false, {"stellar-energy.docking-gui-no-foundation"}
+  end
+
+  if not node_is_on_facing_edge(station_node, station_bounds)
+    or not node_is_on_facing_edge(ship_node, ship_bounds) then
+    return false, {"stellar-energy.docking-gui-not-edge"}
+  end
+
+  if OPPOSITE[station_node.direction] ~= ship_node.direction then
+    return false, {"stellar-energy.docking-gui-direction-mismatch"}
+  end
+
+  local direction = DIR[station_node.direction]
+  local destination_ship_node = {
+    x = math.floor(station_node.position.x) + direction.x + 0.5,
+    y = math.floor(station_node.position.y) + direction.y + 0.5
+  }
+
+  local dx = destination_ship_node.x - ship_node.position.x
+  local dy = destination_ship_node.y - ship_node.position.y
+  if dx ~= math.floor(dx) or dy ~= math.floor(dy) then
+    return false, {"stellar-energy.docking-gui-alignment-error"}
+  end
+
+  local area = make_area(ship_bounds, dx, dy)
+  local surface = station_platform.surface
+  if area.left_top.x < -100000 or area.left_top.y < -100000
+    or area.right_bottom.x > 100000 or area.right_bottom.y > 100000 then
+    return false, {"stellar-energy.docking-gui-area-out-of-bounds"}
+  end
+
+  if area_has_foreign_reservation(state, station_node.unit_number, area) then
+    return false, {"stellar-energy.docking-gui-area-reserved"}
+  end
+
+  -- Berths must be genuinely empty. The ship foundation will be copied into
+  -- this rectangle during the transfer phase; no existing station structure
+  -- or foundation may be overwritten.
+  for y = area.left_top.y, area.right_bottom.y - 1 do
+    for x = area.left_top.x, area.right_bottom.x - 1 do
+      if surface.get_tile(x, y).name ~= "empty-space" then
+        return false, {"stellar-energy.docking-gui-area-blocked"}
+      end
+    end
+  end
+
+  local existing = surface.find_entities_filtered{
+    area = {area.left_top, area.right_bottom}
+  }
+  if existing and #existing > 0 then
+    return false, {"stellar-energy.docking-gui-area-blocked"}
+  end
+
+  clear_reservation(station_node.unit_number)
+
+  local blocker_positions = create_blockers(surface, station_node.force, area)
+  if not blocker_positions then
+    return false, {"stellar-energy.docking-gui-blocker-failed"}
+  end
+
+  local rectangle_id, connector_id, label_id = draw_reservation(
+    surface, area, station_node, ship_node, ship_entry.id,
+    ship_bounds.width, ship_bounds.height
+  )
+
+  local reservation = {
+    station_unit_number = station_node.unit_number,
+    ship_node_id = ship_entry.id,
+    ship_platform_index = ship_platform.index,
+    ship_node_unit_number = ship_node.unit_number,
+    station_platform_index = station_platform.index,
+    surface_index = surface.index,
+    area = area,
+    offset = {x = dx, y = dy},
+    width = ship_bounds.width,
+    height = ship_bounds.height,
+    blocker_positions = blocker_positions,
+    rectangle_render_id = rectangle_id,
+    connector_render_id = connector_id,
+    label_render_id = label_id,
+    created_tick = game.tick
+  }
+
+  state.reservations[station_node.unit_number] = reservation
+  station_entry.target_id = ship_entry.id
+  station_entry.reservation = reservation
+  return true, {
+    "stellar-energy.docking-gui-reservation-created",
+    ship_bounds.width,
+    ship_bounds.height
+  }
+end
+
+local function direction_name(entity)
+  local direction = DIR[entity.direction]
+  return direction and {"stellar-energy.docking-direction-" .. direction.name}
+    or {"stellar-energy.docking-direction-unknown"}
+end
+
+local function destroy_gui(player)
+  local frame = player.gui.screen[FRAME_NAME]
+  if valid(frame) then frame.destroy() end
+  if storage.stellar_energy_docking and storage.stellar_energy_docking.gui then
+    storage.stellar_energy_docking.gui[player.index] = nil
+  end
+end
+
+local function add_button(parent, name, caption, action, unit_number)
+  local button = parent.add{
+    type = "button",
+    name = name,
+    caption = caption
+  }
+  button.tags = {
+    se_docking_action = action,
+    unit_number = unit_number
+  }
+  return button
+end
+
+local function open_gui(player, entity, message)
+  if not valid(player) or not valid(entity) then return end
+  local entry = ensure_node(entity)
+  if not entry then return end
+
+  local old = player.gui.screen[FRAME_NAME]
+  if valid(old) then old.destroy() end
+
+  local frame = player.gui.screen.add{
+    type = "frame",
+    name = FRAME_NAME,
+    direction = "vertical",
+    caption = {"stellar-energy.docking-gui-title"}
+  }
+  frame.auto_center = true
+  frame.style.padding = 12
+
+  local title = frame.add{
+    type = "label",
+    caption = entry.kind == "ship"
+      and {"stellar-energy.docking-gui-ship-node"}
+      or {"stellar-energy.docking-gui-station-node"},
+    style = "subheader_label"
+  }
+  title.style.bottom_margin = 6
+
+  frame.add{
+    type = "label",
+    caption = {"stellar-energy.docking-gui-node-id", entry.id}
+  }
+  frame.add{
+    type = "label",
+    caption = {"stellar-energy.docking-gui-direction", direction_name(entity)}
+  }
+
+  if entry.kind == "ship" then
+    local platform = entry.platform
+    frame.add{
+      type = "label",
+      caption = {
+        "stellar-energy.docking-gui-platform",
+        valid(platform) and platform.name or "?"
+      }
+    }
+    frame.add{
+      type = "label",
+      caption = {"stellar-energy.docking-gui-ship-help"}
+    }
+  else
+    frame.add{
+      type = "label",
+      caption = {"stellar-energy.docking-gui-target"}
+    }
+    local target = frame.add{
+      type = "textfield",
+      name = "se_docking_target_id",
+      text = entry.target_id or "",
+      numeric = false,
+      allow_decimal = false,
+      allow_negative = false
+    }
+    target.style.minimal_width = 220
+
+    local actions = frame.add{type = "flow", direction = "horizontal"}
+    add_button(
+      actions, "se_docking_apply_target",
+      {"stellar-energy.docking-gui-apply"},
+      "set-target", entity.unit_number
+    )
+    add_button(
+      actions, "se_docking_clear_target",
+      {"stellar-energy.docking-gui-clear"},
+      "clear-target", entity.unit_number
+    )
+
+    local reservation = get_state().reservations[entity.unit_number]
+    if reservation then
+      frame.add{
+        type = "label",
+        caption = {
+          "stellar-energy.docking-gui-reserved-size",
+          reservation.width,
+          reservation.height
+        }
+      }
+      frame.add{
+        type = "label",
+        caption = {
+          "stellar-energy.docking-gui-waiting",
+          reservation.ship_node_id
+        }
+      }
+    else
+      frame.add{
+        type = "label",
+        caption = {"stellar-energy.docking-gui-no-reservation"}
+      }
+    end
+  end
+
+  local status = frame.add{
+    type = "label",
+    name = "se_docking_status",
+    caption = message or ""
+  }
+  status.style.single_line = false
+  status.style.maximal_width = 380
+
+  local footer = frame.add{type = "flow", direction = "horizontal"}
+  footer.add{
+    type = "empty-widget",
+    style = "draggable_space",
+    ignored_by_interaction = true
+  }.style.horizontally_stretchable = true
+  add_button(
+    footer, "se_docking_close",
+    {"stellar-energy.docking-gui-close"},
+    "close", entity.unit_number
+  )
+
+  storage.stellar_energy_docking.gui[player.index] = {
+    entity = entity,
+    unit_number = entity.unit_number
+  }
+  player.opened = frame
+end
+
+local function report_to_player(player, message)
+  if not valid(player) then return end
+  local frame = player.gui.screen[FRAME_NAME]
+  local label = valid(frame) and frame["se_docking_status"]
+  if valid(label) then
+    label.caption = message
+  else
+    player.print(message)
+  end
+end
+
+local function get_entry_by_unit(unit_number)
+  return get_state().nodes_by_unit[unit_number]
+end
+
+local function clear_node_target(station_node)
+  local entry = ensure_node(station_node)
+  if not entry then return end
+  clear_reservation(station_node.unit_number)
+  entry.target_id = nil
+  entry.reservation = nil
+end
+
+local function set_node_target(player, station_node, target_id)
+  local ship_entry = resolve_node(target_id)
+  if not ship_entry or ship_entry.kind ~= "ship" then
+    report_to_player(player, {"stellar-energy.docking-gui-target-invalid"})
+    return false
+  end
+
+  local ok, message = create_reservation(station_node, ship_entry)
+  report_to_player(player, message)
+  if ok then
+    -- Refresh the station-node panel with the confirmed target and reserved size.
+    open_gui(player, station_node, message)
+  end
+  return ok
+end
+
+function M.on_selected_entity_changed(event)
+  local player = game.get_player(event.player_index)
+  if not valid(player) then return end
+
+  local selected = player.selected
+  if not valid(selected) or not node_kind(selected) then return end
+
+  ensure_node(selected)
+  open_gui(player, selected)
+end
+
+function M.on_gui_click(event)
+  local element = event.element
+  if not valid(element) then return false end
+  local tags = element.tags
+  local action = tags and tags.se_docking_action
+  if not action then return false end
+
+  local player = game.get_player(event.player_index)
+  if not valid(player) then return true end
+
+  if action == "close" then
+    player.opened = nil
+    destroy_gui(player)
+    return true
+  end
+
+  local entry = get_entry_by_unit(tags.unit_number)
+  local entity = entry and entry.entity
+  if not valid(entity) then
+    report_to_player(player, {"stellar-energy.docking-gui-node-missing"})
+    return true
+  end
+
+  if action == "clear-target" then
+    clear_node_target(entity)
+    open_gui(player, entity, {"stellar-energy.docking-gui-zone-cleared"})
+    return true
+  elseif action == "set-target" and entry.kind == "station" then
+    local frame = player.gui.screen[FRAME_NAME]
+    local field = valid(frame) and frame["se_docking_target_id"]
+    local target_id = valid(field) and string.gsub(field.text, "^%s*(.-)%s*$", "%1") or ""
+    set_node_target(player, entity, target_id)
+    return true
+  end
+
+  return true
+end
+
+function M.on_gui_closed(event)
+  local element = event.element
+  if not valid(element) or element.name ~= FRAME_NAME then return false end
+
+  local player = game.get_player(event.player_index)
+  if valid(player) then destroy_gui(player) end
+  return true
+end
+
+local function ensure_direction_visual(entry)
+  if not valid(entry.entity) then return end
+  local id = entry.direction_render_id
+  local object = id and rendering.get_object_by_id(id)
+  if valid(object) then return end
+
+  local vector = DIR[entry.entity.direction]
+  if not vector then return end
+
+  local p = entry.entity.position
+  local render_object = rendering.draw_line{
+    surface = entry.entity.surface,
+    from = {x = p.x, y = p.y},
+    to = {x = p.x + vector.x * 1.25, y = p.y + vector.y * 1.25},
+    color = {r = 0.25, g = 0.85, b = 1, a = 0.95},
+    width = 4
+  }
+  entry.direction_render_id = render_object.id
+end
+
+local function cleanup_stale_nodes()
+  local state = get_state()
+  for unit_number, entry in pairs(state.nodes_by_unit) do
+    if not valid(entry.entity) then
+      if entry.kind == "station" then clear_reservation(unit_number) end
+      destroy_render(entry.direction_render_id)
+      state.nodes_by_unit[unit_number] = nil
+      state.nodes_by_id[entry.id] = nil
+    end
+  end
+end
+
+local function scan_nodes()
+  local state = get_state()
+  cleanup_stale_nodes()
+
   for _, force in pairs(game.forces) do
-    storage.stellar_energy_docking[force.index] = storage.stellar_energy_docking[force.index] or {}
-    validate_existing_docks(force)
-    try_dock(force)
+    for _, platform in pairs(force.platforms) do
+      if valid(platform) and valid(platform.surface) then
+        for _, name in ipairs({STATION_CLAMP, SHIP_CLAMP}) do
+          local entities = platform.surface.find_entities_filtered{name = name}
+          for _, entity in pairs(entities) do
+            local entry = ensure_node(entity)
+            if entry then ensure_direction_visual(entry) end
+          end
+        end
+      end
+    end
+  end
+end
+
+local function handle_built_tile(event)
+  local platform = event.platform
+  if not valid(platform) or not valid(platform.surface) then return end
+  local state = get_state()
+  local restore = {}
+  local refund_count = 0
+
+  for _, old in pairs(event.tiles or {}) do
+    local p = old.position
+    for _, reservation in pairs(state.reservations) do
+      if reservation.surface_index == platform.surface.index
+        and p.x >= reservation.area.left_top.x
+        and p.x < reservation.area.right_bottom.x
+        and p.y >= reservation.area.left_top.y
+        and p.y < reservation.area.right_bottom.y then
+        restore[#restore + 1] = {name = "empty-space", position = p}
+        refund_count = refund_count + 1
+        break
+      end
+    end
+  end
+
+  if #restore == 0 then return end
+  platform.surface.set_tiles(restore, false, false, false)
+
+  if refund_count > 0 and valid(event.inventory) and event.item then
+    event.inventory.insert{
+      name = event.item.name,
+      count = refund_count,
+      quality = valid(event.quality) and event.quality.name or "normal"
+    }
+  end
+end
+
+local function handle_built_entity(event)
+  local entity = event.entity
+  local platform = event.platform
+  if not valid(entity) or not valid(platform) then return end
+
+  if node_kind(entity) then
+    local entry = ensure_node(entity)
+    if entry then ensure_direction_visual(entry) end
+    return
+  end
+
+  local state = get_state()
+  for _, reservation in pairs(state.reservations) do
+    if reservation.surface_index == entity.surface.index
+      and entity.position.x >= reservation.area.left_top.x
+      and entity.position.x < reservation.area.right_bottom.x
+      and entity.position.y >= reservation.area.left_top.y
+      and entity.position.y < reservation.area.right_bottom.y then
+      local stack = event.stack
+      local item_name = valid(stack) and stack.valid_for_read and stack.name
+      local quality = valid(stack) and stack.valid_for_read and stack.quality
+      entity.destroy()
+
+      local hub = valid(platform.hub) and platform.hub
+      local inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
+      if valid(inventory) and item_name then
+        inventory.insert{
+          name = item_name,
+          count = 1,
+          quality = valid(quality) and quality.name or "normal"
+        }
+      end
+      return
+    end
   end
 end
 
 function M.refresh_all()
-  storage.stellar_energy_docking = storage.stellar_energy_docking or {}
-  for _, force in pairs(game.forces) do
-    storage.stellar_energy_docking[force.index] = storage.stellar_energy_docking[force.index] or {}
+  local state = get_state()
+
+  -- Recover old experimental handshake entries. That version hid a ship
+  -- without creating a station-side copy, so do not leave those ships hidden.
+  for key, legacy_docks in pairs(state) do
+    if type(key) == "number" and type(legacy_docks) == "table" then
+      for ship_index, dock in pairs(legacy_docks) do
+        local force = game.forces[key]
+        local ship = force and force.platforms[ship_index]
+        if valid(ship) then
+          ship.paused = dock.was_paused == true
+          ship.hidden = dock.was_hidden == true
+          if valid(ship.surface) then
+            force.set_surface_hidden(ship.surface, dock.surface_was_hidden == true)
+          end
+        end
+      end
+      state[key] = nil
+    end
   end
+
+  scan_nodes()
 end
 
 function M.register()
-  script.on_nth_tick(SCAN_INTERVAL, scan_all)
+  local previous_built_handler = script.get_event_handler(defines.events.on_space_platform_built_entity)
+  script.on_event(defines.events.on_space_platform_built_entity, function(event)
+    if previous_built_handler then previous_built_handler(event) end
+    handle_built_entity(event)
+  end)
+
+  script.on_event(defines.events.on_space_platform_built_tile, handle_built_tile)
+  script.on_event(defines.events.on_selected_entity_changed, M.on_selected_entity_changed)
+
+  script.on_nth_tick(SCAN_INTERVAL, scan_nodes)
 end
 
 return M
