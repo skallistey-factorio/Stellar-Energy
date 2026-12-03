@@ -398,7 +398,6 @@ local function draw(player, hub)
     style = "invisible_frame"
   }
   root.auto_center = true
-  root.style.horizontal_spacing = 8
 
   local frame = root.add{
     type = "frame",
