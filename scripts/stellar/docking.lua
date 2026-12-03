@@ -9,7 +9,7 @@
 local M = {}
 local ORBIT_NAME = "stellar-orbit"
 local STATION_NAME = "Stellar Station"
-local STATION_CORE = "stellar-station-core"
+local STATION_CORE = "stellar-station-core-hub"
 local STATION_CLAMP = "stellar-station-docking-clamp"
 local SHIP_CLAMP = "stellar-ship-docking-clamp"
 local SCAN_INTERVAL = 30
