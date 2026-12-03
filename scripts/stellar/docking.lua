@@ -746,25 +746,30 @@ function M.on_custom_input(event)
   if not valid(player) then return end
 
   local selected = nil
-  local surface = player.surface
-  if valid(surface) and event.cursor_position then
-    local found = surface.find_entities_filtered{
-      position = event.cursor_position,
+
+  -- Prefer the currently selected world entity. This also works in remote
+  -- platform view, where player.surface may still refer to the character's
+  -- physical surface.
+  local candidate = player.selected
+  if valid(candidate) and node_kind(candidate) and event.cursor_position then
+    local dx = math.abs(candidate.position.x - event.cursor_position.x)
+    local dy = math.abs(candidate.position.y - event.cursor_position.y)
+    if dx <= 0.75 and dy <= 0.75 then selected = candidate end
+  end
+
+  -- Fallback for cases where the selection cache has not updated yet. Use a
+  -- small area around the mouse point rather than an exact-position query.
+  if not node_kind(selected) and valid(player.surface) and event.cursor_position then
+    local p = event.cursor_position
+    local found = player.surface.find_entities_filtered{
+      area = {
+        {x = p.x - 0.5, y = p.y - 0.5},
+        {x = p.x + 0.5, y = p.y + 0.5}
+      },
       name = {STATION_CLAMP, SHIP_CLAMP},
       limit = 1
     }
     selected = found and found[1] or nil
-  end
-
-  -- In remote view the player's selected entity can be available even when
-  -- player.surface is not the viewed platform surface.
-  if not node_kind(selected) then
-    local candidate = player.selected
-    if valid(candidate) and node_kind(candidate) and event.cursor_position then
-      local dx = math.abs(candidate.position.x - event.cursor_position.x)
-      local dy = math.abs(candidate.position.y - event.cursor_position.y)
-      if dx <= 0.75 and dy <= 0.75 then selected = candidate end
-    end
   end
 
   if not node_kind(selected) then return end
