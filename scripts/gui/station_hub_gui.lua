@@ -222,11 +222,7 @@ local function build_manual_section_grid(parent, section)
         tooltip = {
           "",
           {"item-name." .. item_value.name},
-          "\\nLeft click: +1 stack",
-          "\\nShift + left click: +1",
-          "\\nRight click: -1 stack",
-          "\\nShift + right click: -1",
-          "\\nMiddle click: clear request"
+          {"stellar-energy.station-gui-request-slot-tooltip"}
         },
         tags = {
           se_action = "request-slot-adjust",
