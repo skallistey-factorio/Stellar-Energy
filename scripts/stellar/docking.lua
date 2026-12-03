@@ -9,6 +9,8 @@
 -- ============================================================
 
 local M = {}
+local dock_ship
+local active_clone_capture = nil
 
 local STATION_NAME = "Stellar Station"
 local STATION_CORE = "stellar-station-core-hub"
@@ -637,7 +639,8 @@ local function open_gui(player, entity, message)
       type = "drop-down",
       name = "se_docking_target_id",
       items = {{"stellar-energy.docking-gui-select-ship-id"}},
-      selected_index = 1
+      selected_index = 1,
+      enabled = entry.docked_platform_index == nil
     }
     target.style.minimal_width = 260
     update_target_dropdown(target, entry)
@@ -682,6 +685,25 @@ local function open_gui(player, entity, message)
       caption = {"stellar-energy.docking-gui-no-reservation"}
     }
     empty_label.visible = reservation == nil
+
+    local dock_button = frame.add{
+      type = "button",
+      name = "se_docking_commit",
+      caption = {"stellar-energy.docking-gui-dock"},
+      enabled = reservation ~= nil
+    }
+    dock_button.tags = {
+      se_docking_action = "dock",
+      unit_number = entity.unit_number
+    }
+
+    local docked_label = frame.add{
+      type = "label",
+      name = "se_docking_docked",
+      caption = {"stellar-energy.docking-gui-docked"}
+    }
+    docked_label.visible = entry.docked_platform_index ~= nil
+    dock_button.visible = entry.docked_platform_index == nil
   end
 
   local status = frame.add{
@@ -715,9 +737,22 @@ local function refresh_open_gui(player, entity, message)
 
   if entry.kind == "station" then
     update_target_dropdown(frame["se_docking_target_id"], entry)
+    local target = frame["se_docking_target_id"]
+    if valid(target) then target.enabled = entry.docked_platform_index == nil end
   end
 
   local reservation = get_state().reservations[entity.unit_number]
+  local docked = entry.docked_platform_index ~= nil
+    and get_state().docks
+    and get_state().docks[entry.docked_platform_index] ~= nil
+  local dock_button = frame["se_docking_commit"]
+  local docked_label = frame["se_docking_docked"]
+  if valid(dock_button) then
+    dock_button.visible = entry.kind == "station" and not docked
+    dock_button.enabled = reservation ~= nil and not docked
+  end
+  if valid(docked_label) then docked_label.visible = docked == true end
+
   local size_label = frame["se_docking_reserved_size"]
   local waiting_label = frame["se_docking_waiting"]
   local empty_label = frame["se_docking_no_reservation"]
@@ -822,6 +857,15 @@ function M.on_custom_input(event)
   open_gui(player, selected)
 end
 
+dock_ship = function(player, station_node)
+  local ok, message = perform_docking(player, station_node)
+  report_to_player(player, message)
+  if ok then
+    refresh_open_gui(player, station_node, message)
+  end
+  return ok
+end
+
 function M.on_gui_click(event)
   local element = event.element
   if not valid(element) then return false end
@@ -846,11 +890,22 @@ function M.on_gui_click(event)
     return true
   end
 
-  if action == "clear-target" then
+  if action == "dock" and entry.kind == "station" then
+    dock_ship(player, entity)
+    return true
+  elseif action == "clear-target" then
+    if entry.docked_platform_index then
+      report_to_player(player, {"stellar-energy.docking-gui-cannot-clear-while-docked"})
+      return true
+    end
     clear_node_target(entity)
     refresh_open_gui(player, entity, {"stellar-energy.docking-gui-zone-cleared"})
     return true
   elseif action == "set-target" and entry.kind == "station" then
+    if entry.docked_platform_index then
+      report_to_player(player, {"stellar-energy.docking-gui-already-docked"})
+      return true
+    end
     local frame = player.gui.screen[FRAME_NAME]
     local dropdown = valid(frame) and frame["se_docking_target_id"]
     local ids = valid(dropdown) and dropdown.tags and dropdown.tags.target_ids or {}
@@ -952,6 +1007,283 @@ ensure_direction_visual = function(entry)
   }
   entry.direction_render_id = render_object.id
   entry.render_direction = direction_value
+end
+
+local function entity_inside_footprint(entity, tile_lookup)
+  if not valid(entity) or not tile_lookup then return false end
+  if entity.type == "character" or entity.type == "resource"
+    or entity.type == "space-platform-hub"
+    or entity.name == "space-platform-hub" then
+    return false
+  end
+
+  local center_x = math.floor(entity.position.x)
+  local center_y = math.floor(entity.position.y)
+  if entity.type == "asteroid-collector" or entity.type == "thruster" then
+    return tile_lookup[tile_key(center_x, center_y)] == true
+  end
+
+  local ok, box = pcall(function() return entity.bounding_box end)
+  if not ok or not box then
+    return tile_lookup[tile_key(center_x, center_y)] == true
+  end
+
+  local min_x = math.floor(box.left_top.x)
+  local max_x = math.ceil(box.right_bottom.x) - 1
+  local min_y = math.floor(box.left_top.y)
+  local max_y = math.ceil(box.right_bottom.y) - 1
+
+  for x = min_x, max_x do
+    for y = min_y, max_y do
+      if not tile_lookup[tile_key(x, y)] then return false end
+    end
+  end
+  return true
+end
+
+local function collect_clone_source_positions(source_surface, source_bounds, tile_lookup)
+  local entities = source_surface.find_entities_filtered{
+    area = {
+      {x = source_bounds.left, y = source_bounds.top},
+      {x = source_bounds.right, y = source_bounds.bottom}
+    }
+  }
+
+  local positions = {}
+  local seen = {}
+  for _, entity in pairs(entities or {}) do
+    if entity_inside_footprint(entity, tile_lookup) then
+      local x = math.floor(entity.position.x)
+      local y = math.floor(entity.position.y)
+      local key = tile_key(x, y)
+      if tile_lookup[key] and not seen[key] then
+        seen[key] = true
+        positions[#positions + 1] = {x = x, y = y}
+      end
+    end
+  end
+  return positions
+end
+
+local function rollback_docking_copy(capture, destination_surface, reservation, force)
+  for _, entity in ipairs(capture and capture.entities or {}) do
+    if valid(entity) then entity.destroy() end
+  end
+
+  local empty_tiles = {}
+  for _, tile in ipairs(reservation.tile_positions or {}) do
+    empty_tiles[#empty_tiles + 1] = {
+      name = "empty-space",
+      position = {x = tile.x, y = tile.y}
+    }
+  end
+  if #empty_tiles > 0 then
+    destination_surface.set_tiles(empty_tiles, false, false, false)
+  end
+
+  reservation.blocker_positions = create_blockers(
+    destination_surface, force, reservation.tile_positions
+  )
+end
+
+local function perform_docking(player, station_node)
+  local state = get_state()
+  state.docks = state.docks or {}
+
+  local station_entry = ensure_node(station_node)
+  local reservation = station_entry and state.reservations[station_node.unit_number]
+  if not reservation then
+    return false, {"stellar-energy.docking-gui-reservation-required"}
+  end
+
+  local ship_entry = resolve_node(reservation.ship_node_id)
+  local ship_node = ship_entry and ship_entry.entity
+  local ship_platform = ship_entry and ship_entry.platform
+  local station_platform = get_platform(station_node)
+
+  if not valid(station_platform) or not valid(ship_platform) or not valid(ship_node) then
+    return false, {"stellar-energy.docking-gui-node-missing"}
+  end
+  if state.docks[ship_platform.index] then
+    return false, {"stellar-energy.docking-gui-already-docked"}
+  end
+  if reservation.station_platform_index ~= station_platform.index
+    or reservation.ship_platform_index ~= ship_platform.index
+    or reservation.surface_index ~= station_platform.surface.index then
+    return false, {"stellar-energy.docking-gui-reservation-stale"}
+  end
+
+  local station_location = station_platform.space_location
+  local ship_location = ship_platform.space_location
+  if not station_location or not ship_location
+    or station_location.name ~= ship_location.name then
+    return false, {"stellar-energy.docking-gui-platforms-not-together"}
+  end
+
+  local source_surface = ship_platform.surface
+  local destination_surface = station_platform.surface
+  if not valid(source_surface) or not valid(destination_surface) then
+    return false, {"stellar-energy.docking-gui-no-platform"}
+  end
+
+  -- Verify that the source footprint has not changed since the berth was
+  -- reserved. Never dock a platform using a stale preview.
+  local current_bounds, current_tiles, current_lookup = get_foundation_bounds(source_surface)
+  if not current_bounds or not current_tiles
+    or #current_tiles ~= #(reservation.ship_tile_positions or {}) then
+    return false, {"stellar-energy.docking-gui-reservation-stale"}
+  end
+  for _, tile in ipairs(reservation.ship_tile_positions) do
+    if not current_lookup[tile_key(tile.x, tile.y)] then
+      return false, {"stellar-energy.docking-gui-reservation-stale"}
+    end
+  end
+
+  local source_positions = collect_clone_source_positions(
+    source_surface, current_bounds, current_lookup
+  )
+  if #source_positions == 0 then
+    return false, {"stellar-energy.docking-gui-no-copyable-entities"}
+  end
+
+  -- Remove the temporary blockers only after all preflight checks passed.
+  remove_reservation_blockers(destination_surface, reservation)
+
+  local platform_tiles = {}
+  for _, tile in ipairs(reservation.tile_positions) do
+    platform_tiles[#platform_tiles + 1] = {
+      name = "space-platform-foundation",
+      position = {x = tile.x, y = tile.y}
+    }
+  end
+
+  local tiles_ok, tiles_error = pcall(function()
+    destination_surface.request_to_generate_chunks(
+      reservation.area.left_top,
+      math.ceil(math.max(reservation.width, reservation.height) / 32) + 2
+    )
+    destination_surface.force_generate_chunk_requests()
+    destination_surface.set_tiles(platform_tiles, false, false, false)
+  end)
+  if not tiles_ok then
+    reservation.blocker_positions = create_blockers(
+      destination_surface, station_node.force, reservation.tile_positions
+    )
+    return false, {"stellar-energy.docking-gui-copy-failed", tostring(tiles_error)}
+  end
+
+  local capture = {
+    source_surface = source_surface,
+    destination_surface = destination_surface,
+    entities = {},
+    by_source_unit = {}
+  }
+  active_clone_capture = capture
+  local clone_ok, clone_error = pcall(function()
+    source_surface.clone_brush{
+      source_offset = {x = 0, y = 0},
+      destination_offset = reservation.offset,
+      destination_surface = destination_surface,
+      destination_force = station_node.force,
+      clone_tiles = false,
+      clone_entities = true,
+      clone_decoratives = false,
+      clear_destination_entities = false,
+      clear_destination_decoratives = false,
+      expand_map = true,
+      source_positions = source_positions
+    }
+  end)
+  active_clone_capture = nil
+
+  local cloned_ship_node = capture.by_source_unit[ship_node.unit_number]
+  if not clone_ok or not valid(cloned_ship_node) then
+    rollback_docking_copy(capture, destination_surface, reservation, station_node.force)
+    return false, {
+      "stellar-energy.docking-gui-copy-failed",
+      tostring(clone_error or "ship docking node was not cloned")
+    }
+  end
+
+  -- Do not clone a second native platform hub onto the station surface.
+  -- The original ship hub remains intact on the hidden, paused source platform.
+  local original_paused = ship_platform.paused
+  local original_hidden = ship_platform.hidden
+  local hide_ok, hide_error = pcall(function()
+    ship_platform.paused = true
+    ship_platform.hidden = true
+    ship_platform.force.set_surface_hidden(source_surface, true)
+  end)
+  if not hide_ok then
+    rollback_docking_copy(capture, destination_surface, reservation, station_node.force)
+    ship_platform.paused = original_paused
+    ship_platform.hidden = original_hidden
+    pcall(function()
+      ship_platform.force.set_surface_hidden(source_surface, false)
+    end)
+    return false, {"stellar-energy.docking-gui-hide-failed", tostring(hide_error)}
+  end
+
+  local copied_unit_numbers = {}
+  for _, entity in ipairs(capture.entities) do
+    if valid(entity) and entity.unit_number then
+      copied_unit_numbers[#copied_unit_numbers + 1] = entity.unit_number
+    end
+  end
+
+  local copied_ship_entry = ensure_node(cloned_ship_node)
+  if copied_ship_entry then
+    copied_ship_entry.direction = ship_entry.direction
+    copied_ship_entry.docked_copy_of = ship_entry.id
+    destroy_render(copied_ship_entry.direction_render_id)
+    copied_ship_entry.direction_render_id = nil
+    ensure_direction_visual(copied_ship_entry)
+  end
+
+  local blocked_hub_render_id = nil
+  local source_hub = ship_platform.hub
+  if valid(source_hub) then
+    blocked_hub_render_id = rendering.draw_text{
+      surface = destination_surface,
+      target = {
+        x = source_hub.position.x + reservation.offset.x,
+        y = source_hub.position.y + reservation.offset.y
+      },
+      text = {"stellar-energy.docking-gui-ship-hub-locked"},
+      color = {r = 1, g = 0.75, b = 0.25, a = 0.95},
+      scale = 1.1,
+      alignment = "center",
+      vertical_alignment = "middle",
+      draw_on_ground = false
+    }.id
+  end
+
+  state.docks[ship_platform.index] = {
+    ship_platform_index = ship_platform.index,
+    station_platform_index = station_platform.index,
+    station_node_unit_number = station_node.unit_number,
+    ship_node_id = ship_entry.id,
+    ship_node_unit_number = ship_node.unit_number,
+    source_surface_index = source_surface.index,
+    destination_surface_index = destination_surface.index,
+    source_offset = {x = 0, y = 0},
+    destination_offset = {x = reservation.offset.x, y = reservation.offset.y},
+    tile_positions = reservation.tile_positions,
+    tile_lookup = reservation.tile_lookup,
+    copied_entity_unit_numbers = copied_unit_numbers,
+    original_paused = original_paused,
+    original_hidden = original_hidden,
+    blocked_hub_render_id = blocked_hub_render_id,
+    created_tick = game.tick
+  }
+
+  station_entry.docked_platform_index = ship_platform.index
+  station_entry.target_id = ship_entry.id
+  ship_entry.docked = true
+  ship_entry.docked_platform_index = ship_platform.index
+
+  clear_reservation(station_node.unit_number)
+  return true, {"stellar-energy.docking-gui-docked"}
 end
 
 local function cleanup_stale_nodes()
@@ -1135,6 +1467,24 @@ function M.refresh_all()
 end
 
 function M.register()
+  local state = get_state()
+  state.docks = state.docks or {}
+
+  local previous_cloned_handler = script.get_event_handler(defines.events.on_entity_cloned)
+  script.on_event(defines.events.on_entity_cloned, function(event)
+    if previous_cloned_handler then previous_cloned_handler(event) end
+
+    local capture = active_clone_capture
+    if not capture or not valid(event.source) or not valid(event.destination) then return end
+    if event.source.surface ~= capture.source_surface
+      or event.destination.surface ~= capture.destination_surface then return end
+
+    capture.entities[#capture.entities + 1] = event.destination
+    if event.source.unit_number then
+      capture.by_source_unit[event.source.unit_number] = event.destination
+    end
+  end)
+
   local previous_built_handler = script.get_event_handler(defines.events.on_space_platform_built_entity)
   script.on_event(defines.events.on_space_platform_built_entity, function(event)
     if previous_built_handler then previous_built_handler(event) end
