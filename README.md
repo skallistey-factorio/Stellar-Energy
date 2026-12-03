@@ -2,7 +2,7 @@
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-The 0.2.2 development line includes a permanent Stellar Orbit station created by converting an ordinary Space Age platform. The vanilla hub is retained for construction and native platform-to-platform logistics. A player-built Stellar Station Core triggers the conversion. Docking clamps provide the current docking handshake; custom cargo containers and cargo pods are not used.
+The 0.2.2 development line includes a separate permanent Stellar Station platform created by a construction kit delivered by an ordinary Space Age platform. Its vanilla hub remains functional until the player places the Station Core marker. The marker is replaced by a dedicated `space-platform-hub` prototype cloned from the vanilla hub, preserving its standard 8×8 footprint, graphics, inventory, cargo hatches and circuit connector. Ordinary platform hubs are untouched. Docking clamps provide the current docking handshake; custom cargo containers and cargo pods are not used.
 
 Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
 
@@ -13,7 +13,7 @@ Easy Mode remains the active player-facing mode. Hard Mode is implemented in the
 3. Build and launch an ordinary Space Age platform to **Stellar Orbit**.
 4. When the platform arrives, Stellar Energy checks its vanilla hub inventory. If it finds the construction kit, it consumes the kit and creates a separate platform named **Stellar Station** directly at Stellar Orbit.
 5. The new Stellar Station is paused and visible in remote view. Its vanilla hub is intentionally preserved. Deliver the **Stellar Station Core** to this hub using vanilla platform logistics.
-6. Build the Station Core on the Stellar Station surface, away from the vanilla hub. Only then does the script destroy the vanilla hub and move the core into the exact position it occupied.
+6. Place the Station Core on an empty spot on the Stellar Station surface. The small placement marker is removed, and the script replaces the station's vanilla hub with the dedicated full-size Station Core at the hub's original position. The old hub inventory is transferred to the new core. The custom Station Core GUI is a later step; for now the core uses the standard hub interface.
 
 The visiting platform is only the carrier for the construction kit; it is not converted into Stellar Station. The separate station is created by the original scripted construction flow. Cargo ports, cargo chests and custom cargo pods are not used.
 
@@ -40,7 +40,7 @@ Materials are transferred by vanilla Space Age platform-to-platform logistics wh
 - Centralized gameplay balance configuration in `config/balance.lua`.
 - Stellar Orbit destination connected to Nauvis, plus a Station Core workflow for converting a normal platform into a permanent station.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
-- A permanent Stellar Station created by converting a normal platform with a player-built Station Core.
+- A separate permanent Stellar Station created by the delivered construction kit and fitted with a dedicated Space Age hub core.
 - Docking handshake: station and ship clamps lock the visitor platform at Stellar Orbit.
 
 ## How Plasma Power works
