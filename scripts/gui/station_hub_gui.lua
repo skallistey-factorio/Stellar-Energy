@@ -7,7 +7,6 @@ local M = {}
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
 local MAIN_FRAME_NAME = "stellar-energy-station-hub-main"
-local CIRCUIT_FRAME_NAME = "stellar-energy-station-circuit-gui"
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
@@ -360,62 +359,6 @@ local function build_circuit(parent, hub)
   }
 end
 
-local function destroy_circuit_frame(player)
-  local frame = player.gui.screen[CIRCUIT_FRAME_NAME]
-  if valid(frame) then frame.destroy() end
-end
-
-local function open_circuit_frame(player, hub, main_frame)
-  destroy_circuit_frame(player)
-
-  local frame = player.gui.screen.add{
-    type = "frame",
-    name = CIRCUIT_FRAME_NAME,
-    direction = "vertical",
-    style = "entity_frame"
-  }
-  frame.style.minimal_width = 380
-  frame.style.maximal_height = 700
-
-  local titlebar = frame.add{type = "flow", direction = "horizontal"}
-  titlebar.drag_target = frame
-  titlebar.add{
-    type = "label",
-    caption = {"stellar-energy.station-gui-circuit"},
-    style = "frame_title"
-  }.ignored_by_interaction = true
-  titlebar.add{type = "empty-widget"}.style.horizontally_stretchable = true
-  titlebar.add{
-    type = "sprite-button",
-    name = "se_station_circuit_close",
-    sprite = "utility/close",
-    style = "frame_action_button",
-    tags = {se_action = "close-circuit"}
-  }
-
-  local content = frame.add{
-    type = "scroll-pane",
-    name = "se_station_circuit_scroll",
-    direction = "vertical"
-  }
-  content.style.maximal_height = 660
-  build_circuit(content, hub)
-
-  -- Keep the circuit window beside the main window without changing player.opened.
-  -- This lets both windows remain visible and independently interactive.
-  if valid(main_frame) then
-    local location = main_frame.location
-    if location then
-      frame.location = {x = location.x + 1090, y = location.y}
-    else
-      frame.auto_center = true
-    end
-  else
-    frame.auto_center = true
-  end
-  return frame
-end
-
 local function build_construction_header(parent, hub)
   local toolbar = parent.add{type = "flow", direction = "horizontal"}
   toolbar.style.vertical_align = "center"
@@ -443,8 +386,6 @@ local function build_construction_requests(parent)
   }
   frame.style.padding = 8
   frame.style.minimal_height = 54
-  add_label(frame, "se_station_construction_requests_info",
-    {"stellar-energy.station-gui-construction-requests-info"})
 end
 
 local function draw(player, hub)
@@ -702,7 +643,6 @@ function M.open(player, hub)
 
   player.opened = nil
   destroy_frame(player)
-  destroy_circuit_frame(player)
 
   storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
   storage.stellar_energy_station_gui[player.index] = {hub = hub}
@@ -730,17 +670,14 @@ function M.on_gui_closed(event)
   local element = event.element
   if not valid(element) then return false end
 
-  local player = game.get_player(event.player_index)
-  if element.name == CIRCUIT_FRAME_NAME then
-    if valid(player) then destroy_circuit_frame(player) end
-    return true
+  -- The main frame is player.opened. The logic panel is a sibling in the same
+  -- root flow and does not own player.opened, so closing it never closes the GUI.
+  if element.name ~= MAIN_FRAME_NAME and element.name ~= FRAME_NAME then
+    return false
   end
 
-  if element.name ~= FRAME_NAME and element.name ~= MAIN_FRAME_NAME then return false end
-  if valid(player) then
-    destroy_frame(player)
-    destroy_circuit_frame(player)
-  end
+  local player = game.get_player(event.player_index)
+  if valid(player) then destroy_frame(player) end
   if storage.stellar_energy_station_gui then
     storage.stellar_energy_station_gui[event.player_index] = nil
   end
@@ -755,6 +692,7 @@ function M.on_gui_click(event)
 
   local player = game.get_player(event.player_index)
   local hub = get_hub(event.player_index)
+
   if action == "close" then
     if valid(player) then
       player.opened = nil
@@ -767,37 +705,44 @@ function M.on_gui_click(event)
   end
 
   if action == "toggle-logic" then
-    if not valid(player) or not valid(hub) then return true end
-    local circuit_frame = player.gui.screen[CIRCUIT_FRAME_NAME]
-    if valid(circuit_frame) then
-      destroy_circuit_frame(player)
-    else
-      open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
+    local state = get_state(event.player_index)
+    local root = state and state.root
+    local logic_frame = valid(root) and root[LOGIC_FRAME_NAME]
+    if valid(logic_frame) then
+      state.logic_open = not state.logic_open
+      logic_frame.visible = state.logic_open
+      if valid(player) then
+        local main_frame = root[MAIN_FRAME_NAME]
+        if valid(main_frame) then player.opened = main_frame end
+      end
     end
-    return true
-  elseif action == "close-circuit" then
-    if valid(player) then destroy_circuit_frame(player) end
     return true
   end
 
   if not valid(hub) then return true end
   local point = get_requester(hub)
 
-  if action == "add-section" then    if valid(point) then
-      local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
-      M.open(player, hub)
-      if circuit_was_open then
-        open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
-      end
-    end
-    return true
-  elseif action == "remove-section" then
-    if valid(point) then
-      local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
+  if action == "add-section" or action == "remove-section" then
+    if not valid(point) then return true end
+
+    local state = get_state(event.player_index)
+    local keep_logic_open = state and state.logic_open == true
+
+    if action == "add-section" then
+      point.add_section()
+    else
       point.remove_section(element.tags.section_index)
-      M.open(player, hub)
-      if circuit_was_open then
-        open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
+    end
+
+    M.open(player, hub)
+
+    if keep_logic_open then
+      local new_state = get_state(event.player_index)
+      local root = new_state and new_state.root
+      local logic_frame = valid(root) and root[LOGIC_FRAME_NAME]
+      if valid(logic_frame) then
+        logic_frame.visible = true
+        new_state.logic_open = true
       end
     end
     return true
