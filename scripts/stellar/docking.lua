@@ -829,6 +829,8 @@ function M.on_gui_closed(event)
   return true
 end
 
+local ensure_direction_visual
+
 local function refresh_reservations_for_ship(ship_entry)
   local state = get_state()
   for station_unit, station_entry in pairs(state.nodes_by_unit) do
@@ -877,13 +879,16 @@ function M.on_gui_selection_state_changed(event)
   refresh_open_gui(player, entry.entity, message)
 end
 
-local function ensure_direction_visual(entry)
+ensure_direction_visual = function(entry)
   if not valid(entry.entity) then return end
+
   local id = entry.direction_render_id
   local object = id and rendering.get_object_by_id(id)
-  if valid(object) then return end
+  if valid(object) and entry.render_direction == entry.direction then return end
+  if valid(object) then object.destroy() end
 
-  local vector = DIR[entry.direction or default_direction(entry.kind)]
+  local direction_value = entry.direction or default_direction(entry.kind)
+  local vector = DIR[direction_value]
   if not vector then return end
 
   local p = entry.entity.position
@@ -895,6 +900,7 @@ local function ensure_direction_visual(entry)
     width = 4
   }
   entry.direction_render_id = render_object.id
+  entry.render_direction = direction_value
 end
 
 local function cleanup_stale_nodes()
