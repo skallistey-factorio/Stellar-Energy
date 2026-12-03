@@ -600,7 +600,7 @@ local function update_request_slot(hub, element)
       comparator = selected.comparator
     },
     min = amount,
-    max = maximum,
+    max = current.max,
     minimum_delivery_count = current.minimum_delivery_count,
     import_from = current.import_from,
     request_from = current.request_from
@@ -700,7 +700,7 @@ local function adjust_request_slot(hub, event)
       comparator = item_value.comparator
     },
     min = amount,
-    max = current.max,
+    max = maximum,
     minimum_delivery_count = current.minimum_delivery_count,
     import_from = current.import_from,
     request_from = current.request_from
