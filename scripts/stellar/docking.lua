@@ -714,7 +714,19 @@ local function cleanup_stale_nodes()
   local state = get_state()
   for unit_number, entry in pairs(state.nodes_by_unit) do
     if not valid(entry.entity) then
-      if entry.kind == "station" then clear_reservation(unit_number) end
+      if entry.kind == "station" then
+        clear_reservation(unit_number)
+      elseif entry.kind == "ship" then
+        -- If a ship node is mined, release every station berth that points to
+        -- its ID. A removed node must never leave a permanent invisible lock.
+        for station_unit, station_entry in pairs(state.nodes_by_unit) do
+          if station_entry.kind == "station" and station_entry.target_id == entry.id then
+            clear_reservation(station_unit)
+            station_entry.target_id = nil
+            station_entry.reservation = nil
+          end
+        end
+      end
       destroy_render(entry.direction_render_id)
       state.nodes_by_unit[unit_number] = nil
       state.nodes_by_id[entry.id] = nil
@@ -732,6 +744,7 @@ local function scan_nodes()
         for _, name in ipairs({STATION_CLAMP, SHIP_CLAMP}) do
           local entities = platform.surface.find_entities_filtered{name = name}
           for _, entity in pairs(entities) do
+            entity.rotatable = false
             local entry = ensure_node(entity)
             if entry then ensure_direction_visual(entry) end
           end
@@ -781,6 +794,9 @@ local function handle_built_entity(event)
   if not valid(entity) or not valid(platform) then return end
 
   if node_kind(entity) then
+    -- Direction is part of the docking geometry. Lock it after placement so
+    -- a node cannot silently rotate away from an already reserved berth.
+    entity.rotatable = false
     local entry = ensure_node(entity)
     if entry then ensure_direction_visual(entry) end
     return
