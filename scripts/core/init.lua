@@ -1,6 +1,7 @@
 local diagnostics = require("scripts.plasma.diagnostics")
 local hard_mode = require("scripts.plasma.hard_mode")
 local plasma_gui = require("scripts.gui.plasma_gui")
+local station_hub_gui = require("scripts.gui.station_hub_gui")
 local reactor_visuals = require("scripts.reactor.visuals")
 local platform_visibility = require("scripts.stellar.platform_visibility")
 local station_builder = require("scripts.stellar.station_builder")
@@ -9,6 +10,7 @@ local docking = require("scripts.stellar.docking")
 diagnostics.register()
 hard_mode.register()
 plasma_gui.register()
+station_hub_gui.register()
 reactor_visuals.register()
 platform_visibility.register()
 station_builder.register()
@@ -33,6 +35,7 @@ end
 
 local function initialize_storage()
   storage.stellar_energy_gui = storage.stellar_energy_gui or {}
+  storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
   storage.stellar_energy_reactor_visuals = storage.stellar_energy_reactor_visuals or {}
   storage.stellar_energy_hard_mode = storage.stellar_energy_hard_mode or {}
   storage.stellar_energy_station = storage.stellar_energy_station or {}
