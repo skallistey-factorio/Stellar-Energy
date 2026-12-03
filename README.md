@@ -2,31 +2,30 @@
 
 **Stellar Energy** is a beta mod for **Factorio 2.1 + Space Age**. It adds a four-tier plasma power system built around plasma reactors, plasma heaters, dedicated fuel cells and industrial steam generators.
 
-The 0.2.2 development line includes a permanent hub-less Stellar Orbit station, docking clamps and a first cargo-transfer route. The station receives an automatically installed cargo port; a visiting ship uses a craftable ship cargo port. While the ship is docked, the mod sends real Space Age cargo pods from the ship hub to the station surface. The mod version intentionally remains **0.2.2** while physical layout transfer and undocking synchronization are developed.
+The 0.2.2 development line includes a permanent Stellar Orbit station created by converting an ordinary Space Age platform. The vanilla hub is retained for construction and native platform-to-platform logistics. A player-built Stellar Station Core triggers the conversion. Docking clamps provide the current docking handshake; custom cargo containers and cargo pods are not used.
 
 Easy Mode remains the active player-facing mode. Hard Mode is implemented in the codebase but its startup option is temporarily restricted while the mode is being tested and balanced.
 
 ## Stellar Station prototype
 
-1. Research the standard **Space platform** technology. This unlocks Stellar Orbit and the station construction-kit recipe.
-2. Craft one **Permanent Stellar Station Construction Kit**. It consumes one Space Platform Starter Pack plus the classic satellite material cost (100 processing units, 100 low-density structures and 100 rocket fuel).
-3. Deliver the kit to the hub inventory of an ordinary Space Age platform stopped at **Stellar Orbit**.
-4. Within approximately one second, Stellar Energy consumes the kit and creates a second platform named **Stellar Station** at Stellar Orbit.
-5. The mod applies the station starter pack and destroys its hub through the script API. The platform remains paused, independent and visible in remote view.
+1. Research the standard **Space platform** technology. This unlocks Stellar Orbit and the Stellar Station Core recipe.
+2. Build an ordinary Space Age platform and send it to **Stellar Orbit**.
+3. Transfer building materials using vanilla Space Age platform-to-platform logistics. The source platform must allow providing items; on the receiving platform, request the required materials with the source set to **Platforms**.
+4. Craft and deliver one **Stellar Station Core** to the platform.
+5. In remote view, manually build the core on the platform surface.
+6. Stellar Energy detects the core, renames the platform **Stellar Station** and pauses it at Stellar Orbit.
 
-The visitor and station remain separate `LuaSpacePlatform` objects with separate surfaces. Docking locks and hides the visitor platform from remote view. The ship cargo port is the outbound staging inventory: place it on the ship, put construction materials into it, and the mod launches cargo pods to the station's automatically installed cargo port. The station port receives delivered items; if it fills, the remaining items stay in the cargo pod landing container. The cargo route is implemented, but copying the ship's platform footprint, construction on a cloned ship layout and safe reverse synchronization on undocking are still in development.
+The platform keeps its original Space Age hub. This is intentional: the hub remains responsible for construction, item requests and platform logistics. Stellar Energy does not destroy or replace it.
 
-## Docking and cargo-transfer test
+## Docking test
 
-1. Craft `Station docking clamp` and place it on Stellar Station. Its cargo port is installed automatically when the station is created.
-2. On an ordinary ship, craft and place `Ship docking clamp` and `Ship cargo port`.
-3. Put the construction materials into the ship cargo port **before the ship arrives**. Once both clamps are present and the ship reaches Stellar Orbit, the mod pauses and hides the ship platform.
-4. Bring the loaded ship to Stellar Orbit and make it wait at the stop.
-5. The mod launches one cargo pod per scan cycle from the ship hub. The pod lands beside the station cargo port and its contents are moved into that port.
-6. Open the station cargo port and take materials to build. If the port is full, the remaining cargo is left in the pod's landing container.
-7. Mine either clamp to release the ship. A ship that was already manually paused before docking remains paused.
+1. Craft and place a **Station docking clamp** on Stellar Station.
+2. On an ordinary visiting platform, craft and place a **Ship docking clamp**.
+3. Bring the ship to Stellar Orbit and make it wait at the stop.
+4. When both clamps are present, Stellar Energy pauses and hides the visiting platform.
+5. Mine either clamp to release the ship. A ship that was already manually paused before docking remains paused.
 
-The clamp art is a temporary vanilla steel-chest placeholder. No Space Exploration artwork or code is bundled. This milestone does not yet create a reserved ship footprint or copy the ship onto the station.
+Item transfer is performed by vanilla Space Age platform-to-platform logistics. Physical cloning of the ship layout, reserved-footprint enforcement and reverse synchronization on undocking remain in development.
 
 ## Features
 
@@ -39,12 +38,10 @@ The clamp art is a temporary vanilla steel-chest placeholder. No Space Explorati
 - A unified device GUI for reactors, heaters and generators.
 - English and Russian localization.
 - Centralized gameplay balance configuration in `config/balance.lua`.
-- Stellar Orbit destination connected to Nauvis, plus a construction-kit workflow for deploying a permanent station.
+- Stellar Orbit destination connected to Nauvis, plus a Station Core workflow for converting a normal platform into a permanent station.
 - Automatic visibility of platforms stopped at Stellar Orbit in the remote-view surface list.
-- A deployable permanent, hub-less Stellar Station platform.
+- A permanent Stellar Station created by converting a normal platform with a player-built Station Core.
 - Docking handshake: station and ship clamps lock the visitor platform at Stellar Orbit.
-- Station cargo port is automatically installed on station creation, so the hub-less station can receive its first building materials.
-- Ship cargo port sends items through genuine Space Age cargo pods to the station surface.
 
 ## How Plasma Power works
 
@@ -197,8 +194,8 @@ https://github.com/skallistey-factorio/Stellar-Energy
 
 ## Project scope
 
-The current implementation includes the completed **Plasma Power** system and the deployable **Stellar Power** station prototype with a working cargo-delivery path.
+The current implementation includes the completed **Plasma Power** system and the first operational **Stellar Station** workflow.
 
-The new `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. When a platform stops at Stellar Orbit, the mod explicitly sets its `LuaSpacePlatform.hidden` flag and its force's surface visibility to visible, so its automatically-created platform surface is available in remote view. Existing parked platforms are refreshed when the mod configuration changes. The test route currently has no asteroid spawns so its arrival and stopping behavior can be checked without adding another gameplay variable.
+The `stellar-orbit` location is a platform-only destination close to the central star. It is connected to Nauvis and unlocked together with the standard `space-platform` technology. Existing saves with that technology already researched are handled by a runtime unlock check. Platforms stopped at Stellar Orbit are made visible in remote view.
 
-The station is a separate hub-less platform. Its initial cargo port is created automatically. A visiting ship can transfer materials through the ship cargo port and genuine Space Age cargo pods. Physical cloning of the ship layout, reserved-footprint enforcement, construction on the cloned layout, reverse synchronization on undocking, stellar-light collection, beam transmission and planetary plasma conversion remain **in development**.
+A normal Space Age platform becomes Stellar Station when the player builds the Stellar Station Core on it. The vanilla hub is retained for construction and native platform-to-platform logistics. Docking clamps currently provide the docking handshake. Physical cloning of the ship layout, reserved-footprint enforcement, reverse synchronization on undocking, stellar-light collection, beam transmission and planetary plasma conversion remain **in development**.

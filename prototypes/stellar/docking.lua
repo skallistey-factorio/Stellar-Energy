@@ -1,7 +1,7 @@
--- Stellar Energy docking and cargo-port prototypes.
+-- Stellar Energy docking nodes and the buildable station core.
 -- Steel-chest graphics are temporary placeholders until original art is ready.
 
-local function make_docking_node(name)
+local function make_node(name)
   return {
     type = "simple-entity-with-owner",
     name = name,
@@ -22,21 +22,8 @@ local function make_docking_node(name)
   }
 end
 
-local function make_cargo_port(name, minable)
-  local entity = table.deepcopy(data.raw.container["steel-chest"])
-  entity.name = name
-  entity.icon = "__base__/graphics/icons/steel-chest.png"
-  entity.icon_size = 64
-  entity.inventory_size = 48
-  entity.minable = minable and {mining_time = 0.5, result = name} or nil
-  entity.next_upgrade = nil
-  entity.fast_replaceable_group = nil
-  return entity
-end
-
 data:extend({
-  make_docking_node("stellar-station-docking-clamp"),
-  make_docking_node("stellar-ship-docking-clamp"),
-  make_cargo_port("stellar-station-cargo-port", false),
-  make_cargo_port("stellar-ship-cargo-port", true)
+  make_node("stellar-station-docking-clamp"),
+  make_node("stellar-ship-docking-clamp"),
+  make_node("stellar-station-core")
 })

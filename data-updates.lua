@@ -48,7 +48,7 @@ end
 -- Stellar Orbit aboard an ordinary Space Age platform.
 local station_recipe_unlocked = false
 for _, effect in ipairs(platform_technology.effects) do
-  if effect.type == "unlock-recipe" and effect.recipe == "stellar-station-construction-kit" then
+  if effect.type == "unlock-recipe" and effect.recipe == "stellar-station-core" then
     station_recipe_unlocked = true
     break
   end
@@ -57,6 +57,6 @@ end
 if not station_recipe_unlocked then
   table.insert(platform_technology.effects, {
     type = "unlock-recipe",
-    recipe = "stellar-station-construction-kit"
+    recipe = "stellar-station-core"
   })
 end

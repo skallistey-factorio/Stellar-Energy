@@ -30,7 +30,7 @@ local function unlock_stellar_orbit_for_researched_forces()
 
       -- Existing saves may already have researched Space Platform before
       -- this recipe was added to that technology's effects.
-      local station_recipe = force.recipes["stellar-station-construction-kit"]
+      local station_recipe = force.recipes["stellar-station-core"]
       if station_recipe then
         station_recipe.enabled = true
       end

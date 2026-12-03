@@ -75,21 +75,4 @@ items[#items + 1] = {
   stack_size = 50
 }
 
--- This kit is delivered to a normal platform at Stellar Orbit. Runtime code
--- converts it into a separate, permanent platform and removes that platform's
--- hub, leaving the station independent from a flying ship.
-items[#items + 1] = {
-  type = "item",
-  name = "stellar-station-construction-kit",
-  icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
-  icon_size = 64,
-  subgroup = "stellar-energy",
-  order = "z[stellar-station-construction-kit]",
-  stack_size = 1,
-  -- The kit contains a platform starter pack, whose own weight is 1 ton.
-  -- Explicitly cap the assembled kit at one rocket payload so its recipe
-  -- ingredients do not make it impossible to ship to orbit.
-  weight = 1 * tons
-}
-
 data:extend(items)
