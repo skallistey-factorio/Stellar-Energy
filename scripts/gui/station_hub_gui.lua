@@ -8,6 +8,7 @@ local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
 local PLAYER_INVENTORY = defines.inventory.character_main
 local HUB_INVENTORY = defines.inventory.hub_main
+local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
 local PROVIDER_POINT = defines.logistic_member_index.space_platform_hub_provider
 local REQUEST_SLOTS_PER_SECTION = 40
@@ -208,7 +209,7 @@ local function build_requests(parent, hub)
   for _, section in ipairs(sections) do
     local tab = tabs.add{
       type = "tab",
-      caption = section.group ~= "" and section.group
+      caption = type(section.group) == "string" and section.group ~= "" and section.group
         or {"stellar-energy.station-gui-section", section.index}
     }
     local content = tabs.add{
@@ -418,6 +419,23 @@ local function draw(player, hub)
       slots_per_row = 10
     }
     hub_widget.inventory = hub_inventory
+  end
+
+  local trash_inventory = hub.get_inventory(HUB_TRASH_INVENTORY)
+  if valid(trash_inventory) then
+    local trash_frame = right.add{
+      type = "frame",
+      name = "se_station_hub_trash_frame",
+      direction = "vertical",
+      caption = {"stellar-energy.station-gui-drop-slots"},
+      style = "inside_shallow_frame"
+    }
+    local trash_widget = trash_frame.add{
+      type = "inventory",
+      name = "se_station_hub_trash_inventory",
+      slots_per_row = 10
+    }
+    trash_widget.inventory = trash_inventory
   end
 
   build_requests(right, hub)
