@@ -406,7 +406,7 @@ local function open_circuit_frame(player, hub, main_frame)
   if valid(main_frame) then
     local location = main_frame.location
     if location then
-      frame.location = {x = location.x + 1000, y = location.y}
+      frame.location = {x = location.x + 1090, y = location.y}
     else
       frame.auto_center = true
     end
@@ -532,9 +532,6 @@ local function draw(player, hub)
   end
 
   return root, frame
-end
-
-local function find_section(hub, section_index)  return root, frame
 end
 
 local function find_section(hub, section_index)
@@ -786,18 +783,7 @@ function M.on_gui_click(event)
   if not valid(hub) then return true end
   local point = get_requester(hub)
 
-  if action == "toggle-circuit" then
-    if not valid(player) then return true end
-    local circuit_frame = player.gui.screen[CIRCUIT_FRAME_NAME]
-    if valid(circuit_frame) then
-      circuit_frame.destroy()
-    else
-      local main_frame = player.gui.screen[FRAME_NAME]
-      open_circuit_frame(player, hub, main_frame)
-    end
-    return true
-  elseif action == "add-section" then
-    if valid(point) then
+  if action == "add-section" then    if valid(point) then
       local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
       M.open(player, hub)
       if circuit_was_open then
