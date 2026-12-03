@@ -410,7 +410,7 @@ local function draw(player, hub)
   frame.style.maximal_height = 760
 
   local titlebar = frame.add{type = "flow", direction = "horizontal"}
-  titlebar.drag_target = frame
+  titlebar.drag_target = root
   titlebar.add{
     type = "label",
     caption = {"stellar-energy.station-gui-title"},
