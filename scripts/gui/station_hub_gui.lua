@@ -173,7 +173,7 @@ local function build_construction_requests(parent, hub)
     local slot = grid.add{
       type = "sprite-button",
       name = "se_station_construction_slot_" .. slot_index,
-      sprite = item_value and item_value.name and ("item/" .. item_value.name) or nil,
+      sprite = item_value and item_value.name and ("item." .. item_value.name) or nil,
       style = "slot_button",
       number = amount and amount > 0 and amount or nil,
       quality = item_value and item_value.quality or nil,
@@ -181,7 +181,9 @@ local function build_construction_requests(parent, hub)
     }
     slot.style.width = 40
     slot.style.height = 40
-    if item_value then slot.tooltip = {item_value.name} end
+    if item_value then
+      slot.tooltip = {"", {"item-name." .. item_value.name}}
+    end
   end
 end
 
@@ -208,43 +210,47 @@ local function build_manual_section_grid(parent, section)
     local item_value = item_value_from_filter(filter)
     local amount = filter.min or 0
 
-    local cell = grid.add{
-      type = "flow",
-      name = "se_station_request_cell_" .. section.index .. "_" .. slot_index,
-      direction = "vertical"
-    }
-    cell.style.width = 42
-    cell.style.horizontal_align = "center"
-
-    local selector = cell.add{
-      type = "choose-elem-button",
-      name = "se_station_request_item_" .. section.index .. "_" .. slot_index,
-      elem_type = "item-with-quality",
-      ["item-with-quality"] = item_value,
-      style = "slot_button",
-      tags = {
-        se_action = "request-item",
-        section_index = section.index,
-        slot_index = slot_index
+    if item_value and item_value.name then
+      local slot = grid.add{
+        type = "sprite-button",
+        name = "se_station_request_slot_" .. section.index .. "_" .. slot_index,
+        sprite = "item." .. item_value.name,
+        style = "slot_button",
+        number = amount > 0 and amount or nil,
+        quality = item_value.quality,
+        mouse_button_filter = {"left", "right", "middle"},
+        tooltip = {
+          "",
+          {"item-name." .. item_value.name},
+          "\\nLeft click: +1 stack",
+          "\\nShift + left click: +1",
+          "\\nRight click: -1 stack",
+          "\\nShift + right click: -1",
+          "\\nMiddle click: clear request"
+        },
+        tags = {
+          se_action = "request-slot-adjust",
+          section_index = section.index,
+          slot_index = slot_index
+        }
       }
-    }
-    selector.style.width = 40
-    selector.style.height = 40
-
-    local amount_input = cell.add{
-      type = "textfield",
-      name = "se_station_request_amount_" .. section.index .. "_" .. slot_index,
-      text = tostring(amount),
-      numeric = true,
-      allow_decimal = false,
-      tags = {
-        se_action = "request-amount",
-        section_index = section.index,
-        slot_index = slot_index
+      slot.style.width = 40
+      slot.style.height = 40
+    else
+      local selector = grid.add{
+        type = "choose-elem-button",
+        name = "se_station_request_item_" .. section.index .. "_" .. slot_index,
+        elem_type = "item-with-quality",
+        style = "slot_button",
+        tags = {
+          se_action = "request-item",
+          section_index = section.index,
+          slot_index = slot_index
+        }
       }
-    }
-    amount_input.style.width = 40
-    amount_input.style.height = 20
+      selector.style.width = 40
+      selector.style.height = 40
+    end
   end
 end
 
@@ -576,12 +582,12 @@ local function update_request_slot(hub, element, event)
     end
     item_value = {
       name = selected.name or selected,
-      quality = selected.quality
+      quality = selected.quality or "normal"
     }
-    local amount_element = element.parent["se_station_request_amount_" .. tags.section_index .. "_" .. slot_index]
-    local minimum_element = element.parent["se_station_request_minimum_" .. tags.section_index .. "_" .. slot_index]
-    if valid(amount_element) then amount_element.text = tostring(amount) end
-    if valid(minimum_element) then minimum_element.text = tostring(minimum_delivery) end
+    if amount <= 0 then
+      local item_prototype = prototypes.item[item_value.name]
+      amount = item_prototype and item_prototype.stack_size or 1
+    end
   elseif tags.se_action == "request-amount" then
     amount = math.max(0, math.floor(tonumber(element.text) or 0))
   elseif tags.se_action == "request-minimum" then
@@ -656,6 +662,53 @@ local function handle_checkbox(event)
       behavior.read_damage_taken = checked
     end
   end
+end
+
+local function adjust_request_slot(hub, event)
+  local element = event.element
+  local tags = element.tags or {}
+  local section = find_section(hub, tags.section_index)
+  if not valid(section) or not section.is_manual then return end
+
+  local slot_index = tags.slot_index
+  local current = section.get_slot(slot_index) or {}
+  local item_value = item_value_from_filter(current)
+  if not item_value or not item_value.name then return end
+
+  if event.button == defines.mouse_button_type.middle or event.alt then
+    section.clear_slot(slot_index)
+    refresh_station_gui(event.player_index, hub)
+    return
+  end
+
+  local prototype = prototypes.item[item_value.name]
+  local step = event.shift and 1 or (prototype and prototype.stack_size or 1)
+  if event.control then step = step * 10 end
+
+  local amount = current.min or 0
+  if event.button == defines.mouse_button_type.left then
+    amount = amount + step
+  elseif event.button == defines.mouse_button_type.right then
+    amount = math.max(0, amount - step)
+  else
+    return
+  end
+
+  section.set_slot(slot_index, {
+    value = {
+      type = "item",
+      name = item_value.name,
+      quality = item_value.quality,
+      comparator = item_value.comparator
+    },
+    min = amount,
+    max = current.max,
+    minimum_delivery_count = current.minimum_delivery_count,
+    import_from = current.import_from,
+    request_from = current.request_from
+  })
+
+  refresh_station_gui(event.player_index, hub)
 end
 
 local function refresh_station_gui(player_index, hub)
@@ -797,6 +850,11 @@ function M.on_gui_click(event)
     if storage.stellar_energy_station_gui then
       storage.stellar_energy_station_gui[event.player_index] = nil
     end
+    return true
+  end
+
+  if action == "request-slot-adjust" then
+    if valid(hub) then adjust_request_slot(hub, event) end
     return true
   end
 
