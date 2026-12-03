@@ -91,5 +91,12 @@ data:extend({
   make_node("stellar-ship-docking-clamp"),
   make_reservation_blocker(),
   make_core_placement(),
-  station_core
+  station_core,
+  {
+    type = "custom-input",
+    name = "stellar-energy-open-docking-node",
+    key_sequence = "mouse-button-1",
+    action = "lua",
+    consuming = "none"
+  }
 })
