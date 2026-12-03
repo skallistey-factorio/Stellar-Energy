@@ -15,6 +15,7 @@ local active_clone_capture = nil
 local STATION_NAME = "Stellar Station"
 local STATION_CORE = "stellar-station-core-hub"
 local STATION_CLAMP = "stellar-station-docking-clamp"
+local SHIP_HUB_PROXY = "stellar-ship-hub-proxy"
 local SHIP_CLAMP = "stellar-ship-docking-clamp"
 local BLOCKER = "stellar-docking-reservation-blocker"
 local FRAME_NAME = "stellar-energy-docking-node-gui"
@@ -1199,8 +1200,55 @@ local function perform_docking(player, station_node)
     }
   end
 
+  -- Keep the real platform hub on the hidden source platform. On the
+  -- station-side copy, create a visual proxy that forwards inserter/player
+  -- inventory operations to the original hub_main inventory.
+  local source_hub = ship_platform.hub
+  if not valid(source_hub) then
+    rollback_docking_copy(capture, destination_surface, reservation, station_node.force)
+    return false, {"stellar-energy.docking-gui-copy-failed", "original platform hub is missing"}
+  end
+
+  local proxy_ok, ship_hub_proxy = pcall(function()
+    local proxy = destination_surface.create_entity{
+      name = SHIP_HUB_PROXY,
+      position = {
+        x = source_hub.position.x + reservation.offset.x,
+        y = source_hub.position.y + reservation.offset.y
+      },
+      force = station_node.force,
+      create_build_effect_smoke = false
+    }
+    if not valid(proxy) then
+      error("proxy-container could not be created at the copied hub position")
+    end
+
+    proxy.proxy_target_entity = source_hub
+    proxy.proxy_target_inventory = defines.inventory.hub_main
+
+    -- Validate that the engine exposes the remote inventory through the
+    -- proxy before hiding the original platform. This also safely rejects
+    -- unsupported cross-surface proxy targets instead of losing access.
+    local proxy_inventory = proxy.get_inventory(defines.inventory.proxy_main)
+    if not valid(proxy_inventory) then
+      proxy.destroy()
+      error("proxy-container did not expose the original hub inventory")
+    end
+
+    return proxy
+  end)
+
+  if not proxy_ok or not valid(ship_hub_proxy) then
+    rollback_docking_copy(capture, destination_surface, reservation, station_node.force)
+    return false, {
+      "stellar-energy.docking-gui-copy-failed",
+      tostring(ship_hub_proxy or "ship hub proxy creation failed")
+    }
+  end
+  capture.entities[#capture.entities + 1] = ship_hub_proxy
+
   -- Do not clone a second native platform hub onto the station surface.
-  -- The original ship hub remains intact on the hidden, paused source platform.
+  -- The original ship hub remains intact and is now exposed by the proxy.
   local original_paused = ship_platform.paused
   local original_hidden = ship_platform.hidden
   local hide_ok, hide_error = pcall(function()
@@ -1234,24 +1282,6 @@ local function perform_docking(player, station_node)
     ensure_direction_visual(copied_ship_entry)
   end
 
-  local blocked_hub_render_id = nil
-  local source_hub = ship_platform.hub
-  if valid(source_hub) then
-    blocked_hub_render_id = rendering.draw_text{
-      surface = destination_surface,
-      target = {
-        x = source_hub.position.x + reservation.offset.x,
-        y = source_hub.position.y + reservation.offset.y
-      },
-      text = {"stellar-energy.docking-gui-ship-hub-locked"},
-      color = {r = 1, g = 0.75, b = 0.25, a = 0.95},
-      scale = 1.1,
-      alignment = "center",
-      vertical_alignment = "middle",
-      draw_on_ground = false
-    }.id
-  end
-
   state.docks[ship_platform.index] = {
     ship_platform_index = ship_platform.index,
     station_platform_index = station_platform.index,
@@ -1267,7 +1297,7 @@ local function perform_docking(player, station_node)
     copied_entity_unit_numbers = copied_unit_numbers,
     original_paused = original_paused,
     original_hidden = original_hidden,
-    blocked_hub_render_id = blocked_hub_render_id,
+    hub_proxy_unit_number = ship_hub_proxy.unit_number,
     created_tick = game.tick
   }
 
