@@ -11,7 +11,6 @@ local LOGIC_FRAME_NAME = "stellar-energy-station-hub-logic"
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
-local REQUEST_SLOTS_PER_SECTION = 40
 
 local function valid(object)
   return object and object.valid
@@ -97,43 +96,131 @@ local function item_value_from_filter(filter)
   return nil
 end
 
-local function build_request_section(parent, section)
+local REQUEST_COLUMNS = 10
+local MIN_REQUEST_ROWS = 2
+
+local function get_section_visible_slots(section)
+  local highest_index = 0
+  for index, filter in pairs(section.filters or {}) do
+    if type(index) == "number" and filter then
+      highest_index = math.max(highest_index, index)
+    end
+  end
+
+  -- Two rows are visible initially. One spare row is always kept after
+  -- the last occupied slot; the grid expands as more slots are used.
+  local required_rows = math.floor(highest_index / REQUEST_COLUMNS) + 1
+  return math.max(MIN_REQUEST_ROWS, required_rows + 1) * REQUEST_COLUMNS
+end
+
+local function get_filter_at(section, slot_index)
+  local ok, filter = pcall(function()
+    return section.get_slot(slot_index)
+  end)
+  if ok then return filter end
+  return nil
+end
+
+local function get_construction_section(point)
+  if not valid(point) then return nil end
+  local section_type = defines.logistic_section_type
+    and defines.logistic_section_type.request_missing_materials_controlled
+  if section_type == nil then return nil end
+
+  for _, section in pairs(point.sections) do
+    if valid(section) and section.type == section_type then
+      return section
+    end
+  end
+  return nil
+end
+
+local function build_construction_requests(parent, hub)
+  local frame = parent.add{
+    type = "frame",
+    name = "se_station_construction_requests_frame",
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-construction-requests"},
+    style = "inside_shallow_frame"
+  }
+  frame.style.padding = 8
+
+  local section = get_construction_section(get_requester(hub))
+  local visible_slots = section and get_section_visible_slots(section)
+    or MIN_REQUEST_ROWS * REQUEST_COLUMNS
+
+  local scroll = frame.add{
+    type = "scroll-pane",
+    name = "se_station_construction_requests_scroll",
+    direction = "vertical"
+  }
+  scroll.style.maximal_height = 112
+  scroll.style.minimal_width = 500
+
+  local grid = scroll.add{
+    type = "table",
+    name = "se_station_construction_requests_grid",
+    column_count = REQUEST_COLUMNS
+  }
+  grid.style.horizontal_spacing = 2
+  grid.style.vertical_spacing = 2
+
+  for slot_index = 1, visible_slots do
+    local filter = section and get_filter_at(section, slot_index) or nil
+    local item_value = item_value_from_filter(filter)
+    local amount = filter and filter.min or nil
+    local slot = grid.add{
+      type = "sprite-button",
+      name = "se_station_construction_slot_" .. slot_index,
+      sprite = item_value and item_value.name and ("item/" .. item_value.name) or nil,
+      style = "slot_button",
+      number = amount and amount > 0 and amount or nil,
+      quality = item_value and item_value.quality or nil,
+      enabled = false
+    }
+    slot.style.width = 40
+    slot.style.height = 40
+    if item_value then slot.tooltip = {item_value.name} end
+  end
+end
+
+local function build_manual_section_grid(parent, section)
   local scroll = parent.add{
     type = "scroll-pane",
     name = "se_station_request_scroll_" .. section.index,
     direction = "vertical"
   }
-  scroll.style.maximal_height = 360
-  scroll.style.minimal_width = 430
+  scroll.style.maximal_height = 120
+  scroll.style.minimal_width = 500
 
+  local visible_slots = get_section_visible_slots(section)
   local grid = scroll.add{
     type = "table",
     name = "se_station_request_grid_" .. section.index,
-    column_count = 4
+    column_count = REQUEST_COLUMNS
   }
-  grid.style.horizontal_spacing = 8
-  grid.style.vertical_spacing = 3
+  grid.style.horizontal_spacing = 2
+  grid.style.vertical_spacing = 2
 
-  add_label(grid, "se_request_item_header_" .. section.index, {"stellar-energy.station-gui-item"})
-  add_label(grid, "se_request_amount_header_" .. section.index, {"stellar-energy.station-gui-amount"})
-  add_label(grid, "se_request_minimum_header_" .. section.index, {"stellar-energy.station-gui-minimum-delivery"})
-  add_label(grid, "se_request_import_header_" .. section.index, {"stellar-energy.station-gui-import-from"})
-
-  for slot_index = 1, REQUEST_SLOTS_PER_SECTION do
-    local filter = section.get_slot(slot_index)
+  for slot_index = 1, visible_slots do
+    local filter = get_filter_at(section, slot_index) or {}
     local item_value = item_value_from_filter(filter)
-    local amount = filter and filter.min or 0
-    local minimum_delivery = filter and filter.minimum_delivery_count or 0
-    local import_from = filter and filter.import_from
-    -- The space-location choose-elem-button accepts a location name string.
-    -- Ignore non-string API values instead of passing them into LuaGuiElement.add.
-    local import_location = type(import_from) == "string" and import_from or nil
+    local amount = filter.min or 0
 
-    local selector = grid.add{
+    local cell = grid.add{
+      type = "flow",
+      name = "se_station_request_cell_" .. section.index .. "_" .. slot_index,
+      direction = "vertical"
+    }
+    cell.style.width = 42
+    cell.style.horizontal_align = "center"
+
+    local selector = cell.add{
       type = "choose-elem-button",
       name = "se_station_request_item_" .. section.index .. "_" .. slot_index,
       elem_type = "item-with-quality",
       ["item-with-quality"] = item_value,
+      style = "slot_button",
       tags = {
         se_action = "request-item",
         section_index = section.index,
@@ -143,10 +230,10 @@ local function build_request_section(parent, section)
     selector.style.width = 40
     selector.style.height = 40
 
-    local amount_input = grid.add{
+    local amount_input = cell.add{
       type = "textfield",
       name = "se_station_request_amount_" .. section.index .. "_" .. slot_index,
-      text = tostring(amount or 0),
+      text = tostring(amount),
       numeric = true,
       allow_decimal = false,
       tags = {
@@ -155,101 +242,69 @@ local function build_request_section(parent, section)
         slot_index = slot_index
       }
     }
-    amount_input.style.width = 72
-
-    local minimum_input = grid.add{
-      type = "textfield",
-      name = "se_station_request_minimum_" .. section.index .. "_" .. slot_index,
-      text = tostring(minimum_delivery or 0),
-      numeric = true,
-      allow_decimal = false,
-      tags = {
-        se_action = "request-minimum",
-        section_index = section.index,
-        slot_index = slot_index
-      }
-    }
-    minimum_input.style.width = 72
-
-    local import_selector = grid.add{
-      type = "choose-elem-button",
-      name = "se_station_request_import_" .. section.index .. "_" .. slot_index,
-      elem_type = "space-location",
-      ["space-location"] = import_location,
-      tags = {
-        se_action = "request-import",
-        section_index = section.index,
-        slot_index = slot_index
-      }
-    }
-    import_selector.style.width = 40
-    import_selector.style.height = 40
+    amount_input.style.width = 40
+    amount_input.style.height = 20
   end
 end
 
 local function build_requests(parent, hub)
-  local section_frame = parent.add{
-    type = "frame",
-    name = "se_station_requests_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-requests"},
-    style = "inside_shallow_frame"
-  }
-  section_frame.style.padding = 8
-
   local point = get_requester(hub)
-  local sections = get_sections(hub)
   if not valid(point) then
-    add_label(section_frame, "se_station_requests_unavailable",
+    add_label(parent, "se_station_requests_unavailable",
       {"stellar-energy.station-gui-requests-unavailable"})
     return
   end
 
-  local toolbar = section_frame.add{type = "flow", direction = "horizontal"}
-  local add_button = toolbar.add{
+  local toolbar = parent.add{type = "flow", direction = "horizontal"}
+  toolbar.add{
     type = "button",
     name = "se_station_add_request_section",
     caption = {"stellar-energy.station-gui-add-section"},
     tags = {se_action = "add-section"}
   }
 
+  local sections = get_sections(hub)
   if #sections == 0 then
-    add_label(section_frame, "se_station_no_request_sections",
+    add_label(parent, "se_station_no_request_sections",
       {"stellar-energy.station-gui-no-sections"})
     return
   end
 
-  local tabs = section_frame.add{
-    type = "tabbed-pane",
-    name = "se_station_request_tabs"
+  local groups_scroll = parent.add{
+    type = "scroll-pane",
+    name = "se_station_request_groups_scroll",
+    direction = "vertical"
   }
+  groups_scroll.style.maximal_height = 390
+  groups_scroll.style.minimal_width = 520
 
   for _, section in ipairs(sections) do
-    local tab = tabs.add{
-      type = "tab",
-      caption = type(section.group) == "string" and section.group ~= "" and section.group
-        or {"stellar-energy.station-gui-section", section.index}
-    }
-    local content = tabs.add{
-      type = "flow",
+    local group_frame = groups_scroll.add{
+      type = "frame",
       name = "se_station_request_section_" .. section.index,
-      direction = "vertical"
+      direction = "vertical",
+      style = "inside_shallow_frame"
     }
-    local section_toolbar = content.add{type = "flow", direction = "horizontal"}
+    group_frame.style.padding = 4
+
+    local section_toolbar = group_frame.add{type = "flow", direction = "horizontal"}
+    section_toolbar.style.vertical_align = "center"
+    section_toolbar.add{
+      type = "checkbox",
+      name = "se_station_section_active_" .. section.index,
+      caption = "",
+      state = section.active,
+      tags = {se_action = "section-active", section_index = section.index}
+    }
+
     local group_name = section_toolbar.add{
       type = "textfield",
       name = "se_station_section_group_" .. section.index,
       text = section.group or "",
       tags = {se_action = "section-group", section_index = section.index}
     }
-    group_name.style.width = 150
-    local active_checkbox = section_toolbar.add{
-      type = "checkbox",
-      name = "se_station_section_active_" .. section.index,
-      caption = {"stellar-energy.station-gui-section-active"},
-      state = section.active,
-      tags = {se_action = "section-active", section_index = section.index}
-    }
+    group_name.style.width = 170
+
     local multiplier = section_toolbar.add{
       type = "textfield",
       name = "se_station_section_multiplier_" .. section.index,
@@ -258,15 +313,18 @@ local function build_requests(parent, hub)
       allow_decimal = true,
       tags = {se_action = "section-multiplier", section_index = section.index}
     }
-    multiplier.style.width = 60
-    local remove_button = section_toolbar.add{
-      type = "button",
+    multiplier.style.width = 48
+
+    section_toolbar.add{
+      type = "sprite-button",
       name = "se_station_remove_section_" .. section.index,
-      caption = {"stellar-energy.station-gui-remove-section"},
+      sprite = "utility/trash",
+      style = "tool_button",
+      tooltip = {"stellar-energy.station-gui-remove-section"},
       tags = {se_action = "remove-section", section_index = section.index}
     }
-    tabs.add_tab(tab, content)
-    build_request_section(content, section)
+
+    build_manual_section_grid(group_frame, section)
   end
 end
 
@@ -377,17 +435,6 @@ local function build_construction_header(parent, hub)
   }
 end
 
-local function build_construction_requests(parent)
-  local frame = parent.add{
-    type = "frame",
-    name = "se_station_construction_requests_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-construction-requests"},
-    style = "inside_shallow_frame"
-  }
-  frame.style.padding = 8
-  frame.style.minimal_height = 54
-end
 
 local function draw(player, hub)
   destroy_frame(player)
@@ -449,7 +496,7 @@ local function draw(player, hub)
   right.style.width = 540
   right.style.vertical_spacing = 8
   build_construction_header(right, hub)
-  build_construction_requests(right)
+  build_construction_requests(right, hub)
 
   local requests_holder = right.add{type = "flow", direction = "vertical"}
   requests_holder.style.height = 390
