@@ -4,11 +4,13 @@ Date: 2026-12-03
 
   Features:
     - [ru] Добавлено собственное GUI ядра Stellar Station на основе стандартного окна космического хаба.
-    - [ru] В интерфейсе доступны инвентари игрока и станции, слоты выгрузки, логистические группы и запросы, источник импорта, минимальный размер доставки, настройки станции и параметры логической сети.
+    - [ru] Основное окно перестроено: слева расположен только инвентарь станции, справа — запросы для строительства, логистические группы и слоты выгрузки. Инвентарь игрока, слоты мусора и настройка предоставления ресурсов другим платформам удалены.
+    - [ru] Логическая сеть вынесена в отдельное окно справа от основного; кнопка в основном окне открывает и скрывает его без закрытия основного GUI.
     - [ru] Убраны расписание/маршруты, а также параметры логической сети «Считать движение от/до» и «Считать скорость». Эти три сигнала принудительно отключаются для ядра.
     - [ru] Обычные хабы стандартных космических платформ продолжают открывать оригинальное GUI Factorio.
     - [en] Added a custom Stellar Station Core GUI based on the standard Space Platform Hub window.
-    - [en] The interface includes player and station inventories, orbital drop slots, logistic request sections, import source, minimum delivery amount, station options and circuit network controls.
+    - [en] The main window is rearranged: station inventory on the left; construction requests, logistic groups and orbital drop slots on the right. Player inventory, player trash slots and the option to provide resources to other platforms are removed.
+    - [en] Circuit network controls are moved into a separate window to the right of the main GUI, toggled by a button without closing the main window.
     - [en] Route scheduling and the circuit options "Read moving from/to" and "Read speed" are omitted. These three travel-state outputs are forced off for the Station Core.
     - [en] Ordinary Space Platform Hubs continue to use the original Factorio GUI.
 
