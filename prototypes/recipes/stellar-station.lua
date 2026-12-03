@@ -1,31 +1,34 @@
--- Build the core manually on a normal Space Age platform at Stellar Orbit.
+-- The kit creates a separate Stellar Station platform. The Station Core is
+-- later built on that station and replaces its vanilla hub.
 data:extend({
   {
-    type = "item",
-    name = "stellar-station-core",
-    icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
-    icon_size = 64,
-    subgroup = "stellar-energy",
-    order = "z[stellar-station-core]",
-    place_result = "stellar-station-core",
-    stack_size = 1,
-    weight = 1 * tons
+    type = "recipe", name = "stellar-station-construction-kit",
+    categories = {"crafting"}, enabled = false, energy_required = 60,
+    ingredients = {
+      {type = "item", name = "space-platform-starter-pack", amount = 1},
+      {type = "item", name = "processing-unit", amount = 100},
+      {type = "item", name = "low-density-structure", amount = 100},
+      {type = "item", name = "rocket-fuel", amount = 100}
+    },
+    results = {{type = "item", name = "stellar-station-construction-kit", amount = 1}},
+    allow_productivity = false, allow_quality = false
   },
   {
-    type = "recipe",
-    name = "stellar-station-core",
-    categories = {"crafting"},
-    enabled = false,
-    energy_required = 60,
+    type = "item", name = "stellar-station-core",
+    icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
+    icon_size = 64, subgroup = "stellar-energy",
+    order = "z[stellar-station-core]", place_result = "stellar-station-core",
+    stack_size = 1, weight = 1 * tons
+  },
+  {
+    type = "recipe", name = "stellar-station-core",
+    categories = {"crafting"}, enabled = false, energy_required = 60,
     ingredients = {
       {type = "item", name = "processing-unit", amount = 100},
       {type = "item", name = "low-density-structure", amount = 100},
       {type = "item", name = "rocket-fuel", amount = 100}
     },
-    results = {
-      {type = "item", name = "stellar-station-core", amount = 1}
-    },
-    allow_productivity = false,
-    allow_quality = false
+    results = {{type = "item", name = "stellar-station-core", amount = 1}},
+    allow_productivity = false, allow_quality = false
   }
 })
