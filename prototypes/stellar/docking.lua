@@ -1,6 +1,6 @@
 -- Stellar Energy docking nodes and the Station Core.
 -- Docking nodes remain simple-entity-with-owner so existing saves do not
--- need an entity-type migration. Their custom GUI is opened on selection.
+-- need an entity-type migration. Their custom GUI is opened by a world-click input.
 
 local function make_node(name)
   return {
