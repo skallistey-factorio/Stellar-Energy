@@ -68,15 +68,6 @@ local function get_requester(hub)
   return nil
 end
 
-local function get_provider(hub)
-  if not valid(hub) then return nil end
-  local ok, point = pcall(function()
-    return hub.get_logistic_point(PROVIDER_POINT)
-  end)
-  if ok and valid(point) then return point end
-  return nil
-end
-
 local function get_sections(hub)
   local point = get_requester(hub)
   if not valid(point) then return {} end
@@ -89,12 +80,14 @@ local function get_sections(hub)
   return result
 end
 
-local function item_name_from_filter(filter)
+local function item_value_from_filter(filter)
   local value = filter and filter.value
-  if type(value) == "table" and value.type == "item" then
-    return value.name
+  if type(value) == "string" then
+    return {name = value, quality = "normal"}
   end
-  if type(value) == "string" then return value end
+  if type(value) == "table" and value.type == "item" then
+    return {name = value.name, quality = value.quality}
+  end
   return nil
 end
 
@@ -122,7 +115,7 @@ local function build_request_section(parent, section)
 
   for slot_index = 1, REQUEST_SLOTS_PER_SECTION do
     local filter = section.get_slot(slot_index)
-    local item_name = item_name_from_filter(filter)
+    local item_value = item_value_from_filter(filter)
     local amount = filter and filter.min or 0
     local minimum_delivery = filter and filter.minimum_delivery_count or 0
     local import_from = filter and filter.import_from
@@ -130,8 +123,8 @@ local function build_request_section(parent, section)
     local selector = grid.add{
       type = "choose-elem-button",
       name = "se_station_request_item_" .. section.index .. "_" .. slot_index,
-      elem_type = "item",
-      item = item_name,
+      elem_type = "item-with-quality",
+      ["item-with-quality"] = item_value,
       tags = {
         se_action = "request-item",
         section_index = section.index,
@@ -489,7 +482,7 @@ local function update_request_slot(hub, element, event)
 
   local slot_index = tags.slot_index
   local current = section.get_slot(slot_index) or {}
-  local item_name = item_name_from_filter(current)
+  local item_value = item_value_from_filter(current)
   local amount = current.min or 0
   local minimum_delivery = current.minimum_delivery_count or 0
   local import_from = current.import_from
@@ -500,7 +493,10 @@ local function update_request_slot(hub, element, event)
       section.clear_slot(slot_index)
       return
     end
-    item_name = selected.name or selected
+    item_value = {
+      name = selected.name or selected,
+      quality = selected.quality
+    }
   elseif tags.se_action == "request-amount" then
     amount = math.max(0, math.floor(tonumber(element.text) or 0))
   elseif tags.se_action == "request-minimum" then
@@ -509,14 +505,18 @@ local function update_request_slot(hub, element, event)
     import_from = element.elem_value
   end
 
-  if not item_name then
+  if not item_value then
     if tags.se_action ~= "request-item" then return end
     section.clear_slot(slot_index)
     return
   end
 
   section.set_slot(slot_index, {
-    value = {type = "item", name = item_name},
+    value = {
+      type = "item",
+      name = item_value.name,
+      quality = item_value.quality
+    },
     min = amount,
     minimum_delivery_count = minimum_delivery,
     import_from = import_from
@@ -580,7 +580,8 @@ local function handle_element_changed(event)
   local hub = get_hub(event.player_index)
   if not valid(hub) then return end
 
-  if action == "request-item" or action == "request-amount" or action == "request-minimum" then
+  if action == "request-item" or action == "request-amount"
+      or action == "request-minimum" or action == "request-import" then
     update_request_slot(hub, element, event)
     return
   end
