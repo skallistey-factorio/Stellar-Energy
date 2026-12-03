@@ -57,7 +57,11 @@ local function make_ship_hub_proxy(vanilla_hub)
     vanilla_hub.graphics_set and vanilla_hub.graphics_set.picture or {}
   ) do
     for _, sprite in ipairs(render_layer.layers or {}) do
-      picture_layers[#picture_layers + 1] = table.deepcopy(sprite)
+      local copied_sprite = table.deepcopy(sprite)
+      -- LayeredSprite supports render_layer, so retain the vanilla hub's
+      -- depth ordering instead of flattening every piece onto one plane.
+      copied_sprite.render_layer = render_layer.render_layer
+      picture_layers[#picture_layers + 1] = copied_sprite
     end
   end
 
