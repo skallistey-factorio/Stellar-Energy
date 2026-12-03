@@ -10,7 +10,6 @@ local PLAYER_INVENTORY = defines.inventory.character_main
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
-local PROVIDER_POINT = defines.logistic_member_index.space_platform_hub_provider
 local REQUEST_SLOTS_PER_SECTION = 40
 
 local function valid(object)
@@ -426,8 +425,9 @@ local function draw(player, hub)
 
   build_station_options(left, hub, get_platform(hub))
 
-  local right = content.add{type = "flow", direction = "vertical"}
+  local right = content.add{type = "scroll-pane", name = "se_station_right_scroll", direction = "vertical"}
   right.style.width = 650
+  right.style.maximal_height = 700
 
   local hub_frame = right.add{
     type = "frame",
