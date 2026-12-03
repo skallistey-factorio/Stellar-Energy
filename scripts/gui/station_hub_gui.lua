@@ -664,6 +664,8 @@ local function handle_checkbox(event)
   end
 end
 
+local refresh_station_gui
+
 local function adjust_request_slot(hub, event)
   local element = event.element
   local tags = element.tags or {}
@@ -708,10 +710,10 @@ local function adjust_request_slot(hub, event)
     request_from = current.request_from
   })
 
-  refresh_station_gui(event.player_index, hub)
+  element.number = amount > 0 and amount or nil
 end
 
-local function refresh_station_gui(player_index, hub)
+refresh_station_gui = function(player_index, hub)
   local player = game.get_player(player_index)
   if not valid(player) or not valid(hub) then return end
   local old_state = get_state(player_index)
@@ -737,16 +739,11 @@ local function handle_element_changed(event)
   local hub = get_hub(event.player_index)
   if not valid(hub) then return end
 
-  if action == "request-item" or action == "request-amount"
-      or action == "request-minimum" or action == "request-import" then
-    local section = find_section(hub, element.tags.section_index)
-    local should_expand = action == "request-item" and element.elem_value ~= nil
-      and valid(section)
-      and element.tags.slot_index == get_section_visible_slots(section)
+  if action == "request-item" then
     update_request_slot(hub, element, event)
-    if should_expand then
-      refresh_station_gui(event.player_index, hub)
-    end
+    -- Rebuild the selected cell as a native sprite-button so the game can
+    -- render its item count and quality overlays.
+    refresh_station_gui(event.player_index, hub)
     return
   end
 
