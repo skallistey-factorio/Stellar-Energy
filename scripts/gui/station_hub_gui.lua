@@ -512,12 +512,20 @@ local function update_request_slot(hub, element, event)
     local selected = element.elem_value
     if not selected then
       section.clear_slot(slot_index)
+      local amount_element = element.parent["se_station_request_amount_" .. tags.section_index .. "_" .. slot_index]
+      local minimum_element = element.parent["se_station_request_minimum_" .. tags.section_index .. "_" .. slot_index]
+      if valid(amount_element) then amount_element.text = "0" end
+      if valid(minimum_element) then minimum_element.text = "0" end
       return
     end
     item_value = {
       name = selected.name or selected,
       quality = selected.quality
     }
+    local amount_element = element.parent["se_station_request_amount_" .. tags.section_index .. "_" .. slot_index]
+    local minimum_element = element.parent["se_station_request_minimum_" .. tags.section_index .. "_" .. slot_index]
+    if valid(amount_element) then amount_element.text = tostring(amount) end
+    if valid(minimum_element) then minimum_element.text = tostring(minimum_delivery) end
   elseif tags.se_action == "request-amount" then
     amount = math.max(0, math.floor(tonumber(element.text) or 0))
   elseif tags.se_action == "request-minimum" then
