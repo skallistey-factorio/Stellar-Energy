@@ -7,7 +7,6 @@ local M = {}
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
 local MAIN_FRAME_NAME = "stellar-energy-station-hub-main"
-local LOGIC_FRAME_NAME = "stellar-energy-station-logic-gui"
 local CIRCUIT_FRAME_NAME = "stellar-energy-station-circuit-gui"
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
@@ -40,8 +39,6 @@ local function destroy_frame(player)
   if valid(frame) then frame.destroy() end
   local main = player.gui.screen[MAIN_FRAME_NAME]
   if valid(main) then main.destroy() end
-  local logic = player.gui.screen[LOGIC_FRAME_NAME]
-  if valid(logic) then logic.destroy() end
 end
 
 local function add_label(parent, name, caption, style)
@@ -534,35 +531,10 @@ local function draw(player, hub)
     trash_widget.inventory = trash_inventory
   end
 
-  local logic_frame = root.add{
-    type = "frame",
-    name = LOGIC_FRAME_NAME,
-    direction = "vertical",
-    caption = "",
-    style = "entity_frame"
-  }
-  logic_frame.style.width = 360
-  logic_frame.style.maximal_height = 760
-  logic_frame.visible = false
-
-  local logic_titlebar = logic_frame.add{type = "flow", direction = "horizontal"}
-  logic_titlebar.drag_target = logic_frame
-  logic_titlebar.add{
-    type = "label",
-    caption = {"stellar-energy.station-gui-circuit"},
-    style = "frame_title"
-  }.ignored_by_interaction = true
-  logic_titlebar.add{type = "empty-widget"}.style.horizontally_stretchable = true
-  logic_titlebar.add{
-    type = "sprite-button",
-    name = "se_station_toggle_logic_close",
-    sprite = "utility/close",
-    style = "frame_action_button",
-    tags = {se_action = "toggle-logic"}
-  }
-  build_circuit(logic_frame, hub)
-
   return root, frame
+end
+
+local function find_section(hub, section_index)  return root, frame
 end
 
 local function find_section(hub, section_index)
@@ -767,7 +739,7 @@ function M.on_gui_closed(event)
     return true
   end
 
-  if element.name ~= FRAME_NAME then return false end
+  if element.name ~= FRAME_NAME and element.name ~= MAIN_FRAME_NAME then return false end
   if valid(player) then
     destroy_frame(player)
     destroy_circuit_frame(player)
@@ -798,14 +770,16 @@ function M.on_gui_click(event)
   end
 
   if action == "toggle-logic" then
-    local state = get_state(event.player_index)
-    local root = state and state.root
-    local logic_frame = valid(root) and root[LOGIC_FRAME_NAME]
-    if valid(logic_frame) then
-      state.logic_open = not state.logic_open
-      logic_frame.visible = state.logic_open
-      if valid(player) then player.opened = root[MAIN_FRAME_NAME] end
+    if not valid(player) or not valid(hub) then return true end
+    local circuit_frame = player.gui.screen[CIRCUIT_FRAME_NAME]
+    if valid(circuit_frame) then
+      destroy_circuit_frame(player)
+    else
+      open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
     end
+    return true
+  elseif action == "close-circuit" then
+    if valid(player) then destroy_circuit_frame(player) end
     return true
   end
 
@@ -835,15 +809,7 @@ function M.on_gui_click(event)
     if valid(point) then
       local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
       point.remove_section(element.tags.section_index)
-      local state = get_state(event.player_index)
-      local keep_logic_open = state and state.logic_open == true
       M.open(player, hub)
-      if keep_logic_open then
-        local new_state = get_state(event.player_index)
-        local root = new_state and new_state.root
-        local logic = valid(root) and root[LOGIC_FRAME_NAME]
-        if valid(logic) then logic.visible = true; new_state.logic_open = true end
-      end
       if circuit_was_open then
         open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
       end
