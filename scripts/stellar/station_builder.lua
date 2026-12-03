@@ -108,6 +108,11 @@ function M.refresh_all()
     else
       for _, platform in pairs(force.platforms) do
         if is_at_stellar_orbit(platform) then
+          if platform.name == STATION_NAME and (not platform.hub or not platform.hub.valid) then
+            -- Old releases created a separate hub-less platform. Keep it visible
+            -- for save compatibility, but do not mistake it for the new station.
+            platform.name = "Stellar Station (legacy)"
+          end
           if platform.name == STATION_NAME and platform.hub and platform.hub.valid then
             storage.stellar_energy_station[force.index] = platform.index
             platform.paused = true
