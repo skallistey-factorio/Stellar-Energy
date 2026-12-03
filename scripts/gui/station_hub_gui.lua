@@ -6,6 +6,8 @@ local M = {}
 
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
+local MAIN_FRAME_NAME = "stellar-energy-station-hub-main"
+local LOGIC_FRAME_NAME = "stellar-energy-station-logic-gui"
 local CIRCUIT_FRAME_NAME = "stellar-energy-station-circuit-gui"
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
@@ -36,6 +38,10 @@ end
 local function destroy_frame(player)
   local frame = player.gui.screen[FRAME_NAME]
   if valid(frame) then frame.destroy() end
+  local main = player.gui.screen[MAIN_FRAME_NAME]
+  if valid(main) then main.destroy() end
+  local logic = player.gui.screen[LOGIC_FRAME_NAME]
+  if valid(logic) then logic.destroy() end
 end
 
 local function add_label(parent, name, caption, style)
@@ -413,46 +419,55 @@ local function open_circuit_frame(player, hub, main_frame)
   return frame
 end
 
-local function build_station_options(parent, hub)
+local function build_construction_header(parent, hub)
   local toolbar = parent.add{type = "flow", direction = "horizontal"}
   toolbar.style.vertical_align = "center"
-
   add_checkbox(toolbar, "se_station_request_construction",
     {"stellar-energy.station-gui-request-construction"},
     hub.request_missing_construction_materials, "request-construction")
-
-  local spacer = toolbar.add{type = "empty-widget"}
-  spacer.style.horizontally_stretchable = true
-
+  toolbar.add{type = "empty-widget"}.style.horizontally_stretchable = true
   toolbar.add{
-    type = "button",
-    name = "se_station_toggle_circuit",
-    caption = {"stellar-energy.station-gui-circuit"},
-    tags = {se_action = "toggle-circuit"}
+    type = "sprite-button",
+    name = "se_station_toggle_logic",
+    sprite = "utility/logistic_network",
+    tooltip = {"stellar-energy.station-gui-circuit"},
+    style = "tool_button",
+    tags = {se_action = "toggle-logic"}
   }
+end
 
-  local construction_frame = parent.add{
+local function build_construction_requests(parent)
+  local frame = parent.add{
     type = "frame",
     name = "se_station_construction_requests_frame",
     direction = "vertical",
     caption = {"stellar-energy.station-gui-construction-requests"},
     style = "inside_shallow_frame"
   }
-  construction_frame.style.padding = 8
+  frame.style.padding = 8
+  frame.style.minimal_height = 54
+  add_label(frame, "se_station_construction_requests_info",
+    {"stellar-energy.station-gui-construction-requests-info"})
 end
 
 local function draw(player, hub)
   destroy_frame(player)
-  destroy_circuit_frame(player)
 
-  local frame = player.gui.screen.add{
-    type = "frame",
+  local root = player.gui.screen.add{
+    type = "flow",
     name = FRAME_NAME,
+    direction = "horizontal"
+  }
+  root.auto_center = true
+  root.style.horizontal_spacing = 8
+
+  local frame = root.add{
+    type = "frame",
+    name = MAIN_FRAME_NAME,
     direction = "vertical",
     caption = "",
     style = "entity_frame"
   }
-  frame.auto_center = true
   frame.style.minimal_width = 1080
   frame.style.maximal_height = 760
 
@@ -475,21 +490,15 @@ local function draw(player, hub)
   local content = frame.add{type = "flow", direction = "horizontal"}
   content.style.horizontal_spacing = 10
 
-  -- Left side: only the station's own hub inventory.
-  local left = content.add{type = "flow", direction = "vertical"}
-  left.style.width = 480
-
-  local hub_frame = left.add{
-    type = "frame",
-    name = "se_station_hub_inventory_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-station-inventory"},
-    style = "inside_shallow_frame"
-  }
-  hub_frame.style.padding = 8
+  local left = content.add{type = "frame", direction = "vertical", style = "inside_shallow_frame"}
+  left.style.width = 500
+  left.style.height = 680
+  left.style.padding = 8
+  add_label(left, "se_station_inventory_title",
+    {"stellar-energy.station-gui-station-inventory"})
   local hub_inventory = hub.get_inventory(HUB_INVENTORY)
   if valid(hub_inventory) then
-    local hub_widget = hub_frame.add{
+    local hub_widget = left.add{
       type = "inventory",
       name = "se_station_hub_inventory",
       slots_per_row = 10
@@ -497,35 +506,26 @@ local function draw(player, hub)
     hub_widget.inventory = hub_inventory
   end
 
-  -- Right side: construction requests, grouped logistics requests and unload slots.
-  local right = content.add{
-    type = "flow",
-    name = "se_station_right_column",
-    direction = "vertical"
-  }
-  right.style.width = 560
+  local right = content.add{type = "flow", direction = "vertical"}
+  right.style.width = 540
+  right.style.vertical_spacing = 8
+  build_construction_header(right, hub)
+  build_construction_requests(right)
 
-  build_station_options(right, hub)
+  local requests_holder = right.add{type = "flow", direction = "vertical"}
+  requests_holder.style.height = 390
+  requests_holder.style.vertically_stretchable = true
+  build_requests(requests_holder, hub)
 
-  local requests_scroll = right.add{
-    type = "scroll-pane",
-    name = "se_station_requests_scroll",
-    direction = "vertical"
-  }
-  requests_scroll.style.maximal_height = 430
-  requests_scroll.style.minimal_height = 300
-  build_requests(requests_scroll, hub)
-
-  local trash_frame = right.add{
-    type = "frame",
-    name = "se_station_hub_trash_frame",
-    direction = "vertical",
-    caption = {"stellar-energy.station-gui-drop-slots"},
-    style = "inside_shallow_frame"
-  }
-  trash_frame.style.padding = 8
   local trash_inventory = hub.get_inventory(HUB_TRASH_INVENTORY)
   if valid(trash_inventory) then
+    local trash_frame = right.add{
+      type = "frame",
+      name = "se_station_hub_trash_frame",
+      direction = "vertical",
+      caption = {"stellar-energy.station-gui-drop-slots"},
+      style = "inside_shallow_frame"
+    }
     local trash_widget = trash_frame.add{
       type = "inventory",
       name = "se_station_hub_trash_inventory",
@@ -534,7 +534,35 @@ local function draw(player, hub)
     trash_widget.inventory = trash_inventory
   end
 
-  return frame
+  local logic_frame = root.add{
+    type = "frame",
+    name = LOGIC_FRAME_NAME,
+    direction = "vertical",
+    caption = "",
+    style = "entity_frame"
+  }
+  logic_frame.style.width = 360
+  logic_frame.style.maximal_height = 760
+  logic_frame.visible = false
+
+  local logic_titlebar = logic_frame.add{type = "flow", direction = "horizontal"}
+  logic_titlebar.drag_target = logic_frame
+  logic_titlebar.add{
+    type = "label",
+    caption = {"stellar-energy.station-gui-circuit"},
+    style = "frame_title"
+  }.ignored_by_interaction = true
+  logic_titlebar.add{type = "empty-widget"}.style.horizontally_stretchable = true
+  logic_titlebar.add{
+    type = "sprite-button",
+    name = "se_station_toggle_logic_close",
+    sprite = "utility/close",
+    style = "frame_action_button",
+    tags = {se_action = "toggle-logic"}
+  }
+  build_circuit(logic_frame, hub)
+
+  return root, frame
 end
 
 local function find_section(hub, section_index)
@@ -710,9 +738,10 @@ function M.open(player, hub)
   storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
   storage.stellar_energy_station_gui[player.index] = {hub = hub}
 
-  local frame = draw(player, hub)
-  if valid(frame) then player.opened = frame end
-  return frame
+  local root, main_frame = draw(player, hub)
+  storage.stellar_energy_station_gui[player.index] = {hub = hub, root = root, logic_open = false}
+  if valid(main_frame) then player.opened = main_frame end
+  return root
 end
 
 function M.handle_opened(event)
@@ -761,14 +790,22 @@ function M.on_gui_click(event)
     if valid(player) then
       player.opened = nil
       destroy_frame(player)
-      destroy_circuit_frame(player)
     end
     if storage.stellar_energy_station_gui then
       storage.stellar_energy_station_gui[event.player_index] = nil
     end
     return true
-  elseif action == "close-circuit" then
-    if valid(player) then destroy_circuit_frame(player) end
+  end
+
+  if action == "toggle-logic" then
+    local state = get_state(event.player_index)
+    local root = state and state.root
+    local logic_frame = valid(root) and root[LOGIC_FRAME_NAME]
+    if valid(logic_frame) then
+      state.logic_open = not state.logic_open
+      logic_frame.visible = state.logic_open
+      if valid(player) then player.opened = root[MAIN_FRAME_NAME] end
+    end
     return true
   end
 
@@ -798,7 +835,15 @@ function M.on_gui_click(event)
     if valid(point) then
       local circuit_was_open = valid(player.gui.screen[CIRCUIT_FRAME_NAME])
       point.remove_section(element.tags.section_index)
+      local state = get_state(event.player_index)
+      local keep_logic_open = state and state.logic_open == true
       M.open(player, hub)
+      if keep_logic_open then
+        local new_state = get_state(event.player_index)
+        local root = new_state and new_state.root
+        local logic = valid(root) and root[LOGIC_FRAME_NAME]
+        if valid(logic) then logic.visible = true; new_state.logic_open = true end
+      end
       if circuit_was_open then
         open_circuit_frame(player, hub, player.gui.screen[FRAME_NAME])
       end
