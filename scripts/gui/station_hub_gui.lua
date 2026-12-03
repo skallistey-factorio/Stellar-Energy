@@ -110,7 +110,7 @@ local function build_request_section(parent, section)
   local grid = scroll.add{
     type = "table",
     name = "se_station_request_grid_" .. section.index,
-    column_count = 3
+    column_count = 4
   }
   grid.style.horizontal_spacing = 8
   grid.style.vertical_spacing = 3
@@ -118,12 +118,14 @@ local function build_request_section(parent, section)
   add_label(grid, "se_request_item_header_" .. section.index, {"stellar-energy.station-gui-item"})
   add_label(grid, "se_request_amount_header_" .. section.index, {"stellar-energy.station-gui-amount"})
   add_label(grid, "se_request_minimum_header_" .. section.index, {"stellar-energy.station-gui-minimum-delivery"})
+  add_label(grid, "se_request_import_header_" .. section.index, {"stellar-energy.station-gui-import-from"})
 
   for slot_index = 1, REQUEST_SLOTS_PER_SECTION do
     local filter = section.get_slot(slot_index)
     local item_name = item_name_from_filter(filter)
     local amount = filter and filter.min or 0
     local minimum_delivery = filter and filter.minimum_delivery_count or 0
+    local import_from = filter and filter.import_from
 
     local selector = grid.add{
       type = "choose-elem-button",
@@ -166,6 +168,20 @@ local function build_request_section(parent, section)
       }
     }
     minimum_input.style.width = 72
+
+    local import_selector = grid.add{
+      type = "choose-elem-button",
+      name = "se_station_request_import_" .. section.index .. "_" .. slot_index,
+      elem_type = "space-location",
+      ["space-location"] = import_from,
+      tags = {
+        se_action = "request-import",
+        section_index = section.index,
+        slot_index = slot_index
+      }
+    }
+    import_selector.style.width = 40
+    import_selector.style.height = 40
   end
 end
 
@@ -218,6 +234,29 @@ local function build_requests(parent, hub)
       direction = "vertical"
     }
     local section_toolbar = content.add{type = "flow", direction = "horizontal"}
+    local group_name = section_toolbar.add{
+      type = "textfield",
+      name = "se_station_section_group_" .. section.index,
+      text = section.group or "",
+      tags = {se_action = "section-group", section_index = section.index}
+    }
+    group_name.style.width = 150
+    local active_checkbox = section_toolbar.add{
+      type = "checkbox",
+      name = "se_station_section_active_" .. section.index,
+      caption = {"stellar-energy.station-gui-section-active"},
+      state = section.active,
+      tags = {se_action = "section-active", section_index = section.index}
+    }
+    local multiplier = section_toolbar.add{
+      type = "textfield",
+      name = "se_station_section_multiplier_" .. section.index,
+      text = tostring(section.multiplier or 1),
+      numeric = true,
+      allow_decimal = true,
+      tags = {se_action = "section-multiplier", section_index = section.index}
+    }
+    multiplier.style.width = 60
     local remove_button = section_toolbar.add{
       type = "button",
       name = "se_station_remove_section_" .. section.index,
@@ -327,13 +366,6 @@ local function build_station_options(parent, hub, platform)
   add_checkbox(frame, "se_station_provide_other_platforms",
     {"stellar-energy.station-gui-provide-other-platforms"},
     hub.providing_to_other_platforms, "provide-other-platforms")
-
-  local provider = get_provider(hub)
-  if valid(provider) then
-    add_checkbox(frame, "se_station_provider_enabled",
-      {"stellar-energy.station-gui-provider-enabled"},
-      provider.enabled, "provider-enabled")
-  end
 
   if valid(platform) then
     add_label(frame, "se_station_platform_name",
@@ -460,6 +492,7 @@ local function update_request_slot(hub, element, event)
   local item_name = item_name_from_filter(current)
   local amount = current.min or 0
   local minimum_delivery = current.minimum_delivery_count or 0
+  local import_from = current.import_from
 
   if tags.se_action == "request-item" then
     local selected = element.elem_value
@@ -472,6 +505,8 @@ local function update_request_slot(hub, element, event)
     amount = math.max(0, math.floor(tonumber(element.text) or 0))
   elseif tags.se_action == "request-minimum" then
     minimum_delivery = math.max(0, math.floor(tonumber(element.text) or 0))
+  elseif tags.se_action == "request-import" then
+    import_from = element.elem_value
   end
 
   if not item_name then
@@ -483,7 +518,8 @@ local function update_request_slot(hub, element, event)
   section.set_slot(slot_index, {
     value = {type = "item", name = item_name},
     min = amount,
-    minimum_delivery_count = minimum_delivery
+    minimum_delivery_count = minimum_delivery,
+    import_from = import_from
   })
 end
 
@@ -508,9 +544,9 @@ local function handle_checkbox(event)
     hub.request_missing_construction_materials = checked
   elseif action == "provide-other-platforms" then
     hub.providing_to_other_platforms = checked
-  elseif action == "provider-enabled" then
-    local provider = get_provider(hub)
-    if valid(provider) then provider.enabled = checked end
+  elseif action == "section-active" then
+    local section = find_section(hub, element.tags.section_index)
+    if valid(section) and section.is_manual then section.active = checked end
   else
     local behavior = hub.get_or_create_control_behavior()
     if not valid(behavior) then return end
@@ -562,6 +598,21 @@ local function handle_text_changed(event)
   local element = event.element
   if not valid(element) then return end
   local action = element.tags and element.tags.se_action
+  if action == "section-group" then
+    local hub = get_hub(event.player_index)
+    local section = valid(hub) and find_section(hub, element.tags.section_index)
+    if valid(section) and section.is_manual then section.group = element.text end
+    return
+  elseif action == "section-multiplier" then
+    local hub = get_hub(event.player_index)
+    local section = valid(hub) and find_section(hub, element.tags.section_index)
+    local multiplier = tonumber(element.text)
+    if valid(section) and section.is_manual and multiplier and multiplier >= 0 then
+      section.multiplier = multiplier
+    end
+    return
+  end
+
   if action ~= "request-amount" and action ~= "request-minimum" then return end
   local hub = get_hub(event.player_index)
   if valid(hub) then update_request_slot(hub, element, event) end
