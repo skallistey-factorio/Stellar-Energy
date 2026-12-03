@@ -129,6 +129,10 @@ local function resolve_node(id)
   return entry
 end
 
+local function tile_key(x, y)
+  return tostring(x) .. "," .. tostring(y)
+end
+
 local function get_foundation_bounds(surface)
   if not valid(surface) then return nil end
 
@@ -137,6 +141,8 @@ local function get_foundation_bounds(surface)
 
   local left, top = math.huge, math.huge
   local right, bottom = -math.huge, -math.huge
+  local positions = {}
+  local lookup = {}
 
   for _, tile in pairs(tiles) do
     local p = tile.position
@@ -144,6 +150,8 @@ local function get_foundation_bounds(surface)
     top = math.min(top, p.y)
     right = math.max(right, p.x + 1)
     bottom = math.max(bottom, p.y + 1)
+    positions[#positions + 1] = {x = p.x, y = p.y}
+    lookup[tile_key(p.x, p.y)] = true
   end
 
   return {
@@ -153,7 +161,7 @@ local function get_foundation_bounds(surface)
     bottom = bottom,
     width = right - left,
     height = bottom - top
-  }
+  }, positions, lookup
 end
 
 local function node_is_on_facing_edge(entity, bounds, selected_direction)
@@ -195,52 +203,74 @@ local function destroy_render(id)
   if valid(object) then object.destroy() end
 end
 
+local function remove_reservation_blockers(surface, reservation)
+  if not valid(surface) or not reservation then return end
+
+  local positions = reservation.blocker_positions or {}
+  for _, position in ipairs(positions) do
+    local blockers = surface.find_entities_filtered{
+      name = BLOCKER,
+      position = {x = position.x + 0.5, y = position.y + 0.5}
+    }
+    for _, blocker in pairs(blockers) do
+      if valid(blocker) then blocker.destroy() end
+    end
+  end
+end
+
 local function clear_reservation(station_unit)
   local state = get_state()
   local reservation = state.reservations[station_unit]
   if not reservation then return end
 
   local surface = game.surfaces[reservation.surface_index]
-  if valid(surface) and reservation.area then
-    local blockers = surface.find_entities_filtered{
-      name = BLOCKER,
-      area = {
-        reservation.area.left_top,
-        reservation.area.right_bottom
-      }
-    }
-    for _, blocker in pairs(blockers) do
-      if valid(blocker) then blocker.destroy() end
-    end
-  end
+  remove_reservation_blockers(surface, reservation)
 
+  for _, id in ipairs(reservation.tile_render_ids or {}) do
+    destroy_render(id)
+  end
   destroy_render(reservation.rectangle_render_id)
   destroy_render(reservation.connector_render_id)
   destroy_render(reservation.label_render_id)
   state.reservations[station_unit] = nil
 end
 
-local function area_has_foreign_reservation(state, station_unit, surface_index, area)
+local function tile_sets_overlap(a_lookup, b_lookup)
+  if not a_lookup or not b_lookup then return false end
+  for key in pairs(a_lookup) do
+    if b_lookup[key] then return true end
+  end
+  return false
+end
+
+local function area_has_foreign_reservation(state, station_unit, surface_index, tile_lookup, area)
   for other_unit, reservation in pairs(state.reservations) do
-    if other_unit ~= station_unit and reservation.area
-      and reservation.surface_index == surface_index
-      and areas_overlap(area, reservation.area) then
-      return true
+    if other_unit ~= station_unit and reservation.surface_index == surface_index then
+      if reservation.tile_lookup and tile_lookup then
+        if tile_sets_overlap(tile_lookup, reservation.tile_lookup) then return true end
+      elseif reservation.area and areas_overlap(area, reservation.area) then
+        -- Compatibility with reservations created by the previous rectangular implementation.
+        return true
+      end
     end
   end
   return false
 end
 
-local function draw_reservation(surface, area, station_node, station_direction, ship_id, width, height)
-  local rectangle = rendering.draw_rectangle{
-    surface = surface,
-    left_top = area.left_top,
-    right_bottom = area.right_bottom,
-    color = {r = 1, g = 0.12, b = 0.12, a = 0.22},
-    width = 3,
-    filled = true,
-    draw_on_ground = false
-  }
+local function draw_reservation(surface, area, station_node, station_direction, ship_id, width, height, tile_positions)
+  local tile_render_ids = {}
+  for _, tile in ipairs(tile_positions or {}) do
+    local rectangle = rendering.draw_rectangle{
+      surface = surface,
+      left_top = {x = tile.x, y = tile.y},
+      right_bottom = {x = tile.x + 1, y = tile.y + 1},
+      color = {r = 1, g = 0.12, b = 0.12, a = 0.24},
+      width = 1,
+      filled = true,
+      draw_on_ground = false
+    }
+    tile_render_ids[#tile_render_ids + 1] = rectangle.id
+  end
 
   local connector = rendering.draw_line{
     surface = surface,
@@ -267,31 +297,31 @@ local function draw_reservation(surface, area, station_node, station_direction, 
     draw_on_ground = false
   }
 
-  return rectangle.id, connector.id, label.id
+  return tile_render_ids, connector.id, label.id
 end
 
-local function create_blockers(surface, force, area)
+local function create_blockers(surface, force, tile_positions)
   local positions = {}
-  for y = area.left_top.y, area.right_bottom.y - 1 do
-    for x = area.left_top.x, area.right_bottom.x - 1 do
-      local blocker = surface.create_entity{
-        name = BLOCKER,
-        position = {x = x + 0.5, y = y + 0.5},
-        force = force,
-        create_build_effect_smoke = false
-      }
-      if not valid(blocker) then
+  for _, tile in ipairs(tile_positions or {}) do
+    local blocker = surface.create_entity{
+      name = BLOCKER,
+      position = {x = tile.x + 0.5, y = tile.y + 0.5},
+      force = force,
+      create_build_effect_smoke = false
+    }
+    if not valid(blocker) then
+      for _, position in ipairs(positions) do
         local created = surface.find_entities_filtered{
           name = BLOCKER,
-          area = {area.left_top, area.right_bottom}
+          position = {x = position.x + 0.5, y = position.y + 0.5}
         }
         for _, entity in pairs(created) do
           if valid(entity) then entity.destroy() end
         end
-        return nil
       end
-      positions[#positions + 1] = {x = x, y = y}
+      return nil
     end
+    positions[#positions + 1] = {x = tile.x, y = tile.y}
   end
   return positions
 end
@@ -322,8 +352,8 @@ local function create_reservation(station_node, ship_entry)
   end
 
   local station_bounds = get_foundation_bounds(station_platform.surface)
-  local ship_bounds = get_foundation_bounds(ship_platform.surface)
-  if not station_bounds or not ship_bounds then
+  local ship_bounds, ship_tile_positions = get_foundation_bounds(ship_platform.surface)
+  if not station_bounds or not ship_bounds or not ship_tile_positions then
     return false, {"stellar-energy.docking-gui-no-foundation"}
   end
 
@@ -355,42 +385,50 @@ local function create_reservation(station_node, ship_entry)
     return false, {"stellar-energy.docking-gui-area-out-of-bounds"}
   end
 
-  if area_has_foreign_reservation(state, station_node.unit_number, surface.index, area) then
+  local berth_tiles = {}
+  local berth_tile_lookup = {}
+  for _, tile in ipairs(ship_tile_positions) do
+    local target_tile = {x = tile.x + dx, y = tile.y + dy}
+    berth_tiles[#berth_tiles + 1] = target_tile
+    berth_tile_lookup[tile_key(target_tile.x, target_tile.y)] = true
+  end
+
+  if area_has_foreign_reservation(
+    state, station_node.unit_number, surface.index, berth_tile_lookup, area
+  ) then
     return false, {"stellar-energy.docking-gui-area-reserved"}
   end
 
-  -- Berths must be genuinely empty. The ship foundation will be copied into
-  -- this rectangle during the transfer phase; no existing station structure
-  -- or foundation may be overwritten.
-  for y = area.left_top.y, area.right_bottom.y - 1 do
-    for x = area.left_top.x, area.right_bottom.x - 1 do
-      if surface.get_tile(x, y).name ~= "empty-space" then
+  -- Check only the exact foundation tiles of the selected platform. The
+  -- empty corners around an L-shaped or stepped platform remain usable.
+  for _, tile in ipairs(berth_tiles) do
+    if surface.get_tile(tile.x, tile.y).name ~= "empty-space" then
+      return false, {"stellar-energy.docking-gui-area-blocked"}
+    end
+
+    local entities = surface.find_entities_filtered{
+      area = {
+        {x = tile.x, y = tile.y},
+        {x = tile.x + 1, y = tile.y + 1}
+      }
+    }
+    for _, entity in pairs(entities or {}) do
+      if entity.name ~= BLOCKER then
         return false, {"stellar-energy.docking-gui-area-blocked"}
       end
     end
   end
 
-  local existing = surface.find_entities_filtered{
-    area = {area.left_top, area.right_bottom}
-  }
-  for _, entity in pairs(existing or {}) do
-    -- Blockers from this node's previous reservation are expected here.
-    -- A different reservation was already rejected by the overlap check.
-    if entity.name ~= BLOCKER then
-      return false, {"stellar-energy.docking-gui-area-blocked"}
-    end
-  end
-
   clear_reservation(station_node.unit_number)
 
-  local blocker_positions = create_blockers(surface, station_node.force, area)
+  local blocker_positions = create_blockers(surface, station_node.force, berth_tiles)
   if not blocker_positions then
     return false, {"stellar-energy.docking-gui-blocker-failed"}
   end
 
-  local rectangle_id, connector_id, label_id = draw_reservation(
+  local tile_render_ids, connector_id, label_id = draw_reservation(
     surface, area, station_node, station_entry.direction, ship_entry.id,
-    ship_bounds.width, ship_bounds.height
+    ship_bounds.width, ship_bounds.height, berth_tiles
   )
 
   local reservation = {
@@ -404,8 +442,11 @@ local function create_reservation(station_node, ship_entry)
     offset = {x = dx, y = dy},
     width = ship_bounds.width,
     height = ship_bounds.height,
+    ship_tile_positions = ship_tile_positions,
+    tile_positions = berth_tiles,
+    tile_lookup = berth_tile_lookup,
     blocker_positions = blocker_positions,
-    rectangle_render_id = rectangle_id,
+    tile_render_ids = tile_render_ids,
     connector_render_id = connector_id,
     label_render_id = label_id,
     created_tick = game.tick
