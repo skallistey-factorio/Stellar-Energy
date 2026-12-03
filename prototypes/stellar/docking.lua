@@ -48,6 +48,39 @@ local function make_reservation_blocker()
   }
 end
 
+local function make_ship_hub_proxy(vanilla_hub)
+  -- A proxy-container cannot be a second Space Platform Hub, but it can reuse
+  -- the vanilla hub artwork. Flatten the hub's layered picture into the
+  -- proxy's Sprite so the docked ship keeps the familiar hub appearance.
+  local picture_layers = {}
+  for _, render_layer in ipairs(
+    vanilla_hub.graphics_set and vanilla_hub.graphics_set.picture or {}
+  ) do
+    for _, sprite in ipairs(render_layer.layers or {}) do
+      picture_layers[#picture_layers + 1] = table.deepcopy(sprite)
+    end
+  end
+
+  if #picture_layers == 0 then
+    error("Stellar Energy: vanilla space platform hub graphics were not found.")
+  end
+
+  return {
+    type = "proxy-container",
+    name = "stellar-ship-hub-proxy",
+    icon = vanilla_hub.icon,
+    icon_size = vanilla_hub.icon_size,
+    flags = {"placeable-neutral", "not-deconstructable"},
+    max_health = vanilla_hub.max_health,
+    collision_box = table.deepcopy(vanilla_hub.collision_box),
+    selection_box = table.deepcopy(vanilla_hub.selection_box),
+    picture = {layers = picture_layers},
+    draw_inventory_content = true,
+    selectable_in_game = false,
+    surface_conditions = table.deepcopy(vanilla_hub.surface_conditions)
+  }
+end
+
 local function make_core_placement()
   return {
     type = "simple-entity-with-owner",
@@ -92,6 +125,7 @@ data:extend({
   make_reservation_blocker(),
   make_core_placement(),
   station_core,
+  make_ship_hub_proxy(vanilla_hub),
   {
     type = "custom-input",
     name = "stellar-energy-open-docking-node",
