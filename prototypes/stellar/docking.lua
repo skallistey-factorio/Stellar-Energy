@@ -30,7 +30,8 @@ local function make_reservation_blocker()
   return {
     type = "simple-entity-with-owner",
     name = "stellar-docking-reservation-blocker",
-    flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-selectable"},
+    flags = {"not-on-map", "not-blueprintable", "not-deconstructable"},
+    selectable_in_game = false,
     max_health = 1,
     collision_box = {{-0.48, -0.48}, {0.48, 0.48}},
     selection_box = {{0, 0}, {0, 0}},
