@@ -1,16 +1,16 @@
 -- STELLAR ENERGY - PERMANENT STELLAR ORBIT STATION
 -- The visiting platform only delivers the kit. The script creates a SEPARATE
 -- Stellar Station platform at Stellar Orbit. Its vanilla hub remains until
--- the player places the Station Core marker; that marker is then replaced by
--- a real Space Age hub entity using the dedicated stellar-station-core prototype.
+-- the player places the Station Core marker; that marker is replaced by a
+-- dedicated Space Age hub entity using the stellar-station-core-hub prototype.
 
 local M = {}
 local ORBIT_NAME = "stellar-orbit"
 local STATION_NAME = "Stellar Station"
 local KIT_NAME = "stellar-station-construction-kit"
 local STARTER_PACK_NAME = "space-platform-starter-pack"
-local CORE_NAME = "stellar-station-core"
-local CORE_PLACEMENT_NAME = "stellar-station-core-placement"
+local CORE_NAME = "stellar-station-core-hub"
+local CORE_PLACEMENT_NAME = "stellar-station-core"
 local VANILLA_HUB_NAME = "space-platform-hub"
 local CORE_ITEM_NAME = "stellar-station-core"
 local HUB_INVENTORY = defines.inventory.hub_main
@@ -169,42 +169,46 @@ local function finalize_station(platform, placement)
   end
 
   local hub = find_vanilla_hub(platform)
-  if not hub then
-    log("Stellar Energy: Station Core placement found, but the station's vanilla hub is missing.")
-    return false
-  end
-
-  local hub_position = {x = hub.position.x, y = hub.position.y}
-  local hub_direction = hub.direction
   local surface = platform.surface
-  local temporary = move_inventory_to_temporary(hub)
-  if not temporary then
-    log("Stellar Energy: could not safely preserve the vanilla hub inventory; conversion cancelled.")
-    return false
+  -- If an older save already has the former simple-entity core in the hub
+  -- position, the marker itself supplies the replacement position.
+  local hub_position = hub
+    and {x = hub.position.x, y = hub.position.y}
+    or {x = placement.position.x, y = placement.position.y}
+  local hub_direction = hub and hub.direction or defines.direction.north
+  local temporary = nil
+
+  if hub then
+    temporary = move_inventory_to_temporary(hub)
+    if not temporary then
+      log("Stellar Energy: could not safely preserve the vanilla hub inventory; conversion cancelled.")
+      return false
+    end
+
+    -- Ordinary platform hubs are never processed by this function.
+    hub.destroy()
+    if hub.valid then
+      restore_temporary_inventory(temporary, hub, surface, hub_position, platform.force)
+      log("Stellar Energy: failed to remove the vanilla hub; conversion cancelled.")
+      return false
+    end
   end
 
-  -- The temporary inventory protects all hub contents while the vanilla hub
-  -- is replaced. Ordinary platform hubs are never processed by this function.
-  hub.destroy()
-  if hub.valid then
-    restore_temporary_inventory(temporary, hub, surface, hub_position, platform.force)
-    log("Stellar Energy: failed to remove the vanilla hub; conversion cancelled.")
-    return false
-  end
+  -- Remove the 1x1 marker before creating the full-size 8x8 hub. This also
+  -- migrates saves where the old marker was already sitting at the hub center.
+  placement.destroy()
 
   local core = create_hub_entity(surface, CORE_NAME, hub_position, hub_direction, platform.force)
   if not core or not core.valid then
     -- Roll back to a standard hub if creation of the dedicated prototype fails.
     local restored_hub = create_hub_entity(surface, VANILLA_HUB_NAME, hub_position, hub_direction, platform.force)
     restore_temporary_inventory(temporary, restored_hub, surface, hub_position, platform.force)
-    placement.destroy()
     return_core_item(platform, placement_position)
     game.print({"stellar-energy.station-core-create-failed"})
     return false
   end
 
   restore_temporary_inventory(temporary, core, surface, hub_position, platform.force)
-  placement.destroy()
 
   platform.paused = true
   storage.stellar_energy_station[platform.force.index] = platform.index
