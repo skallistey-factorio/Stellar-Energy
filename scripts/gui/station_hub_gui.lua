@@ -211,7 +211,7 @@ local function build_requests(parent, hub)
       caption = section.group ~= "" and section.group
         or {"stellar-energy.station-gui-section", section.index}
     }
-    local content = section_frame.add{
+    local content = tabs.add{
       type = "flow",
       name = "se_station_request_section_" .. section.index,
       direction = "vertical"
@@ -349,7 +349,7 @@ local function draw(player, hub)
     type = "frame",
     name = FRAME_NAME,
     direction = "vertical",
-    caption = {"stellar-energy.station-gui-title"},
+    caption = "",
     style = "entity_frame"
   }
   frame.auto_center = true
@@ -556,11 +556,13 @@ end
 function M.open(player, hub)
   if not (valid(player) and M.matches(hub)) then return nil end
 
+  -- Close the previous/native window first. Closing an existing instance of
+  -- this GUI raises on_gui_closed and clears its old per-player state.
+  player.opened = nil
+  destroy_frame(player)
+
   storage.stellar_energy_station_gui = storage.stellar_energy_station_gui or {}
   storage.stellar_energy_station_gui[player.index] = {hub = hub}
-
-  -- Close the native hub window before assigning the custom one.
-  player.opened = nil
 
   local frame = draw(player, hub)
   if valid(frame) then player.opened = frame end
