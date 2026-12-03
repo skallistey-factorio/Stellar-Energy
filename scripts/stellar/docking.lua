@@ -281,6 +281,14 @@ local function create_reservation(station_node, ship_entry)
   if not valid(station_platform) or not valid(ship_platform) then
     return false, {"stellar-energy.docking-gui-no-platform"}
   end
+  if station_platform.name ~= STATION_NAME
+    or not valid(station_platform.hub)
+    or station_platform.hub.name ~= STATION_CORE then
+    return false, {"stellar-energy.docking-gui-station-platform-only"}
+  end
+  if ship_platform.name == STATION_NAME then
+    return false, {"stellar-energy.docking-gui-ship-platform-only"}
+  end
   if station_platform.index == ship_platform.index then
     return false, {"stellar-energy.docking-gui-same-platform"}
   end
