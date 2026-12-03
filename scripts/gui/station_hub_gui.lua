@@ -312,7 +312,7 @@ local function build_requests(parent, hub)
     local group_label = section_toolbar.add{
       type = "label",
       name = "se_station_section_group_label_" .. section.index,
-      caption = section.group ~= "" and section.group
+      caption = type(section.group) == "string" and section.group ~= "" and section.group
         or {"stellar-energy.station-gui-unnamed-group"}
     }
     group_label.style.width = 170
@@ -572,62 +572,38 @@ local function find_section(hub, section_index)
   return point.get_section(section_index)
 end
 
-local function update_request_slot(hub, element, event)
+local function update_request_slot(hub, element)
   local tags = element.tags
   local section = find_section(hub, tags.section_index)
   if not valid(section) or not section.is_manual then return end
 
   local slot_index = tags.slot_index
-  local current = section.get_slot(slot_index) or {}
-  local item_value = item_value_from_filter(current)
-  local amount = current.min or 0
-  local minimum_delivery = current.minimum_delivery_count or 0
-  local max_amount = current.max
-  local import_from = current.import_from
-
-  if tags.se_action == "request-item" then
-    local selected = element.elem_value
-    if not selected then
-      section.clear_slot(slot_index)
-      local amount_element = element.parent["se_station_request_amount_" .. tags.section_index .. "_" .. slot_index]
-      local minimum_element = element.parent["se_station_request_minimum_" .. tags.section_index .. "_" .. slot_index]
-      if valid(amount_element) then amount_element.text = "0" end
-      if valid(minimum_element) then minimum_element.text = "0" end
-      return
-    end
-    item_value = {
-      name = selected.name or selected,
-      quality = selected.quality or "normal"
-    }
-    if amount <= 0 then
-      local item_prototype = prototypes.item[item_value.name]
-      amount = item_prototype and item_prototype.stack_size or 1
-    end
-  elseif tags.se_action == "request-amount" then
-    amount = math.max(0, math.floor(tonumber(element.text) or 0))
-  elseif tags.se_action == "request-minimum" then
-    minimum_delivery = math.max(0, math.floor(tonumber(element.text) or 0))
-  elseif tags.se_action == "request-import" then
-    import_from = element.elem_value
-  end
-
-  if not item_value then
-    if tags.se_action ~= "request-item" then return end
+  local selected = element.elem_value
+  if not selected then
     section.clear_slot(slot_index)
     return
+  end
+
+  local item_name = selected.name or selected
+  local current = section.get_slot(slot_index) or {}
+  local amount = current.min or 0
+  if amount <= 0 then
+    local item_prototype = prototypes.item[item_name]
+    amount = item_prototype and item_prototype.stack_size or 1
   end
 
   section.set_slot(slot_index, {
     value = {
       type = "item",
-      name = item_value.name,
-      quality = item_value.quality,
-      comparator = item_value.comparator
+      name = item_name,
+      quality = selected.quality or "normal",
+      comparator = selected.comparator
     },
     min = amount,
-    max = max_amount,
-    minimum_delivery_count = minimum_delivery,
-    import_from = import_from
+    max = current.max,
+    minimum_delivery_count = current.minimum_delivery_count,
+    import_from = current.import_from,
+    request_from = current.request_from
   })
 end
 
@@ -755,7 +731,7 @@ local function handle_element_changed(event)
   if not valid(hub) then return end
 
   if action == "request-item" then
-    update_request_slot(hub, element, event)
+    update_request_slot(hub, element)
     -- Rebuild the selected cell as a native sprite-button so the game can
     -- render its item count and quality overlays.
     refresh_station_gui(event.player_index, hub)
