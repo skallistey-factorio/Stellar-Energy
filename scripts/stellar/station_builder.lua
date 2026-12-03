@@ -25,17 +25,17 @@ local function expose_station(platform)
 end
 
 local function find_station(force)
-  local stored_index = storage.stellar_energy_station[force.index]
-  if stored_index then
-    local stored = force.platforms[stored_index]
-    if stored and stored.valid and stored.name == STATION_NAME and is_at_stellar_orbit(stored) then return stored end
+  -- Only platforms created by this kit workflow are recognized as the
+  -- permanent station. This prevents a platform renamed by the previous
+  -- experimental core-conversion logic from being mistaken for the station.
+  local station_index = storage.stellar_energy_station_created[force.index]
+  if not station_index then return nil end
+  local station = force.platforms[station_index]
+  if station and station.valid and station.name == STATION_NAME
+    and is_at_stellar_orbit(station) then
+    return station
   end
-  for _, platform in pairs(force.platforms) do
-    if platform.valid and platform.name == STATION_NAME and is_at_stellar_orbit(platform) then
-      storage.stellar_energy_station[force.index] = platform.index
-      return platform
-    end
-  end
+  storage.stellar_energy_station_created[force.index] = nil
   storage.stellar_energy_station[force.index] = nil
   return nil
 end
@@ -110,6 +110,7 @@ local function create_permanent_station(force)
   -- Preserve the vanilla hub. It is replaced only when the Station Core is built.
   station.paused = true
   storage.stellar_energy_station[force.index] = station.index
+  storage.stellar_energy_station_created[force.index] = station.index
   expose_station(station)
   return station
 end
@@ -132,7 +133,17 @@ end
 
 function M.refresh_all()
   storage.stellar_energy_station = storage.stellar_energy_station or {}
+  storage.stellar_energy_station_created = storage.stellar_energy_station_created or {}
   for _, force in pairs(game.forces) do
+    -- Migrate platforms renamed by the previous experimental implementation.
+    -- They were carriers, not independently created Stellar Stations.
+    local known_station = storage.stellar_energy_station_created[force.index]
+    for _, platform in pairs(force.platforms) do
+      if platform.valid and platform.name == STATION_NAME
+        and platform.index ~= known_station then
+        platform.name = "Stellar Station (legacy carrier)"
+      end
+    end
     local station = find_station(force)
     if station then
       station.paused = true
