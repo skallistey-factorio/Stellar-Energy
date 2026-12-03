@@ -123,6 +123,9 @@ local function build_request_section(parent, section)
     local amount = filter and filter.min or 0
     local minimum_delivery = filter and filter.minimum_delivery_count or 0
     local import_from = filter and filter.import_from
+    -- The space-location choose-elem-button accepts a location name string.
+    -- Ignore non-string API values instead of passing them into LuaGuiElement.add.
+    local import_location = type(import_from) == "string" and import_from or nil
 
     local selector = grid.add{
       type = "choose-elem-button",
@@ -170,7 +173,7 @@ local function build_request_section(parent, section)
       type = "choose-elem-button",
       name = "se_station_request_import_" .. section.index .. "_" .. slot_index,
       elem_type = "space-location",
-      ["space-location"] = import_from,
+      ["space-location"] = import_location,
       tags = {
         se_action = "request-import",
         section_index = section.index,
