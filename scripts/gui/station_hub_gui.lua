@@ -7,6 +7,7 @@ local M = {}
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
 local MAIN_FRAME_NAME = "stellar-energy-station-hub-main"
+local LOGIC_FRAME_NAME = "stellar-energy-station-hub-logic"
 local HUB_INVENTORY = defines.inventory.hub_main
 local HUB_TRASH_INVENTORY = defines.inventory.hub_trash
 local REQUESTER_POINT = defines.logistic_member_index.space_platform_hub_requester
@@ -471,6 +472,18 @@ local function draw(player, hub)
     }
     trash_widget.inventory = trash_inventory
   end
+
+  local logic_frame = root.add{
+    type = "frame",
+    name = LOGIC_FRAME_NAME,
+    direction = "vertical",
+    caption = {"stellar-energy.station-gui-circuit"},
+    style = "entity_frame"
+  }
+  logic_frame.style.width = 420
+  logic_frame.style.maximal_height = 760
+  logic_frame.visible = false
+  build_circuit(logic_frame, hub)
 
   return root, frame
 end
