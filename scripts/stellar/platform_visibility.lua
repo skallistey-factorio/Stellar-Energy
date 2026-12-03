@@ -2,23 +2,22 @@
 -- STELLAR ENERGY - SPACE PLATFORM VISIBILITY
 -- Factorio 2.1 + Space Age
 -- ============================================================
---
--- Space Age creates and owns one LuaSurface for each space platform.
--- A platform does not need to be registered as a planet or assigned a
--- second surface. Its "hidden" property controls whether it appears in
--- the remote-view surface list.
---
--- Keep every platform stopped at Stellar Orbit visible to the owning
--- force. This also handles saves where a platform was already parked
--- there before this runtime feature was added.
+-- Keep undocked platforms parked at Stellar Orbit visible. Platforms that
+-- are actually transferred into a station berth are hidden by the docking
+-- transfer layer; ordinary waiting platforms remain visible.
 -- ============================================================
 
 local M = {}
-
 local STELLAR_ORBIT_NAME = "stellar-orbit"
 
+local function is_actively_docked(platform)
+  local state = storage.stellar_energy_docking
+  local docks = state and state.docks
+  return docks and docks[platform.index] ~= nil
+end
+
 local function expose_platform(platform)
-  if not platform or not platform.valid then
+  if not platform or not platform.valid or is_actively_docked(platform) then
     return
   end
 
@@ -27,11 +26,7 @@ local function expose_platform(platform)
     return
   end
 
-  -- This controls the platform entry in the remote-view surface list.
   platform.hidden = false
-
-  -- Also clear the force-level surface visibility flag for the platform's
-  -- own surface. These are separate visibility controls.
   local surface = platform.surface
   if surface and surface.valid then
     platform.force.set_surface_hidden(surface, false)
