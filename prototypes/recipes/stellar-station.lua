@@ -1,5 +1,6 @@
--- The kit creates a separate Stellar Station platform. The Station Core is
--- later built on that station and replaces its vanilla hub.
+-- The kit creates a separate Stellar Station platform. The Station Core
+-- placement marker triggers replacement of that station's vanilla hub with
+-- a dedicated Space Age hub prototype.
 data:extend({
   {
     type = "recipe", name = "stellar-station-construction-kit",
@@ -15,9 +16,10 @@ data:extend({
   },
   {
     type = "item", name = "stellar-station-core",
-    icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
+    icon = "__space-age__/graphics/icons/space-platform-hub.png",
     icon_size = 64, subgroup = "stellar-energy",
-    order = "z[stellar-station-core]", place_result = "stellar-station-core",
+    order = "z[stellar-station-core]",
+    place_result = "stellar-station-core-placement",
     stack_size = 1, weight = 1 * tons
   },
   {
