@@ -84,8 +84,12 @@ local function item_value_from_filter(filter)
   if type(value) == "string" then
     return {name = value, quality = "normal"}
   end
-  if type(value) == "table" and value.type == "item" then
-    return {name = value.name, quality = value.quality}
+  if type(value) == "table" and (value.type == nil or value.type == "item") then
+    return {
+      name = value.name,
+      quality = value.quality,
+      comparator = value.comparator
+    }
   end
   return nil
 end
@@ -362,8 +366,6 @@ local function build_station_options(parent, hub, platform)
   if valid(platform) then
     add_label(frame, "se_station_platform_name",
       {"stellar-energy.station-gui-platform-name", platform.name})
-    add_label(frame, "se_station_platform_status",
-      {"stellar-energy.station-gui-platform-status", tostring(platform.state)})
   end
 end
 
@@ -515,7 +517,8 @@ local function update_request_slot(hub, element, event)
     value = {
       type = "item",
       name = item_value.name,
-      quality = item_value.quality
+      quality = item_value.quality,
+      comparator = item_value.comparator
     },
     min = amount,
     minimum_delivery_count = minimum_delivery,
