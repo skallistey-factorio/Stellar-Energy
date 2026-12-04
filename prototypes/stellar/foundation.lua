@@ -21,8 +21,6 @@ end
 item.place_as_tile.result = "stellar-station-foundation"
 -- This is a surface layer, not a second platform foundation. It can only be
 -- placed over the vanilla structural foundation.
-item.place_as_tile.condition = nil
-item.place_as_tile.invert = nil
 item.place_as_tile.condition_size = 1
 item.place_as_tile.tile_condition = {"space-platform-foundation"}
 
