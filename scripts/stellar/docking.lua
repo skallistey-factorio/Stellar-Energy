@@ -707,6 +707,17 @@ local function open_gui(player, entity, message)
     }
     docked_label.visible = entry.docked_platform_index ~= nil
     dock_button.visible = entry.docked_platform_index == nil
+
+    local undock_button = frame.add{
+      type = "button",
+      name = "se_docking_undock",
+      caption = {"stellar-energy.docking-gui-undock"},
+      visible = entry.docked_platform_index ~= nil
+    }
+    undock_button.tags = {
+      se_docking_action = "undock",
+      unit_number = entity.unit_number
+    }
   end
 
   local status = frame.add{
@@ -751,11 +762,16 @@ local function refresh_open_gui(player, entity, message)
     and get_state().docks[entry.docked_platform_index] ~= nil
   local dock_button = frame["se_docking_commit"]
   local docked_label = frame["se_docking_docked"]
+  local undock_button = frame["se_docking_undock"]
   if valid(dock_button) then
     dock_button.visible = entry.kind == "station" and not docked
     dock_button.enabled = reservation ~= nil and not docked
   end
   if valid(docked_label) then docked_label.visible = docked == true end
+  if valid(undock_button) then
+    undock_button.visible = entry.kind == "station" and docked
+    undock_button.enabled = docked == true
+  end
 
   local size_label = frame["se_docking_reserved_size"]
   local waiting_label = frame["se_docking_waiting"]
@@ -836,7 +852,9 @@ function M.on_custom_input(event)
   -- platform view, where player.surface may still refer to the character's
   -- physical surface.
   local candidate = player.selected
-  if valid(candidate) and node_kind(candidate) and event.cursor_position then
+  if valid(candidate)
+    and (node_kind(candidate) or candidate.name == SHIP_HUB_PROXY)
+    and event.cursor_position then
     local dx = math.abs(candidate.position.x - event.cursor_position.x)
     local dy = math.abs(candidate.position.y - event.cursor_position.y)
     if dx <= 0.75 and dy <= 0.75 then selected = candidate end
@@ -851,10 +869,17 @@ function M.on_custom_input(event)
         {x = p.x - 0.5, y = p.y - 0.5},
         {x = p.x + 0.5, y = p.y + 0.5}
       },
-      name = {STATION_CLAMP, SHIP_CLAMP},
+      name = {STATION_CLAMP, SHIP_CLAMP, SHIP_HUB_PROXY},
       limit = 1
     }
     selected = found and found[1] or nil
+  end
+
+  if valid(selected) and selected.name == SHIP_HUB_PROXY then
+    -- The proxy exposes the original platform hub inventory. Opening the
+    -- proxy directly uses Factorio's native inventory GUI for that same data.
+    player.opened = selected
+    return
   end
 
   if not node_kind(selected) then return end
@@ -887,6 +912,9 @@ function M.on_gui_click(event)
 
   if action == "dock" and entry.kind == "station" then
     dock_ship(player, entity)
+    return true
+  elseif action == "undock" and entry.kind == "station" then
+    undock_ship(player, entity)
     return true
   elseif action == "clear-target" then
     if entry.docked_platform_index then
@@ -1267,9 +1295,17 @@ local function perform_docking(player, station_node)
   end
 
   local copied_unit_numbers = {}
+  local copied_entities = {}
   for _, entity in ipairs(capture.entities) do
-    if valid(entity) and entity.unit_number then
-      copied_unit_numbers[#copied_unit_numbers + 1] = entity.unit_number
+    if valid(entity) then
+      if entity.unit_number then
+        copied_unit_numbers[#copied_unit_numbers + 1] = entity.unit_number
+      end
+      copied_entities[#copied_entities + 1] = {
+        unit_number = entity.unit_number,
+        name = entity.name,
+        position = {x = entity.position.x, y = entity.position.y}
+      }
     end
   end
 
@@ -1294,7 +1330,9 @@ local function perform_docking(player, station_node)
     destination_offset = {x = reservation.offset.x, y = reservation.offset.y},
     tile_positions = reservation.tile_positions,
     tile_lookup = reservation.tile_lookup,
+    area = reservation.area,
     copied_entity_unit_numbers = copied_unit_numbers,
+    copied_entities = copied_entities,
     original_paused = original_paused,
     original_hidden = original_hidden,
     hub_proxy_unit_number = ship_hub_proxy.unit_number,
@@ -1312,6 +1350,123 @@ end
 
 dock_ship = function(player, station_node)
   local ok, message = perform_docking(player, station_node)
+  report_to_player(player, message)
+  if ok then
+    refresh_open_gui(player, station_node, message)
+  end
+  return ok
+end
+
+local function perform_undocking(station_node)
+  local state = get_state()
+  local station_entry = ensure_node(station_node)
+  local ship_index = station_entry and station_entry.docked_platform_index
+  local dock = ship_index and state.docks and state.docks[ship_index]
+  if not dock then
+    return false, {"stellar-energy.docking-gui-not-docked"}
+  end
+
+  local ship_platform = station_node.force.platforms[dock.ship_platform_index]
+  local source_surface = game.surfaces[dock.source_surface_index]
+  local destination_surface = game.surfaces[dock.destination_surface_index]
+  if not valid(ship_platform) or not valid(source_surface) or not valid(destination_surface) then
+    return false, {"stellar-energy.docking-gui-undock-failed"}
+  end
+
+  -- Destroy only the entities created for this docking copy. The station's
+  -- own core and any unrelated structures are never touched.
+  local copied_by_unit = {}
+  for _, unit_number in ipairs(dock.copied_entity_unit_numbers or {}) do
+    copied_by_unit[unit_number] = true
+  end
+
+  local copied_entities = dock.copied_entities
+  if not copied_entities then
+    copied_entities = {}
+    for unit_number in pairs(copied_by_unit) do
+      copied_entities[#copied_entities + 1] = {unit_number = unit_number}
+    end
+  end
+
+  local search_area = dock.area
+  if not search_area then
+    local left, top = math.huge, math.huge
+    local right, bottom = -math.huge, -math.huge
+    for _, tile in ipairs(dock.tile_positions or {}) do
+      left = math.min(left, tile.x)
+      top = math.min(top, tile.y)
+      right = math.max(right, tile.x + 1)
+      bottom = math.max(bottom, tile.y + 1)
+    end
+    if left == math.huge then
+      return false, {"stellar-energy.docking-gui-undock-failed"}
+    end
+    search_area = {
+      left_top = {x = left, y = top},
+      right_bottom = {x = right, y = bottom}
+    }
+  end
+
+  local entities_in_berth = destination_surface.find_entities_filtered{area = search_area}
+  local entities_by_unit = {}
+  for _, entity in pairs(entities_in_berth or {}) do
+    if valid(entity) and entity.unit_number then
+      entities_by_unit[entity.unit_number] = entity
+    end
+  end
+
+  for _, copied in ipairs(copied_entities) do
+    local entity = copied.unit_number and entities_by_unit[copied.unit_number] or nil
+    if not valid(entity) and copied.name and copied.position then
+      entity = destination_surface.find_entity(copied.name, copied.position)
+    end
+
+    if valid(entity) then
+      local copied_entry = entity.unit_number and state.nodes_by_unit[entity.unit_number]
+      if copied_entry then
+        destroy_render(copied_entry.direction_render_id)
+        state.nodes_by_id[copied_entry.id] = nil
+        state.nodes_by_unit[entity.unit_number] = nil
+      end
+      entity.destroy()
+    end
+  end
+
+  -- The berth is returned to empty space only after the copied ship and its
+  -- proxy hub have been removed. The original hub inventory remains untouched.
+  local empty_tiles = {}
+  for _, tile in ipairs(dock.tile_positions or {}) do
+    empty_tiles[#empty_tiles + 1] = {
+      name = "empty-space",
+      position = {x = tile.x, y = tile.y}
+    }
+  end
+  if #empty_tiles > 0 then
+    destination_surface.set_tiles(empty_tiles, false, false, false)
+  end
+
+  ship_platform.paused = dock.original_paused == true
+  ship_platform.hidden = dock.original_hidden == true
+  pcall(function()
+    ship_platform.force.set_surface_hidden(source_surface, false)
+  end)
+
+  local original_ship_entry = resolve_node(dock.ship_node_id)
+  if original_ship_entry then
+    original_ship_entry.docked = nil
+    original_ship_entry.docked_platform_index = nil
+  end
+
+  station_entry.docked_platform_index = nil
+  station_entry.target_id = nil
+  station_entry.reservation = nil
+  state.docks[ship_index] = nil
+
+  return true, {"stellar-energy.docking-gui-undocked"}
+end
+
+local function undock_ship(player, station_node)
+  local ok, message = perform_undocking(station_node)
   report_to_player(player, message)
   if ok then
     refresh_open_gui(player, station_node, message)
