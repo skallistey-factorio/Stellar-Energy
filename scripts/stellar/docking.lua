@@ -1553,6 +1553,55 @@ local function entity_intersects_tile_lookup(entity, lookup)
   return false
 end
 
+local STATION_FOUNDATION_REQUEST_GROUP = "Stellar Energy: Station Foundation"
+
+local function update_station_foundation_request(platform, missing_count)
+  if not valid(platform) or not valid(platform.hub) then return false end
+
+  local hub = platform.hub
+  local ok, point = pcall(function()
+    return hub.get_logistic_point(defines.logistic_member_index.space_platform_hub_requester)
+  end)
+  if not ok or not valid(point) then return false end
+
+  local section = nil
+  for _, candidate in pairs(point.sections) do
+    if valid(candidate) and candidate.is_manual
+      and candidate.group == STATION_FOUNDATION_REQUEST_GROUP then
+      section = candidate
+      break
+    end
+  end
+
+  if not valid(section) then
+    local add_ok, added = pcall(function()
+      return point.add_section(STATION_FOUNDATION_REQUEST_GROUP)
+    end)
+    if add_ok and valid(added) and added.is_manual then
+      section = added
+    end
+  end
+  if not valid(section) then return false end
+
+  local slot_index = 1
+  if missing_count <= 0 then
+    pcall(function() section.clear_slot(slot_index) end)
+    return true
+  end
+
+  local set_ok = pcall(function()
+    section.set_slot(slot_index, {
+      value = {
+        type = "item",
+        name = "stellar-station-foundation"
+      },
+      min = missing_count
+    })
+  end)
+
+  return set_ok
+end
+
 local function handle_built_tile(event)
   local platform = event.platform
   if not valid(platform) or not valid(platform.surface) then return end
@@ -1632,9 +1681,8 @@ local function handle_built_tile(event)
     local hub = valid(platform.hub) and platform.hub or nil
     local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main) or nil
 
-    -- Consume one dedicated foundation for each converted tile. The event
-    -- inventory is preferred; the platform hub is a fallback for automatic
-    -- placement events whose inventory does not expose the stored materials.
+    -- Consume the available dedicated foundations first. Any shortfall is
+    -- added to the station hub's automatic logistics request below.
     local remaining = #station_replacement_candidates
     local consumed_special = 0
 
@@ -1651,7 +1699,7 @@ local function handle_built_tile(event)
     end
 
     -- The vanilla foundation was already consumed by the game's automatic
-    -- placement. Return it, regardless of whether conversion could proceed.
+    -- placement. Return it to the same inventory flow.
     add_refund(vanilla_foundation, #station_replacement_candidates)
 
     for index, old in ipairs(station_replacement_candidates) do
@@ -1665,6 +1713,10 @@ local function handle_built_tile(event)
         restore_tile(old)
       end
     end
+
+    -- Request only the missing amount: required tiles minus foundations
+    -- already available in the hub/event inventory and consumed above.
+    update_station_foundation_request(platform, remaining)
   end
 
   for _, tile in ipairs(replace_with_special) do
