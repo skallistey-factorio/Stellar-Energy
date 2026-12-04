@@ -1554,6 +1554,18 @@ local function is_permanent_station_platform(platform)
     and platform.space_location.name == "stellar-orbit"
 end
 
+local function station_has_docked_ship(platform)
+  if not is_permanent_station_platform(platform) then return false end
+
+  local docks = get_state().docks or {}
+  for _, dock in pairs(docks) do
+    if dock.station_platform_index == platform.index then
+      return true
+    end
+  end
+  return false
+end
+
 local function create_station_floor_ghost(surface, position, force)
   if not valid(surface) or not position or not valid(force) then return end
   local tile = surface.get_tile(position)
@@ -1688,9 +1700,17 @@ local function handle_built_tile(event)
     return false
   end
 
-  for _, old in pairs(event.tiles or {}) do
-    local p = old.position
-    if is_reserved_position(p) then
+  if is_station and station_has_docked_ship(platform) then
+    -- A docked ship locks the complete station surface. Reject every tile
+    -- placement, including both structural and Stellar Station cover tiles.
+    for _, old in pairs(event.tiles or {}) do
+      restore_tile(old)
+      add_refund(event.item and event.item.name or placed_tile_name, 1)
+    end
+  else
+    for _, old in pairs(event.tiles or {}) do
+      local p = old.position
+      if is_reserved_position(p) then
       -- A berth reservation protects both the structural base and its cover.
       restore_tile(old)
       add_refund(event.item and event.item.name or placed_tile_name, 1)
@@ -1711,6 +1731,7 @@ local function handle_built_tile(event)
         floor_ghost_positions[#floor_ghost_positions + 1] = p
       end
 
+      end
     end
   end
 
@@ -1758,6 +1779,40 @@ local function handle_built_entity(event)
   end
 
   local state = get_state()
+
+  if station_has_docked_ship(platform) then
+    -- While any ship is docked, no entity or ghost may be built anywhere
+    -- on Stellar Station. The platform build event runs after placement,
+    -- so remove the entity immediately and return its placing item.
+    local stack = event.stack
+    local item_name = valid(stack) and stack.valid_for_read and stack.name
+    local quality_name = valid(stack) and stack.valid_for_read
+      and valid(stack.quality) and stack.quality.name or "normal"
+    local refund_position = {x = entity.position.x, y = entity.position.y}
+
+    entity.destroy()
+
+    local hub = valid(platform.hub) and platform.hub
+    local inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
+    local inserted = 0
+    if valid(inventory) and item_name then
+      inserted = inventory.insert{
+        name = item_name,
+        count = 1,
+        quality = quality_name
+      }
+    end
+    if item_name and inserted < 1 then
+      platform.surface.spill_item_stack{
+        position = valid(hub) and hub.position or refund_position,
+        stack = {name = item_name, count = 1, quality = quality_name},
+        force = platform.force,
+        enable_looted = true
+      }
+    end
+    return
+  end
+
   local intersects_reservation = false
   for _, reservation in pairs(state.reservations) do
     local reserved = reservation.surface_index == entity.surface.index
