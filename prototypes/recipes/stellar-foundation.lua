@@ -8,7 +8,7 @@ data:extend({
     energy_required = 15,
     ingredients = {
       {type = "item", name = "space-platform-foundation", amount = 100},
-      {type = "item", name = "steel-beam", amount = 500},
+      {type = "item", name = "steel-plate", amount = 500},
       {type = "item", name = "iron-plate", amount = 500},
       {type = "item", name = "processing-unit", amount = 500},
       {type = "item", name = "plastic-bar", amount = 500},
