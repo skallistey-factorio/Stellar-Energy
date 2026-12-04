@@ -1,6 +1,6 @@
--- Dedicated Stellar Station foundation.
--- Clone the Space Age foundation so its appearance and placement behavior
--- remain identical, while using a separate tile/item identity.
+-- Dedicated Stellar Station upper floor.
+-- The vanilla Space Age foundation remains underneath as the structural tile;
+-- this separate item provides the expensive, mineable station surface layer.
 local base_item = data.raw.item["space-platform-foundation"]
 local base_tile = data.raw.tile["space-platform-foundation"]
 
