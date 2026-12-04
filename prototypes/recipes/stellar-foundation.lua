@@ -3,7 +3,7 @@ data:extend({
   {
     type = "recipe",
     name = "stellar-station-foundation",
-    category = "stellar-energy-assembly-3",
+    categories = {"stellar-energy-assembly-3"},
     enabled = false,
     energy_required = 15,
     ingredients = {
