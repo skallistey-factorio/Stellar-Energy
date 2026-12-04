@@ -82,6 +82,12 @@ tile.variants = {
 }
 
 -- This is a removable cover layer, not a structural foundation.
+-- The upper cover uses the ordinary ground-tile collision layer.
+-- The hidden Space Age foundation underneath remains responsible for the
+-- platform/space collision rules. Do not copy its space collision mask here:
+-- that mask causes entity ghosts to be removed when this cover is placed.
+tile.collision_mask = {layers = {ground_tile = true}}
+
 tile.is_foundation = false
 tile.weight = 0
 tile.allows_being_covered = true
