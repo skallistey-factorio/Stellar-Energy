@@ -10,6 +10,7 @@
 
 local M = {}
 local dock_ship
+local undock_ship
 local active_clone_capture = nil
 
 local STATION_NAME = "Stellar Station"
@@ -1467,7 +1468,7 @@ local function perform_undocking(station_node)
   return true, {"stellar-energy.docking-gui-undocked"}
 end
 
-local function undock_ship(player, station_node)
+undock_ship = function(player, station_node)
   local ok, message = perform_undocking(station_node)
   report_to_player(player, message)
   if ok then
