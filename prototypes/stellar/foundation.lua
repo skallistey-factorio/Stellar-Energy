@@ -19,10 +19,24 @@ if not item.place_as_tile then
   error("Stellar Energy: vanilla space platform foundation item has no place_as_tile definition.")
 end
 item.place_as_tile.result = "stellar-station-foundation"
+-- This is a surface layer, not a second platform foundation. It can only be
+-- placed over the vanilla structural foundation.
+item.place_as_tile.condition = nil
+item.place_as_tile.invert = nil
+item.place_as_tile.condition_size = 1
+item.place_as_tile.tile_condition = {"space-platform-foundation"}
 
 local tile = table.deepcopy(base_tile)
 tile.name = "stellar-station-foundation"
 tile.localised_name = {"tile-name.stellar-station-foundation"}
+
+-- The vanilla foundation remains underneath as the structural platform tile.
+-- This prototype is the removable, zero-mass upper construction layer.
+tile.is_foundation = false
+tile.weight = 0
+tile.allows_being_covered = true
+tile.tint = {r = 0.94, g = 0.96, b = 1.0, a = 1}
+tile.map_color = {r = 0.78, g = 0.81, b = 0.84, a = 1}
 
 if tile.minable then
   if tile.minable.result == "space-platform-foundation" then
