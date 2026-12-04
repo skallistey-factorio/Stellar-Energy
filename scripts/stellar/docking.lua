@@ -1586,12 +1586,32 @@ end
 
 local function ensure_station_floor_ghosts(platform)
   if not is_permanent_station_platform(platform) or not valid(platform.surface) then return end
+
+  local state = get_state()
+  state.floor_seeded = state.floor_seeded or {}
+  if state.floor_seeded[platform.index] then return end
+
+  -- Migrate tiles created by the previous implementation: they used to be
+  -- standalone foundations, so restore a hidden vanilla structural base.
+  local covered = platform.surface.find_tiles_filtered{name = "stellar-station-foundation"}
+  for _, tile in pairs(covered or {}) do
+    if not is_docked_ship_tile(platform, tile.position)
+      and platform.surface.get_hidden_tile(tile.position) ~= "space-platform-foundation" then
+      platform.surface.set_hidden_tile(tile.position, "space-platform-foundation")
+    end
+  end
+
+  -- Seed the upper-layer ghosts once for the station's initial platform.
+  -- Do not recreate them every scan: mining the upper layer must remain
+  -- possible, and newly built foundations are handled by the tile event.
   local foundations = platform.surface.find_tiles_filtered{name = "space-platform-foundation"}
   for _, tile in pairs(foundations or {}) do
     if not is_docked_ship_tile(platform, tile.position) then
       create_station_floor_ghost(platform.surface, tile.position, platform.force)
     end
   end
+
+  state.floor_seeded[platform.index] = true
 end
 
 local function scan_nodes()
