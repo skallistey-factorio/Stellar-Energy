@@ -1566,6 +1566,26 @@ local function handle_built_tile(event)
     and platform.space_location.name == "stellar-orbit"
 
   local placed_tile_name = event.tile and event.tile.name
+
+  -- Remove the temporary manual request section created by the previous
+  -- implementation. Missing foundations are now requested through native
+  -- tile ghosts and the platform's built-in construction request system.
+  if is_permanent_station and valid(platform.hub) then
+    local point_ok, point = pcall(function()
+      return platform.hub.get_logistic_point(
+        defines.logistic_member_index.space_platform_hub_requester
+      )
+    end)
+    if point_ok and valid(point) then
+      for _, section in pairs(point.sections) do
+        if valid(section) and section.is_manual
+          and section.group == "Stellar Energy: Station Foundation" then
+          point.remove_section(section.index)
+          break
+        end
+      end
+    end
+  end
   local special_foundation = "stellar-station-foundation"
   local vanilla_foundation = "space-platform-foundation"
 
@@ -1634,7 +1654,7 @@ local function handle_built_tile(event)
     local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main) or nil
 
     -- Consume the available dedicated foundations first. Any shortfall is
-    -- added to the station hub's automatic logistics request below.
+    -- represented by tile ghosts for the native construction request system.
     local remaining = #station_replacement_candidates
     local consumed_special = 0
 
@@ -1668,7 +1688,6 @@ local function handle_built_tile(event)
         missing_foundation_positions[#missing_foundation_positions + 1] = old.position
       end
     end
-
   end
 
   for _, tile in ipairs(replace_with_special) do
