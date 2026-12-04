@@ -286,6 +286,9 @@ function M.delete_station(platform)
   end
 
   local state = storage.stellar_energy_docking or {}
+  state.nodes_by_unit = state.nodes_by_unit or {}
+  state.nodes_by_id = state.nodes_by_id or {}
+  state.reservations = state.reservations or {}
   for _, dock in pairs(state.docks or {}) do
     if dock.station_platform_index == platform.index then
       return false, {"stellar-energy.station-delete-docked"}
@@ -347,6 +350,7 @@ function M.refresh_all()
     local known_station = storage.stellar_energy_station_created[force.index]
     for _, platform in pairs(force.platforms) do
       if platform.valid and platform.name == STATION_NAME
+        and platform.scheduled_for_deletion == 0
         and platform.index ~= known_station then
         platform.name = "Stellar Station (legacy carrier)"
       end
