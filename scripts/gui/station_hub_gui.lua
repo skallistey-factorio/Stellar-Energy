@@ -3,6 +3,7 @@
 -- Ordinary Space Age platform hubs keep the native Factorio GUI.
 
 local M = {}
+local station_builder = require("scripts.stellar.station_builder")
 
 local CORE_NAME = "stellar-station-core-hub"
 local FRAME_NAME = "stellar-energy-station-hub-gui"
@@ -464,6 +465,14 @@ local function build_construction_header(parent, hub)
     style = "tool_button",
     tags = {se_action = "toggle-logic"}
   }
+  toolbar.add{
+    type = "sprite-button",
+    name = "se_station_delete",
+    sprite = "utility/trash",
+    tooltip = {"stellar-energy.station-gui-delete"},
+    style = "tool_button",
+    tags = {se_action = "station-delete-request"}
+  }
 end
 
 
@@ -527,6 +536,30 @@ local function draw(player, hub)
   right.style.width = 540
   right.style.vertical_spacing = 8
   build_construction_header(right, hub)
+
+  local delete_confirmation = right.add{
+    type = "flow",
+    name = "se_station_delete_confirmation",
+    direction = "horizontal",
+    visible = false
+  }
+  delete_confirmation.style.vertical_align = "center"
+  add_label(delete_confirmation, "se_station_delete_warning",
+    {"stellar-energy.station-gui-delete-warning"})
+  delete_confirmation.add{
+    type = "button",
+    name = "se_station_delete_confirm",
+    caption = {"stellar-energy.station-gui-delete-confirm"},
+    style = "red_button",
+    tags = {se_action = "station-delete-confirm"}
+  }
+  delete_confirmation.add{
+    type = "button",
+    name = "se_station_delete_cancel",
+    caption = {"stellar-energy.station-gui-delete-cancel"},
+    tags = {se_action = "station-delete-cancel"}
+  }
+
   build_construction_requests(right, hub)
 
   local requests_holder = right.add{type = "flow", direction = "vertical"}
@@ -878,6 +911,41 @@ function M.on_gui_click(event)
       if valid(player) then
         local main_frame = root[MAIN_FRAME_NAME]
         if valid(main_frame) then player.opened = main_frame end
+      end
+    end
+    return true
+  end
+
+  if action == "station-delete-request" or action == "station-delete-cancel" then
+    local state = get_state(event.player_index)
+    local root = state and state.root
+    local main = valid(root) and root[MAIN_FRAME_NAME]
+    local right = valid(main) and main.children[2]
+    local panel = valid(right) and right["se_station_delete_confirmation"]
+    if valid(panel) then panel.visible = action == "station-delete-request" end
+    return true
+  end
+
+  if action == "station-delete-confirm" then
+    if not valid(hub) then return true end
+    local platform = get_platform(hub)
+    local ok, message = station_builder.delete_station(platform)
+    if valid(player) then
+      if ok then
+        player.opened = nil
+        destroy_frame(player)
+        if storage.stellar_energy_station_gui then
+          storage.stellar_energy_station_gui[event.player_index] = nil
+        end
+        player.print({"stellar-energy.station-delete-scheduled"})
+      else
+        player.print(message or {"stellar-energy.station-delete-failed"})
+        local state = get_state(event.player_index)
+        local root = state and state.root
+        local main = valid(root) and root[MAIN_FRAME_NAME]
+        local right = valid(main) and main.children[2]
+        local panel = valid(right) and right["se_station_delete_confirmation"]
+        if valid(panel) then panel.visible = false end
       end
     end
     return true
