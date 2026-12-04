@@ -28,17 +28,33 @@ local function expose_station(platform)
   if surface and surface.valid then platform.force.set_surface_hidden(surface, false) end
 end
 
+local function find_platform_by_index(force, platform_index)
+  if not platform_index then return nil end
+
+  -- LuaForce.platforms is an array of platform objects. Its array position
+  -- is not guaranteed to equal LuaSpacePlatform.index, especially after a
+  -- platform has been deleted and another one has been created.
+  for _, platform in pairs(force.platforms) do
+    if platform and platform.valid and platform.index == platform_index then
+      return platform
+    end
+  end
+  return nil
+end
+
 local function find_station(force)
   -- Only platforms created by this kit workflow are recognized as the
-  -- permanent station. This prevents an arriving carrier from being mistaken
-  -- for the independently created Stellar Station.
+  -- permanent station. Do not use force.platforms[platform.index]: the
+  -- platforms property is an array, not an index-keyed lookup table.
   local station_index = storage.stellar_energy_station_created[force.index]
   if not station_index then return nil end
-  local station = force.platforms[station_index]
-  if station and station.valid and station.name == STATION_NAME
-    and is_at_stellar_orbit(station) then
+
+  local station = find_platform_by_index(force, station_index)
+  if station and station.scheduled_for_deletion == 0
+    and station.name == STATION_NAME and is_at_stellar_orbit(station) then
     return station
   end
+
   storage.stellar_energy_station_created[force.index] = nil
   storage.stellar_energy_station[force.index] = nil
   return nil
