@@ -862,7 +862,9 @@ function M.on_custom_input(event)
 
   -- Fallback for cases where the selection cache has not updated yet. Use a
   -- small area around the mouse point rather than an exact-position query.
-  if not node_kind(selected) and valid(player.surface) and event.cursor_position then
+  if not node_kind(selected)
+    and not (valid(selected) and selected.name == SHIP_HUB_PROXY)
+    and valid(player.surface) and event.cursor_position then
     local p = event.cursor_position
     local found = player.surface.find_entities_filtered{
       area = {
