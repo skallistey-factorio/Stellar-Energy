@@ -1460,10 +1460,21 @@ local function perform_undocking(station_node)
     original_ship_entry.docked_platform_index = nil
   end
 
+  -- Keep the selected ship node as the station's target. Once the copied
+  -- ship has been removed and the berth tiles are empty again, recreate the
+  -- same reservation so the berth remains marked and protected for reuse.
   station_entry.docked_platform_index = nil
-  station_entry.target_id = nil
   station_entry.reservation = nil
   state.docks[ship_index] = nil
+
+  if original_ship_entry then
+    local reservation_ok, reservation_message =
+      create_reservation(station_node, original_ship_entry)
+    if not reservation_ok then
+      station_entry.target_id = original_ship_entry.id
+      return true, reservation_message
+    end
+  end
 
   return true, {"stellar-energy.docking-gui-undocked"}
 end
