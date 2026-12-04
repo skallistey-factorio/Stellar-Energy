@@ -80,7 +80,7 @@ local function make_ship_hub_proxy(vanilla_hub)
     selection_box = table.deepcopy(vanilla_hub.selection_box),
     picture = {layers = picture_layers},
     draw_inventory_content = true,
-    selectable_in_game = false,
+    selectable_in_game = true,
     surface_conditions = table.deepcopy(vanilla_hub.surface_conditions)
   }
 end
