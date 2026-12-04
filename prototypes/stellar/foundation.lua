@@ -32,6 +32,50 @@ local tile = table.deepcopy(base_tile)
 tile.name = "stellar-station-foundation"
 tile.localised_name = {"tile-name.stellar-station-foundation"}
 
+-- Dedicated artwork supplied for Stellar Station Foundation.
+-- Keep the original PNG files unchanged; their frames are already prepared.
+local graphics = "__stellar-energy__/graphics/stellar-station-foundation/"
+tile.variants = {
+  main = {
+    {
+      picture = graphics .. "tile1.png",
+      count = 12,
+      size = 1,
+      scale = 1
+    }
+  },
+  transition = {
+    draw_background_layer_under_tiles = true,
+    overlay_layout = {
+      inner_corner = {
+        spritesheet = graphics .. "tile-inner-corner.png",
+        count = 4,
+        scale = 1
+      },
+      outer_corner = {
+        spritesheet = graphics .. "tile-outer-corner.png",
+        count = 4,
+        scale = 1
+      },
+      side = {
+        spritesheet = graphics .. "tile-side.png",
+        count = 32,
+        scale = 1
+      },
+      u_transition = {
+        spritesheet = graphics .. "tile-u.png",
+        count = 4,
+        scale = 1
+      },
+      o_transition = {
+        spritesheet = graphics .. "tile-o.png",
+        count = 1,
+        scale = 1
+      }
+    }
+  }
+}
+
 -- This is a removable cover layer, not a structural foundation.
 tile.is_foundation = false
 tile.weight = 0
