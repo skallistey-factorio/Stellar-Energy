@@ -1556,10 +1556,48 @@ end
 local function handle_built_tile(event)
   local platform = event.platform
   if not valid(platform) or not valid(platform.surface) then return end
+
   local state = get_state()
+  local station_index = storage.stellar_energy_station_created
+    and storage.stellar_energy_station_created[platform.force.index]
+  local is_permanent_station = platform.name == "Stellar Station"
+    and station_index == platform.index
+    and platform.space_location
+    and platform.space_location.name == "stellar-orbit"
+
+  local placed_tile_name = event.tile and event.tile.name
+  local disallowed_item = nil
+
+  -- The permanent station uses its dedicated foundation exclusively.
+  -- Ordinary platforms keep using the vanilla Space Platform Foundation.
+  if is_permanent_station and placed_tile_name == "space-platform-foundation" then
+    disallowed_item = "space-platform-foundation"
+  elseif not is_permanent_station and placed_tile_name == "stellar-station-foundation" then
+    disallowed_item = "stellar-station-foundation"
+  end
+
   local restore = {}
   local refund_count = 0
+  local restored_positions = {}
 
+  local function restore_tile(old)
+    local p = old.position
+    local key = tile_key(p.x, p.y)
+    if restored_positions[key] then return end
+    restored_positions[key] = true
+    local previous_name = old.old_tile and old.old_tile.name or "empty-space"
+    restore[#restore + 1] = {name = previous_name, position = p}
+  end
+
+  -- Reject the wrong foundation type on either kind of platform.
+  if disallowed_item then
+    for _, old in pairs(event.tiles or {}) do
+      restore_tile(old)
+      refund_count = refund_count + 1
+    end
+  end
+
+  -- Preserve the existing docking reservation protection.
   for _, old in pairs(event.tiles or {}) do
     local p = old.position
     for _, reservation in pairs(state.reservations) do
@@ -1576,8 +1614,11 @@ local function handle_built_tile(event)
       end
 
       if reserved then
-        restore[#restore + 1] = {name = "empty-space", position = p}
-        refund_count = refund_count + 1
+        local key = tile_key(p.x, p.y)
+        if not restored_positions[key] then
+          restore_tile(old)
+          refund_count = refund_count + 1
+        end
         break
       end
     end
@@ -1586,12 +1627,39 @@ local function handle_built_tile(event)
   if #restore == 0 then return end
   platform.surface.set_tiles(restore, false, false, false)
 
-  if refund_count > 0 and valid(event.inventory) and event.item then
-    event.inventory.insert{
-      name = event.item.name,
-      count = refund_count,
-      quality = valid(event.quality) and event.quality.name or "normal"
-    }
+  if refund_count > 0 then
+    local refund_inventory = valid(event.inventory) and event.inventory
+    if not refund_inventory then
+      local hub = valid(platform.hub) and platform.hub
+      local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
+      if valid(hub_inventory) then refund_inventory = hub_inventory end
+    end
+
+    local item_name = disallowed_item
+      or (valid(event.item) and event.item.name)
+      or placed_tile_name
+    if refund_inventory and item_name then
+      local inserted = refund_inventory.insert{
+        name = item_name,
+        count = refund_count,
+        quality = valid(event.quality) and event.quality.name or "normal"
+      }
+      if inserted < refund_count then
+        platform.surface.spill_item_stack{
+          position = platform.hub and platform.hub.valid and platform.hub.position or {0, 0},
+          stack = {name = item_name, count = refund_count - inserted},
+          force = platform.force,
+          enable_looted = true
+        }
+      end
+    elseif item_name then
+      platform.surface.spill_item_stack{
+        position = platform.hub and platform.hub.valid and platform.hub.position or {0, 0},
+        stack = {name = item_name, count = refund_count},
+        force = platform.force,
+        enable_looted = true
+      }
+    end
   end
 end
 
