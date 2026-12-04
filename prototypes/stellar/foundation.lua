@@ -32,48 +32,44 @@ local tile = table.deepcopy(base_tile)
 tile.name = "stellar-station-foundation"
 tile.localised_name = {"tile-name.stellar-station-foundation"}
 
--- Dedicated artwork supplied for Stellar Station Foundation.
--- Keep the original PNG files unchanged; their frames are already prepared.
+-- Match Space Exploration's own space-platform-plating sprite layout.
+-- The PNGs are kept unchanged: the corner and U sheets are single tall=false
+-- sprites, while the side sheet contains 16 sprites. Do not add line_length
+-- or tile_height here; those settings change the source rectangle calculation.
 local graphics = "__stellar-energy__/graphics/stellar-station-foundation/"
 tile.variants = {
   main = {
     {
       picture = graphics .. "tile1.png",
       count = 12,
-      line_length = 12,
       size = 1,
       scale = 0.5
     }
   },
   transition = {
-    draw_background_layer_under_tiles = true,
     overlay_layout = {
       inner_corner = {
         spritesheet = graphics .. "tile-inner-corner.png",
-        count = 4,
-        line_length = 1,
-        tile_height = 2,
+        count = 1,
+        tall = false,
         scale = 0.5
       },
       outer_corner = {
         spritesheet = graphics .. "tile-outer-corner.png",
-        count = 4,
-        line_length = 1,
-        tile_height = 2,
+        count = 1,
+        tall = false,
         scale = 0.5
       },
       side = {
         spritesheet = graphics .. "tile-side.png",
-        count = 32,
-        line_length = 16,
-        tile_height = 2,
+        count = 16,
+        tall = false,
         scale = 0.5
       },
       u_transition = {
         spritesheet = graphics .. "tile-u.png",
-        count = 4,
-        line_length = 1,
-        tile_height = 2,
+        count = 1,
+        tall = false,
         scale = 0.5
       },
       o_transition = {
