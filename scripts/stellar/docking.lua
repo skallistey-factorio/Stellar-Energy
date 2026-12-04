@@ -1707,9 +1707,6 @@ local function handle_built_tile(event)
         floor_ghost_positions[#floor_ghost_positions + 1] = p
       end
 
-    elseif placed_tile_name == stellar_floor and not is_station then
-      restore_tile(old)
-      add_refund(event.item and event.item.name or stellar_floor, 1)
     end
   end
 
