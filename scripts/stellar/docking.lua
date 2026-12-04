@@ -1526,7 +1526,9 @@ local function ensure_station_floor_ghosts(platform)
   if not is_permanent_station_platform(platform) or not valid(platform.surface) then return end
   local foundations = platform.surface.find_tiles_filtered{name = "space-platform-foundation"}
   for _, tile in pairs(foundations or {}) do
-    create_station_floor_ghost(platform.surface, tile.position, platform.force)
+    if not is_docked_ship_tile(platform, tile.position) then
+      create_station_floor_ghost(platform.surface, tile.position, platform.force)
+    end
   end
 end
 
@@ -1597,6 +1599,21 @@ local function create_station_floor_ghost(surface, position, force)
   }
 end
 
+local function is_docked_ship_tile(platform, position)
+  if not valid(platform) or not position then return false end
+  local state = get_state()
+  local key = tile_key(position.x, position.y)
+  for _, dock in pairs(state.docks or {}) do
+    if dock.destination_surface_index == platform.surface.index then
+      if dock.tile_lookup and dock.tile_lookup[key] then return true end
+      for _, tile in ipairs(dock.tile_positions or {}) do
+        if tile.x == position.x and tile.y == position.y then return true end
+      end
+    end
+  end
+  return false
+end
+
 local function handle_built_tile(event)
   local platform = event.platform
   if not valid(platform) or not valid(platform.surface) then return end
@@ -1662,9 +1679,11 @@ local function handle_built_tile(event)
       end
 
     elseif placed_tile_name == vanilla_foundation and is_station then
-      -- Let the engine build its normal foundation with its normal animation.
-      -- Once it exists, request the expensive Stellar Energy upper layer.
-      floor_ghost_positions[#floor_ghost_positions + 1] = p
+      -- A docked ship keeps its own vanilla deck. Only the permanent station's
+      -- structural floor receives the Stellar Energy upper-layer request.
+      if not is_docked_ship_tile(platform, p) then
+        floor_ghost_positions[#floor_ghost_positions + 1] = p
+      end
 
     elseif placed_tile_name == stellar_floor and not is_station then
       restore_tile(old)
@@ -1748,7 +1767,8 @@ local function handle_built_entity(event)
 
     for x = min_x, max_x do
       for y = min_y, max_y do
-        if platform.surface.get_tile(x, y).name ~= "stellar-station-foundation" then
+        if not is_docked_ship_tile(platform, {x = x, y = y})
+          and platform.surface.get_tile(x, y).name ~= "stellar-station-foundation" then
           missing_floor = true
           break
         end
@@ -1762,6 +1782,7 @@ local function handle_built_entity(event)
     local item_name = valid(stack) and stack.valid_for_read and stack.name
     local quality_name = valid(stack) and stack.valid_for_read
       and valid(stack.quality) and stack.quality.name or "normal"
+    local refund_position = entity.position
 
     entity.destroy()
 
@@ -1777,7 +1798,7 @@ local function handle_built_entity(event)
     end
     if item_name and inserted < 1 then
       platform.surface.spill_item_stack{
-        position = valid(hub) and hub.position or entity.position,
+        position = valid(hub) and hub.position or refund_position,
         stack = {name = item_name, count = 1, quality = quality_name},
         force = platform.force,
         enable_looted = true
