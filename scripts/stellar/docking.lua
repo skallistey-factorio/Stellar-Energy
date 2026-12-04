@@ -281,7 +281,7 @@ local function draw_reservation(surface, area, station_node, station_direction, 
       color = {r = 1, g = 0.12, b = 0.12, a = 0.24},
       width = 1,
       filled = true,
-      draw_on_ground = false
+      draw_on_ground = true
     }
     tile_render_ids[#tile_render_ids + 1] = rectangle.id
   end
@@ -1077,6 +1077,104 @@ local function entity_inside_footprint(entity, tile_lookup)
   return true
 end
 
+local function entity_overlaps_tile_lookup(entity, lookup)
+  if not valid(entity) or not lookup then return false end
+
+  local ok, box = pcall(function() return entity.bounding_box end)
+  if not ok or not box then
+    return lookup[tile_key(math.floor(entity.position.x), math.floor(entity.position.y))] == true
+  end
+
+  local min_x = math.floor(box.left_top.x)
+  local max_x = math.ceil(box.right_bottom.x) - 1
+  local min_y = math.floor(box.left_top.y)
+  local max_y = math.ceil(box.right_bottom.y) - 1
+
+  for x = min_x, max_x do
+    for y = min_y, max_y do
+      if lookup[tile_key(x, y)] then return true end
+    end
+  end
+  return false
+end
+
+local function get_docked_zone_for_entity(entity)
+  if not valid(entity) then return nil end
+  local state = get_state()
+  for _, dock in pairs(state.docks or {}) do
+    if dock.destination_surface_index == entity.surface.index then
+      local lookup = dock.tile_lookup
+      if not lookup then
+        lookup = {}
+        for _, tile in ipairs(dock.tile_positions or {}) do
+          lookup[tile_key(tile.x, tile.y)] = true
+        end
+      end
+      if entity_overlaps_tile_lookup(entity, lookup) then
+        return dock, lookup
+      end
+    end
+  end
+  return nil
+end
+
+local function handle_marked_for_deconstruction(event)
+  local entity = event.entity
+  if not valid(entity) then return end
+
+  local dock = get_docked_zone_for_entity(entity)
+  if not dock then return end
+
+  -- Cancel entity and ghost deconstruction immediately if any part of the
+  -- selected object overlaps the occupied dock footprint.
+  entity.cancel_deconstruction(entity.force, event.player_index)
+end
+
+local function handle_pre_ghost_deconstructed(event)
+  local ghost = event.ghost
+  if not valid(ghost) then return end
+
+  local dock = get_docked_zone_for_entity(ghost)
+  if not dock then return end
+
+  ghost.cancel_deconstruction(ghost.force, event.player_index)
+end
+
+local function handle_player_deconstructed_area(event)
+  local surface = event.surface
+  if not valid(surface) then return end
+
+  local player = game.get_player(event.player_index)
+  if not valid(player) then return end
+
+  local area = event.area
+  local state = get_state()
+
+  for _, dock in pairs(state.docks or {}) do
+    if dock.destination_surface_index == surface.index then
+      -- Cancel only the cells inside the docked ship footprint. A larger
+      -- deconstruction-planner selection remains active outside this zone.
+      for _, tile in ipairs(dock.tile_positions or {}) do
+        local inside = tile.x < area.right_bottom.x
+          and tile.x + 1 > area.left_top.x
+          and tile.y < area.right_bottom.y
+          and tile.y + 1 > area.left_top.y
+
+        if inside then
+          surface.cancel_deconstruct_area{
+            area = {
+              left_top = {x = tile.x, y = tile.y},
+              right_bottom = {x = tile.x + 1, y = tile.y + 1}
+            },
+            force = player.force,
+            player = player
+          }
+        end
+      end
+    end
+  end
+end
+
 local function collect_clone_source_positions(source_surface, source_bounds, tile_lookup)
   local entities = source_surface.find_entities_filtered{
     area = {
@@ -1343,6 +1441,7 @@ local function perform_docking(player, station_node)
     destination_offset = {x = reservation.offset.x, y = reservation.offset.y},
     tile_positions = reservation.tile_positions,
     tile_lookup = reservation.tile_lookup,
+    tile_render_ids = reservation.tile_render_ids,
     area = reservation.area,
     copied_entity_unit_numbers = copied_unit_numbers,
     copied_entities = copied_entities,
@@ -1357,7 +1456,11 @@ local function perform_docking(player, station_node)
   ship_entry.docked = true
   ship_entry.docked_platform_index = ship_platform.index
 
-  clear_reservation(station_node.unit_number)
+  remove_reservation_blockers(destination_surface, reservation)
+  destroy_render(reservation.connector_render_id)
+  destroy_render(reservation.label_render_id)
+  state.reservations[station_node.unit_number] = nil
+  station_entry.reservation = nil
   return true, {"stellar-energy.docking-gui-docked"}
 end
 
@@ -1483,6 +1586,9 @@ local function perform_undocking(station_node)
     if not reservation_ok then
       station_entry.target_id = original_ship_entry.id
       return true, reservation_message
+    end
+    for _, render_id in ipairs(dock.tile_render_ids or {}) do
+      destroy_render(render_id)
     end
   end
 
@@ -1936,6 +2042,9 @@ function M.register()
   end)
 
   script.on_event(defines.events.on_space_platform_built_tile, handle_built_tile)
+  script.on_event(defines.events.on_marked_for_deconstruction, handle_marked_for_deconstruction)
+  script.on_event(defines.events.on_pre_ghost_deconstructed, handle_pre_ghost_deconstructed)
+  script.on_event(defines.events.on_player_deconstructed_area, handle_player_deconstructed_area)
   script.on_event("stellar-energy-open-docking-node", M.on_custom_input)
   script.on_event(defines.events.on_gui_selection_state_changed, M.on_gui_selection_state_changed)
 
