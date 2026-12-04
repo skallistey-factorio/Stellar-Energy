@@ -1560,25 +1560,25 @@ local function handle_built_tile(event)
   local state = get_state()
   local station_index = storage.stellar_energy_station_created
     and storage.stellar_energy_station_created[platform.force.index]
-  local is_permanent_station = platform.name == "Stellar Station"
+  local is_permanent_station = platform.name == STATION_NAME
     and station_index == platform.index
     and platform.space_location
     and platform.space_location.name == "stellar-orbit"
 
   local placed_tile_name = event.tile and event.tile.name
-  local disallowed_item = nil
-
-  -- The permanent station uses its dedicated foundation exclusively.
-  -- Ordinary platforms keep using the vanilla Space Platform Foundation.
-  if is_permanent_station and placed_tile_name == "space-platform-foundation" then
-    disallowed_item = "space-platform-foundation"
-  elseif not is_permanent_station and placed_tile_name == "stellar-station-foundation" then
-    disallowed_item = "stellar-station-foundation"
-  end
+  local special_foundation = "stellar-station-foundation"
+  local vanilla_foundation = "space-platform-foundation"
 
   local restore = {}
-  local refund_count = 0
+  local replace_with_special = {}
   local restored_positions = {}
+  local refund_counts = {}
+
+  local function add_refund(item_name, count)
+    if item_name and count and count > 0 then
+      refund_counts[item_name] = (refund_counts[item_name] or 0) + count
+    end
+  end
 
   local function restore_tile(old)
     local p = old.position
@@ -1589,73 +1589,119 @@ local function handle_built_tile(event)
     restore[#restore + 1] = {name = previous_name, position = p}
   end
 
-  -- Reject the wrong foundation type on either kind of platform.
-  if disallowed_item then
-    for _, old in pairs(event.tiles or {}) do
-      restore_tile(old)
-      refund_count = refund_count + 1
-    end
-  end
-
-  -- Preserve the existing docking reservation protection.
-  for _, old in pairs(event.tiles or {}) do
-    local p = old.position
+  local function is_reserved_position(position)
     for _, reservation in pairs(state.reservations) do
       local reserved = reservation.surface_index == platform.surface.index
       if reserved then
         if reservation.tile_lookup then
-          reserved = reservation.tile_lookup[tile_key(p.x, p.y)] == true
+          reserved = reservation.tile_lookup[tile_key(position.x, position.y)] == true
         else
-          reserved = p.x >= reservation.area.left_top.x
-            and p.x < reservation.area.right_bottom.x
-            and p.y >= reservation.area.left_top.y
-            and p.y < reservation.area.right_bottom.y
+          reserved = position.x >= reservation.area.left_top.x
+            and position.x < reservation.area.right_bottom.x
+            and position.y >= reservation.area.left_top.y
+            and position.y < reservation.area.right_bottom.y
         end
       end
+      if reserved then return true end
+    end
+    return false
+  end
 
-      if reserved then
-        local key = tile_key(p.x, p.y)
-        if not restored_positions[key] then
-          restore_tile(old)
-          refund_count = refund_count + 1
-        end
-        break
+  local station_replacement_candidates = {}
+
+  for _, old in pairs(event.tiles or {}) do
+    local p = old.position
+    local reserved = is_reserved_position(p)
+
+    if reserved then
+      restore_tile(old)
+      add_refund(placed_tile_name, 1)
+    elseif is_permanent_station and placed_tile_name == vanilla_foundation then
+      -- The game automatically lays vanilla platform foundation under newly
+      -- built entities. On Stellar Station, replace it with the dedicated tile.
+      station_replacement_candidates[#station_replacement_candidates + 1] = old
+    elseif not is_permanent_station and placed_tile_name == special_foundation then
+      -- The dedicated station foundation must never be used on ordinary ships.
+      restore_tile(old)
+      add_refund(special_foundation, 1)
+    end
+  end
+
+  if #station_replacement_candidates > 0 then
+    local event_inventory = valid(event.inventory) and event.inventory or nil
+    local hub = valid(platform.hub) and platform.hub or nil
+    local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main) or nil
+
+    -- Consume one dedicated foundation for each converted tile. The event
+    -- inventory is preferred; the platform hub is a fallback for automatic
+    -- placement events whose inventory does not expose the stored materials.
+    local remaining = #station_replacement_candidates
+    local consumed_special = 0
+
+    if valid(event_inventory) then
+      local removed = event_inventory.remove{name = special_foundation, count = remaining}
+      consumed_special = consumed_special + removed
+      remaining = remaining - removed
+    end
+
+    if remaining > 0 and valid(hub_inventory) and hub_inventory ~= event_inventory then
+      local removed = hub_inventory.remove{name = special_foundation, count = remaining}
+      consumed_special = consumed_special + removed
+      remaining = remaining - removed
+    end
+
+    -- The vanilla foundation was already consumed by the game's automatic
+    -- placement. Return it, regardless of whether conversion could proceed.
+    add_refund(vanilla_foundation, #station_replacement_candidates)
+
+    for index, old in ipairs(station_replacement_candidates) do
+      if index <= consumed_special then
+        replace_with_special[#replace_with_special + 1] = {
+          name = special_foundation,
+          position = old.position
+        }
+      else
+        -- No dedicated foundation available: leave the location as it was.
+        restore_tile(old)
       end
     end
   end
 
-  if #restore == 0 then return end
-  platform.surface.set_tiles(restore, false, false, false)
+  for _, tile in ipairs(replace_with_special) do
+    restore[#restore + 1] = tile
+  end
 
-  if refund_count > 0 then
-    local refund_inventory = valid(event.inventory) and event.inventory
-    if not refund_inventory then
-      local hub = valid(platform.hub) and platform.hub
-      local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
-      if valid(hub_inventory) then refund_inventory = hub_inventory end
-    end
+  if #restore > 0 then
+    platform.surface.set_tiles(restore, false, false, false)
+  end
 
-    local item_name = disallowed_item
-      or (valid(event.item) and event.item.name)
-      or placed_tile_name
-    if refund_inventory and item_name then
+  local refund_inventory = valid(event.inventory) and event.inventory or nil
+  if not refund_inventory then
+    local hub = valid(platform.hub) and platform.hub or nil
+    local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
+    if valid(hub_inventory) then refund_inventory = hub_inventory end
+  end
+
+  local quality_name = valid(event.quality) and event.quality.name or "normal"
+  for item_name, count in pairs(refund_counts) do
+    if valid(refund_inventory) then
       local inserted = refund_inventory.insert{
         name = item_name,
-        count = refund_count,
-        quality = valid(event.quality) and event.quality.name or "normal"
+        count = count,
+        quality = quality_name
       }
-      if inserted < refund_count then
+      if inserted < count then
         platform.surface.spill_item_stack{
           position = platform.hub and platform.hub.valid and platform.hub.position or {0, 0},
-          stack = {name = item_name, count = refund_count - inserted},
+          stack = {name = item_name, count = count - inserted},
           force = platform.force,
           enable_looted = true
         }
       end
-    elseif item_name then
+    else
       platform.surface.spill_item_stack{
         position = platform.hub and platform.hub.valid and platform.hub.position or {0, 0},
-        stack = {name = item_name, count = refund_count},
+        stack = {name = item_name, count = count},
         force = platform.force,
         enable_looted = true
       }
