@@ -278,6 +278,66 @@ local function try_build_station_from_platform(platform)
   game.print({"stellar-energy.station-created", station.name}, {r = 0.35, g = 0.9, b = 1})
 end
 
+-- Permanently delete the dedicated station. Docked ships must be released
+-- first so their hidden source platforms are never stranded or lost.
+function M.delete_station(platform)
+  if not is_permanent_station(platform) then
+    return false, {"stellar-energy.station-delete-failed"}
+  end
+
+  local state = storage.stellar_energy_docking or {}
+  for _, dock in pairs(state.docks or {}) do
+    if dock.station_platform_index == platform.index then
+      return false, {"stellar-energy.station-delete-docked"}
+    end
+  end
+
+  local surface = platform.surface
+  if surface and surface.valid then
+    for _, blocker in pairs(surface.find_entities_filtered{
+      name = "stellar-docking-reservation-blocker"
+    }) do
+      if blocker.valid then blocker.destroy() end
+    end
+
+    for _, reservation in pairs(state.reservations or {}) do
+      if reservation.surface_index == surface.index then
+        for _, render_id in pairs(reservation.tile_render_ids or {}) do
+          pcall(function() rendering.destroy(render_id) end)
+        end
+      end
+    end
+
+    for unit_number, entry in pairs(state.nodes_by_unit or {}) do
+      if entry.entity and entry.entity.valid and entry.entity.surface == surface then
+        if entry.direction_render_id then
+          pcall(function() rendering.destroy(entry.direction_render_id) end)
+        end
+        state.nodes_by_id[entry.id] = nil
+        state.nodes_by_unit[unit_number] = nil
+        state.reservations[unit_number] = nil
+        for _, other in pairs(state.nodes_by_unit or {}) do
+          if other.target_id == entry.id then
+            other.target_id = nil
+            other.reservation = nil
+          end
+        end
+      end
+    end
+  end
+
+  storage.stellar_energy_station[platform.force.index] = nil
+  storage.stellar_energy_station_created[platform.force.index] = nil
+
+  local ok, err = pcall(function() platform.destroy() end)
+  if not ok then
+    log("Stellar Energy: failed to schedule Stellar Station deletion: " .. tostring(err))
+    return false, {"stellar-energy.station-delete-failed"}
+  end
+
+  return true
+end
+
 function M.refresh_all()
   storage.stellar_energy_station = storage.stellar_energy_station or {}
   storage.stellar_energy_station_created = storage.stellar_energy_station_created or {}
