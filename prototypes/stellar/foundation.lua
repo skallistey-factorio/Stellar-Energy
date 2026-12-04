@@ -40,8 +40,9 @@ tile.variants = {
     {
       picture = graphics .. "tile1.png",
       count = 12,
+      line_length = 12,
       size = 1,
-      scale = 1
+      scale = 0.5
     }
   },
   transition = {
@@ -50,27 +51,35 @@ tile.variants = {
       inner_corner = {
         spritesheet = graphics .. "tile-inner-corner.png",
         count = 4,
-        scale = 1
+        line_length = 1,
+        tile_height = 2,
+        scale = 0.5
       },
       outer_corner = {
         spritesheet = graphics .. "tile-outer-corner.png",
         count = 4,
-        scale = 1
+        line_length = 1,
+        tile_height = 2,
+        scale = 0.5
       },
       side = {
         spritesheet = graphics .. "tile-side.png",
         count = 32,
-        scale = 1
+        line_length = 16,
+        tile_height = 2,
+        scale = 0.5
       },
       u_transition = {
         spritesheet = graphics .. "tile-u.png",
         count = 4,
-        scale = 1
+        line_length = 1,
+        tile_height = 2,
+        scale = 0.5
       },
       o_transition = {
         spritesheet = graphics .. "tile-o.png",
         count = 1,
-        scale = 1
+        scale = 0.5
       }
     }
   }
