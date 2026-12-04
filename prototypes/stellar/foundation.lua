@@ -19,8 +19,12 @@ if not item.place_as_tile then
   error("Stellar Energy: vanilla space platform foundation item has no place_as_tile definition.")
 end
 item.place_as_tile.result = "stellar-station-foundation"
--- This is a surface layer, not a second platform foundation. It can only be
--- placed over the vanilla structural foundation.
+-- The cloned vanilla item is restricted to empty-space (with invert=true),
+-- which makes it impossible to place this overlay on an existing platform.
+-- Use an unrestricted collision-mask condition and explicitly whitelist the
+-- vanilla structural foundation as the only valid underlying tile.
+item.place_as_tile.condition = {layers = {}}
+item.place_as_tile.invert = false
 item.place_as_tile.condition_size = 1
 item.place_as_tile.tile_condition = {"space-platform-foundation"}
 
