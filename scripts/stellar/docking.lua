@@ -1566,32 +1566,13 @@ local function handle_built_tile(event)
     and platform.space_location.name == "stellar-orbit"
 
   local placed_tile_name = event.tile and event.tile.name
-
-  -- Remove the temporary manual request section created by the previous
-  -- implementation. Missing foundations are now requested through native
-  -- tile ghosts and the platform's built-in construction request system.
-  if is_permanent_station and valid(platform.hub) then
-    local point_ok, point = pcall(function()
-      return platform.hub.get_logistic_point(
-        defines.logistic_member_index.space_platform_hub_requester
-      )
-    end)
-    if point_ok and valid(point) then
-      for _, section in pairs(point.sections) do
-        if valid(section) and section.is_manual
-          and section.group == "Stellar Energy: Station Foundation" then
-          point.remove_section(section.index)
-          break
-        end
-      end
-    end
-  end
-  local special_foundation = "stellar-station-foundation"
   local vanilla_foundation = "space-platform-foundation"
+  local target_foundation = is_permanent_station
+    and "stellar-station-foundation"
+    or vanilla_foundation
 
   local restore = {}
-  local replace_with_special = {}
-  local missing_foundation_positions = {}
+  local ghost_positions = {}
   local restored_positions = {}
   local refund_counts = {}
 
@@ -1628,119 +1609,71 @@ local function handle_built_tile(event)
     return false
   end
 
-  local station_replacement_candidates = {}
-
+  -- The game automatically places vanilla platform foundation before this
+  -- event is raised. Replace that transient tile with a ghost of the correct
+  -- foundation type: vanilla on ordinary platforms, custom on Stellar Station.
   for _, old in pairs(event.tiles or {}) do
     local p = old.position
-    local reserved = is_reserved_position(p)
-
-    if reserved then
+    if is_reserved_position(p) then
       restore_tile(old)
       add_refund(placed_tile_name, 1)
-    elseif is_permanent_station and placed_tile_name == vanilla_foundation then
-      -- The game automatically lays vanilla platform foundation under newly
-      -- built entities. On Stellar Station, replace it with the dedicated tile.
-      station_replacement_candidates[#station_replacement_candidates + 1] = old
-    elseif not is_permanent_station and placed_tile_name == special_foundation then
-      -- The dedicated station foundation must never be used on ordinary ships.
+    elseif placed_tile_name == vanilla_foundation then
       restore_tile(old)
-      add_refund(special_foundation, 1)
+      ghost_positions[#ghost_positions + 1] = p
+      -- The automatically consumed vanilla foundation must be refunded so
+      -- the correct ghost can be constructed from the platform hub inventory.
+      add_refund(vanilla_foundation, 1)
+    elseif not is_permanent_station and placed_tile_name == "stellar-station-foundation" then
+      -- Never allow the station-only foundation to remain on an ordinary ship.
+      restore_tile(old)
+      add_refund("stellar-station-foundation", 1)
     end
-  end
-
-  if #station_replacement_candidates > 0 then
-    local event_inventory = valid(event.inventory) and event.inventory or nil
-    local hub = valid(platform.hub) and platform.hub or nil
-    local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main) or nil
-
-    -- Consume the available dedicated foundations first. Any shortfall is
-    -- represented by tile ghosts for the native construction request system.
-    local remaining = #station_replacement_candidates
-    local consumed_special = 0
-
-    if valid(event_inventory) then
-      local removed = event_inventory.remove{name = special_foundation, count = remaining}
-      consumed_special = consumed_special + removed
-      remaining = remaining - removed
-    end
-
-    if remaining > 0 and valid(hub_inventory) and hub_inventory ~= event_inventory then
-      local removed = hub_inventory.remove{name = special_foundation, count = remaining}
-      consumed_special = consumed_special + removed
-      remaining = remaining - removed
-    end
-
-    -- The vanilla foundation was already consumed by the game's automatic
-    -- placement. Return it to the same inventory flow.
-    add_refund(vanilla_foundation, #station_replacement_candidates)
-
-    for index, old in ipairs(station_replacement_candidates) do
-      if index <= consumed_special then
-        replace_with_special[#replace_with_special + 1] = {
-          name = special_foundation,
-          position = old.position
-        }
-      else
-        -- No dedicated foundation available: leave the location as it was
-        -- and create a tile ghost so Factorio can include it in the native
-        -- "request missing construction materials" list.
-        restore_tile(old)
-        missing_foundation_positions[#missing_foundation_positions + 1] = old.position
-      end
-    end
-  end
-
-  for _, tile in ipairs(replace_with_special) do
-    restore[#restore + 1] = tile
   end
 
   if #restore > 0 then
     platform.surface.set_tiles(restore, false, false, false)
   end
 
-  -- Native space-platform construction requests are generated by the game
-  -- from registered ghosts. A tile ghost for the custom foundation makes
-  -- the missing item appear in the hub's built-in construction request list.
-  for _, position in ipairs(missing_foundation_positions) do
+  for _, position in ipairs(ghost_positions) do
     local tile = platform.surface.get_tile(position)
+    local ghosts = tile.get_tile_ghosts(platform.force)
+    for _, ghost in pairs(ghosts or {}) do
+      if valid(ghost) then
+        local prototype = ghost.ghost_prototype
+        if not prototype or prototype.name ~= target_foundation then
+          ghost.destroy()
+        end
+      end
+    end
+
+    tile = platform.surface.get_tile(position)
     if not tile.has_tile_ghost(platform.force) then
       platform.surface.create_entity{
         name = "tile-ghost",
         position = position,
-        inner_name = special_foundation,
+        inner_name = target_foundation,
         force = platform.force,
         expires = false
       }
     end
   end
 
-  local refund_inventory = valid(event.inventory) and event.inventory or nil
-  if not refund_inventory then
-    local hub = valid(platform.hub) and platform.hub or nil
-    local hub_inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
-    if valid(hub_inventory) then refund_inventory = hub_inventory end
-  end
+  -- event.inventory is only the event's temporary consumed-item buffer.
+  -- Refunds must go to the real platform hub inventory, spilling any overflow.
+  local hub = valid(platform.hub) and platform.hub or nil
+  local hub_inventory = valid(hub)
+    and hub.get_inventory(defines.inventory.hub_main)
+    or nil
 
-  local quality_name = valid(event.quality) and event.quality.name or "normal"
   for item_name, count in pairs(refund_counts) do
-    if valid(refund_inventory) then
-      local inserted = refund_inventory.insert{
-        name = item_name,
-        count = count,
-        quality = quality_name
-      }
-      if inserted < count then
-        platform.surface.spill_item_stack{
-          position = platform.hub and platform.hub.valid and platform.hub.position or {0, 0},
-          stack = {name = item_name, count = count - inserted},
-          force = platform.force,
-          enable_looted = true
-        }
-      end
-    else
+    local inserted = 0
+    if valid(hub_inventory) then
+      inserted = hub_inventory.insert{name = item_name, count = count}
+    end
+    if inserted < count then
       platform.surface.spill_item_stack{
-        position = platform.hub and platform.hub.valid and platform.hub.position or {0, 0},
-        stack = {name = item_name, count = count},
+        position = valid(hub) and hub.position or {0, 0},
+        stack = {name = item_name, count = count - inserted},
         force = platform.force,
         enable_looted = true
       }
