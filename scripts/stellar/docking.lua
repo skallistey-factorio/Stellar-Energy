@@ -1522,36 +1522,6 @@ local function cleanup_stale_nodes()
   end
 end
 
-local function ensure_station_floor_ghosts(platform)
-  if not is_permanent_station_platform(platform) or not valid(platform.surface) then return end
-  local foundations = platform.surface.find_tiles_filtered{name = "space-platform-foundation"}
-  for _, tile in pairs(foundations or {}) do
-    if not is_docked_ship_tile(platform, tile.position) then
-      create_station_floor_ghost(platform.surface, tile.position, platform.force)
-    end
-  end
-end
-
-local function scan_nodes()
-  local state = get_state()
-  cleanup_stale_nodes()
-
-  for _, force in pairs(game.forces) do
-    for _, platform in pairs(force.platforms) do
-      if valid(platform) and valid(platform.surface) then
-        ensure_station_floor_ghosts(platform)
-        for _, name in ipairs({STATION_CLAMP, SHIP_CLAMP}) do
-          local entities = platform.surface.find_entities_filtered{name = name}
-          for _, entity in pairs(entities) do
-            entity.rotatable = false
-            local entry = ensure_node(entity)
-            if entry then ensure_direction_visual(entry) end
-          end
-        end
-      end
-    end
-  end
-end
 
 local function entity_intersects_tile_lookup(entity, lookup)
   if not valid(entity) or not lookup then return false end
@@ -1613,6 +1583,38 @@ local function is_docked_ship_tile(platform, position)
   end
   return false
 end
+
+local function ensure_station_floor_ghosts(platform)
+  if not is_permanent_station_platform(platform) or not valid(platform.surface) then return end
+  local foundations = platform.surface.find_tiles_filtered{name = "space-platform-foundation"}
+  for _, tile in pairs(foundations or {}) do
+    if not is_docked_ship_tile(platform, tile.position) then
+      create_station_floor_ghost(platform.surface, tile.position, platform.force)
+    end
+  end
+end
+
+local function scan_nodes()
+  local state = get_state()
+  cleanup_stale_nodes()
+
+  for _, force in pairs(game.forces) do
+    for _, platform in pairs(force.platforms) do
+      if valid(platform) and valid(platform.surface) then
+        ensure_station_floor_ghosts(platform)
+        for _, name in ipairs({STATION_CLAMP, SHIP_CLAMP}) do
+          local entities = platform.surface.find_entities_filtered{name = name}
+          for _, entity in pairs(entities) do
+            entity.rotatable = false
+            local entry = ensure_node(entity)
+            if entry then ensure_direction_visual(entry) end
+          end
+        end
+      end
+    end
+  end
+end
+
 
 local function handle_built_tile(event)
   local platform = event.platform
