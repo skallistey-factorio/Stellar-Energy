@@ -920,7 +920,8 @@ function M.on_gui_click(event)
     local state = get_state(event.player_index)
     local root = state and state.root
     local main = valid(root) and root[MAIN_FRAME_NAME]
-    local right = valid(main) and main.children[2]
+    local content = valid(main) and main.children[2]
+    local right = valid(content) and content.children[2]
     local panel = valid(right) and right["se_station_delete_confirmation"]
     if valid(panel) then panel.visible = action == "station-delete-request" end
     return true
@@ -943,7 +944,8 @@ function M.on_gui_click(event)
         local state = get_state(event.player_index)
         local root = state and state.root
         local main = valid(root) and root[MAIN_FRAME_NAME]
-        local right = valid(main) and main.children[2]
+        local content = valid(main) and main.children[2]
+        local right = valid(content) and content.children[2]
         local panel = valid(right) and right["se_station_delete_confirmation"]
         if valid(panel) then panel.visible = false end
       end
