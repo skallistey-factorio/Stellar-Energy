@@ -1772,12 +1772,6 @@ local function handle_built_entity(event)
   local platform = event.platform
   if not valid(entity) or not valid(platform) then return end
 
-  if node_kind(entity) then
-    entity.rotatable = false
-    local entry = ensure_node(entity)
-    if entry then ensure_direction_visual(entry) end
-  end
-
   local state = get_state()
 
   if station_has_docked_ship(platform) then
@@ -1811,6 +1805,12 @@ local function handle_built_entity(event)
       }
     end
     return
+  end
+
+  if node_kind(entity) then
+    entity.rotatable = false
+    local entry = ensure_node(entity)
+    if entry then ensure_direction_visual(entry) end
   end
 
   local intersects_reservation = false
