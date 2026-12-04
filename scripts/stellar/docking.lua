@@ -140,7 +140,14 @@ end
 local function get_foundation_bounds(surface)
   if not valid(surface) then return nil end
 
+  -- A covered station foundation is visible as the Stellar Energy floor tile.
+  -- Count both names so docking geometry remains identical before and after
+  -- the upper layer is installed.
   local tiles = surface.find_tiles_filtered{name = "space-platform-foundation"}
+  local overlays = surface.find_tiles_filtered{name = "stellar-station-foundation"}
+  for _, tile in pairs(overlays or {}) do
+    tiles[#tiles + 1] = tile
+  end
   if not tiles or #tiles == 0 then return nil end
 
   local left, top = math.huge, math.huge
@@ -150,12 +157,15 @@ local function get_foundation_bounds(surface)
 
   for _, tile in pairs(tiles) do
     local p = tile.position
-    left = math.min(left, p.x)
-    top = math.min(top, p.y)
-    right = math.max(right, p.x + 1)
-    bottom = math.max(bottom, p.y + 1)
-    positions[#positions + 1] = {x = p.x, y = p.y}
-    lookup[tile_key(p.x, p.y)] = true
+    local key = tile_key(p.x, p.y)
+    if not lookup[key] then
+      left = math.min(left, p.x)
+      top = math.min(top, p.y)
+      right = math.max(right, p.x + 1)
+      bottom = math.max(bottom, p.y + 1)
+      positions[#positions + 1] = {x = p.x, y = p.y}
+      lookup[key] = true
+    end
   end
 
   return {
@@ -1512,6 +1522,14 @@ local function cleanup_stale_nodes()
   end
 end
 
+local function ensure_station_floor_ghosts(platform)
+  if not is_permanent_station_platform(platform) or not valid(platform.surface) then return end
+  local foundations = platform.surface.find_tiles_filtered{name = "space-platform-foundation"}
+  for _, tile in pairs(foundations or {}) do
+    create_station_floor_ghost(platform.surface, tile.position, platform.force)
+  end
+end
+
 local function scan_nodes()
   local state = get_state()
   cleanup_stale_nodes()
@@ -1519,6 +1537,7 @@ local function scan_nodes()
   for _, force in pairs(game.forces) do
     for _, platform in pairs(force.platforms) do
       if valid(platform) and valid(platform.surface) then
+        ensure_station_floor_ghosts(platform)
         for _, name in ipairs({STATION_CLAMP, SHIP_CLAMP}) do
           local entities = platform.surface.find_entities_filtered{name = name}
           for _, entity in pairs(entities) do
@@ -1553,26 +1572,43 @@ local function entity_intersects_tile_lookup(entity, lookup)
   return false
 end
 
+local function is_permanent_station_platform(platform)
+  if not valid(platform) then return false end
+  local station_index = storage.stellar_energy_station_created
+    and storage.stellar_energy_station_created[platform.force.index]
+  return platform.name == STATION_NAME
+    and station_index == platform.index
+    and platform.space_location
+    and platform.space_location.name == "stellar-orbit"
+end
+
+local function create_station_floor_ghost(surface, position, force)
+  if not valid(surface) or not position or not valid(force) then return end
+  local tile = surface.get_tile(position)
+  if tile.name ~= "space-platform-foundation" then return end
+  if tile.has_tile_ghost(force) then return end
+
+  surface.create_entity{
+    name = "tile-ghost",
+    position = position,
+    inner_name = "stellar-station-foundation",
+    force = force,
+    expires = false
+  }
+end
+
 local function handle_built_tile(event)
   local platform = event.platform
   if not valid(platform) or not valid(platform.surface) then return end
 
   local state = get_state()
-  local station_index = storage.stellar_energy_station_created
-    and storage.stellar_energy_station_created[platform.force.index]
-  local is_permanent_station = platform.name == STATION_NAME
-    and station_index == platform.index
-    and platform.space_location
-    and platform.space_location.name == "stellar-orbit"
-
+  local is_station = is_permanent_station_platform(platform)
   local placed_tile_name = event.tile and event.tile.name
   local vanilla_foundation = "space-platform-foundation"
-  local target_foundation = is_permanent_station
-    and "stellar-station-foundation"
-    or vanilla_foundation
+  local stellar_floor = "stellar-station-foundation"
 
   local restore = {}
-  local ghost_positions = {}
+  local floor_ghost_positions = {}
   local restored_positions = {}
   local refund_counts = {}
 
@@ -1609,24 +1645,30 @@ local function handle_built_tile(event)
     return false
   end
 
-  -- The game automatically places vanilla platform foundation before this
-  -- event is raised. Replace that transient tile with a ghost of the correct
-  -- foundation type: vanilla on ordinary platforms, custom on Stellar Station.
   for _, old in pairs(event.tiles or {}) do
     local p = old.position
     if is_reserved_position(p) then
+      -- A berth reservation protects both the structural base and its cover.
       restore_tile(old)
-      add_refund(placed_tile_name, 1)
-    elseif placed_tile_name == vanilla_foundation then
+      add_refund(event.item and event.item.name or placed_tile_name, 1)
+
+    elseif placed_tile_name == stellar_floor then
+      -- The special floor is valid only on the permanent station and only
+      -- while the vanilla platform foundation remains hidden underneath it.
+      local hidden = platform.surface.get_hidden_tile(p)
+      if not is_station or hidden ~= vanilla_foundation then
+        restore_tile(old)
+        add_refund(event.item and event.item.name or stellar_floor, 1)
+      end
+
+    elseif placed_tile_name == vanilla_foundation and is_station then
+      -- Let the engine build its normal foundation with its normal animation.
+      -- Once it exists, request the expensive Stellar Energy upper layer.
+      floor_ghost_positions[#floor_ghost_positions + 1] = p
+
+    elseif placed_tile_name == stellar_floor and not is_station then
       restore_tile(old)
-      ghost_positions[#ghost_positions + 1] = p
-      -- The automatically consumed vanilla foundation must be refunded so
-      -- the correct ghost can be constructed from the platform hub inventory.
-      add_refund(vanilla_foundation, 1)
-    elseif not is_permanent_station and placed_tile_name == "stellar-station-foundation" then
-      -- Never allow the station-only foundation to remain on an ordinary ship.
-      restore_tile(old)
-      add_refund("stellar-station-foundation", 1)
+      add_refund(event.item and event.item.name or stellar_floor, 1)
     end
   end
 
@@ -1634,32 +1676,13 @@ local function handle_built_tile(event)
     platform.surface.set_tiles(restore, false, false, false)
   end
 
-  for _, position in ipairs(ghost_positions) do
-    local tile = platform.surface.get_tile(position)
-    local ghosts = tile.get_tile_ghosts(platform.force)
-    for _, ghost in pairs(ghosts or {}) do
-      if valid(ghost) then
-        local prototype = ghost.ghost_prototype
-        if not prototype or prototype.name ~= target_foundation then
-          ghost.destroy()
-        end
-      end
-    end
-
-    tile = platform.surface.get_tile(position)
-    if not tile.has_tile_ghost(platform.force) then
-      platform.surface.create_entity{
-        name = "tile-ghost",
-        position = position,
-        inner_name = target_foundation,
-        force = platform.force,
-        expires = false
-      }
-    end
+  for _, position in ipairs(floor_ghost_positions) do
+    create_station_floor_ghost(platform.surface, position, platform.force)
   end
 
-  -- event.inventory is only the event's temporary consumed-item buffer.
-  -- Refunds must go to the real platform hub inventory, spilling any overflow.
+  -- Return rejected tiles to the actual hub. The native build event is raised
+  -- after construction, so the event inventory is not used as a long-lived
+  -- refund destination.
   local hub = valid(platform.hub) and platform.hub or nil
   local hub_inventory = valid(hub)
     and hub.get_inventory(defines.inventory.hub_main)
@@ -1687,15 +1710,13 @@ local function handle_built_entity(event)
   if not valid(entity) or not valid(platform) then return end
 
   if node_kind(entity) then
-    -- Direction is part of the docking geometry. Lock it after placement so
-    -- a node cannot silently rotate away from an already reserved berth.
     entity.rotatable = false
     local entry = ensure_node(entity)
     if entry then ensure_direction_visual(entry) end
-    return
   end
 
   local state = get_state()
+  local intersects_reservation = false
   for _, reservation in pairs(state.reservations) do
     local reserved = reservation.surface_index == entity.surface.index
     if reserved then
@@ -1708,23 +1729,59 @@ local function handle_built_entity(event)
           and entity.position.y < reservation.area.right_bottom.y
       end
     end
-
     if reserved then
-      local stack = event.stack
-      local item_name = valid(stack) and stack.valid_for_read and stack.name
-      local quality = valid(stack) and stack.valid_for_read and stack.quality
-      entity.destroy()
+      intersects_reservation = true
+      break
+    end
+  end
 
-      local hub = valid(platform.hub) and platform.hub
-      local inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
-      if valid(inventory) and item_name then
-        inventory.insert{
-          name = item_name,
-          count = 1,
-          quality = valid(quality) and quality.name or "normal"
-        }
+  local is_station = is_permanent_station_platform(platform)
+  local needs_special_floor = is_station and not intersects_reservation
+  local missing_floor = false
+
+  if needs_special_floor then
+    local box = entity.bounding_box
+    local min_x = math.floor(box.left_top.x)
+    local max_x = math.ceil(box.right_bottom.x) - 1
+    local min_y = math.floor(box.left_top.y)
+    local max_y = math.ceil(box.right_bottom.y) - 1
+
+    for x = min_x, max_x do
+      for y = min_y, max_y do
+        if platform.surface.get_tile(x, y).name ~= "stellar-station-foundation" then
+          missing_floor = true
+          break
+        end
       end
-      return
+      if missing_floor then break end
+    end
+  end
+
+  if intersects_reservation or missing_floor then
+    local stack = event.stack
+    local item_name = valid(stack) and stack.valid_for_read and stack.name
+    local quality_name = valid(stack) and stack.valid_for_read
+      and valid(stack.quality) and stack.quality.name or "normal"
+
+    entity.destroy()
+
+    local hub = valid(platform.hub) and platform.hub
+    local inventory = valid(hub) and hub.get_inventory(defines.inventory.hub_main)
+    local inserted = 0
+    if valid(inventory) and item_name then
+      inserted = inventory.insert{
+        name = item_name,
+        count = 1,
+        quality = quality_name
+      }
+    end
+    if item_name and inserted < 1 then
+      platform.surface.spill_item_stack{
+        position = valid(hub) and hub.position or entity.position,
+        stack = {name = item_name, count = 1, quality = quality_name},
+        force = platform.force,
+        enable_looted = true
+      }
     end
   end
 end
