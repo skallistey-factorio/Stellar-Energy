@@ -14,7 +14,9 @@ local CORE_PLACEMENT_NAME = "stellar-station-core"
 local VANILLA_HUB_NAME = "space-platform-hub"
 local CORE_ITEM_NAME = "stellar-station-core"
 local HUB_INVENTORY = defines.inventory.hub_main
-local SCAN_INTERVAL = 60
+-- Keep this interval distinct from docking.lua, which also schedules a
+-- periodic scan. Factorio permits only one on_nth_tick handler per interval.
+local SCAN_INTERVAL = 61
 
 local function is_at_stellar_orbit(platform)
   local location = platform and platform.valid and platform.space_location
