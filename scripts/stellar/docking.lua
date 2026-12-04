@@ -1118,6 +1118,18 @@ local function get_docked_zone_for_entity(entity)
   return nil
 end
 
+local function handle_built_ghost(event)
+  local ghost = event.entity
+  if not valid(ghost) then return end
+  if ghost.type ~= "entity-ghost" and ghost.type ~= "tile-ghost" then return end
+
+  -- Player and robot ghost placement events are separate from the platform's
+  -- completed-build event. Remove a ghost immediately if it overlaps a dock.
+  if get_docked_zone_for_entity(ghost) then
+    ghost.destroy()
+  end
+end
+
 local function handle_marked_for_deconstruction(event)
   local entity = event.entity
   if not valid(entity) then return end
@@ -2042,6 +2054,8 @@ function M.register()
   end)
 
   script.on_event(defines.events.on_space_platform_built_tile, handle_built_tile)
+  script.on_event(defines.events.on_built_entity, handle_built_ghost)
+  script.on_event(defines.events.on_robot_built_entity, handle_built_ghost)
   script.on_event(defines.events.on_marked_for_deconstruction, handle_marked_for_deconstruction)
   script.on_event(defines.events.on_pre_ghost_deconstructed, handle_pre_ghost_deconstructed)
   script.on_event(defines.events.on_player_deconstructed_area, handle_player_deconstructed_area)
