@@ -1589,21 +1589,25 @@ local function ensure_station_floor_ghosts(platform)
 
   local state = get_state()
   state.floor_seeded = state.floor_seeded or {}
-  if state.floor_seeded[platform.index] then return end
+  state.floor_migration_version = state.floor_migration_version or {}
 
-  -- Migrate tiles created by the previous implementation: they used to be
-  -- standalone foundations, so restore a hidden vanilla structural base.
-  local covered = platform.surface.find_tiles_filtered{name = "stellar-station-foundation"}
-  for _, tile in pairs(covered or {}) do
-    if not is_docked_ship_tile(platform, tile.position)
-      and platform.surface.get_hidden_tile(tile.position) ~= "space-platform-foundation" then
-      platform.surface.set_hidden_tile(tile.position, "space-platform-foundation")
+  -- This migration has its own version because older saves can already have
+  -- floor_seeded=true while still containing legacy standalone floor tiles.
+  if (state.floor_migration_version[platform.index] or 0) < 2 then
+    local covered = platform.surface.find_tiles_filtered{name = "stellar-station-foundation"}
+    for _, tile in pairs(covered or {}) do
+      if not is_docked_ship_tile(platform, tile.position)
+        and platform.surface.get_hidden_tile(tile.position) ~= "space-platform-foundation" then
+        platform.surface.set_hidden_tile(tile.position, "space-platform-foundation")
+      end
     end
+    state.floor_migration_version[platform.index] = 2
   end
 
-  -- Seed the upper-layer ghosts once for the station's initial platform.
-  -- Do not recreate them every scan: mining the upper layer must remain
-  -- possible, and newly built foundations are handled by the tile event.
+  -- Seed missing upper-floor ghosts once. Existing Stellar floor tiles are
+  -- retained; their hidden vanilla structural foundation is repaired above.
+  if state.floor_seeded[platform.index] then return end
+
   local foundations = platform.surface.find_tiles_filtered{name = "space-platform-foundation"}
   for _, tile in pairs(foundations or {}) do
     if not is_docked_ship_tile(platform, tile.position) then
