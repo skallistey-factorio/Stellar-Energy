@@ -35,7 +35,8 @@ data:extend({
           width = 160,
           height = 384,
           scale = 1.0,
-          shift = {0.3125, -16.8875},
+          -- Additional adjustment from the previous position: +4 px X, +8 px Y.
+          shift = {0.4375, -16.6375},
           draw_as_glow = true
         }
       }
