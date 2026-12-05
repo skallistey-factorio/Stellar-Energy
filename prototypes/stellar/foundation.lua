@@ -19,7 +19,8 @@ local item = table.deepcopy(base_item)
 item.name = "stellar-station-foundation"
 item.localised_name = {"item-name.stellar-station-foundation"}
 item.order = "z[stellar-station-foundation]"
-item.weight = 0
+-- 10 kg per tile: a full stack of 100 weighs 1,000 kg and fits in one rocket.
+item.weight = 10 * kg
 item.space_platform_request_priority = nil
 item.place_as_tile = {
   result = "stellar-station-foundation",
