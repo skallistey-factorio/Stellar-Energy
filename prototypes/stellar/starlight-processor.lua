@@ -34,10 +34,12 @@ processor.fluid_box.volume = 10000
 processor.fluid_box.filter = "stellar-concentrated-starlight"
 processor.fluid_box.production_type = "output"
 processor.fluid_box.pipe_connections = {
-  {flow_direction = "output", direction = defines.direction.north, position = {0, -12}},
-  {flow_direction = "output", direction = defines.direction.east, position = {12, 0}},
-  {flow_direction = "output", direction = defines.direction.south, position = {0, 12}},
-  {flow_direction = "output", direction = defines.direction.west, position = {-12, 0}}
+  -- Pipeline entities use positional connections only; they do not accept
+  -- directional connection definitions.
+  {position = {0, -12}},
+  {position = {12, 0}},
+  {position = {0, 12}},
+  {position = {-12, 0}}
 }
 
 processor.window_bounding_box = {{-1, -1}, {1, 1}}
