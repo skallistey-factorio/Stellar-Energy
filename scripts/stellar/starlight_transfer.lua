@@ -73,7 +73,7 @@ local function transfer(pair, amount)
   local current = box[1]
   local existing = current and current.name == FLUID and current.amount or 0
   local temperature = current and current.name == FLUID and current.temperature or 15
-  local capacity = processor.prototype.fluidbox_prototypes[1].volume
+  local capacity = 10000
   local accepted = math.min(amount, math.max(0, capacity - existing))
   if accepted <= 0 then return end
   box[1] = {name = FLUID, amount = existing + accepted, temperature = temperature}
