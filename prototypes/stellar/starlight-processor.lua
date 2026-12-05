@@ -15,16 +15,15 @@ processor.max_health = 5000
 processor.corpse = "big-remnants"
 
 -- The artwork is 800x800 at scale 1: exactly 25x25 tiles.
--- Keep the visual/selection footprint at 25x25, but make the collision
--- footprint slightly smaller so the processor can be built directly beside
--- the 32x24 collector without a placement gap or collision overlap.
-processor.collision_box = {{-11.5, -11.5}, {11.5, 11.5}}
+-- Keep the collision and selection bounds aligned with the 25x25 footprint.
+-- The collector/processor collision boxes can meet edge-to-edge.
+processor.collision_box = {{-12.5, -12.5}, {12.5, 12.5}}
 processor.selection_box = {{-12.5, -12.5}, {12.5, 12.5}}
 processor.tile_width = 25
 processor.tile_height = 25
 processor.tile_buildability_rules = {
   {
-    area = {{-11.5, -11.5}, {11.5, 11.5}},
+    area = {{-12.5, -12.5}, {12.5, 12.5}},
     required_tiles = {layers = {ground_tile = true}}
   }
 }
