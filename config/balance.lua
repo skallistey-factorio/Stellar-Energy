@@ -531,7 +531,9 @@ local balance = {
   -- ============================================================
   starlight_collector_technology = "space-platform",
 
-  -- Internal starlight units delivered each second while a collector and\n  -- processor are physically touching. No energy is banked in transit.\n  starlight_transfer = { units_per_second = 10 },
+  -- Internal starlight units delivered each second while a collector and
+  -- processor are physically touching. No energy is banked in transit.
+  starlight_transfer = { units_per_second = 10 },
 
   technologies = {
     mk1 = {
