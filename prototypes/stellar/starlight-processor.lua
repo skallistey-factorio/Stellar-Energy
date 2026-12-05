@@ -1,6 +1,5 @@
--- Starlight Processor. The internal starlight transfer is handled by
--- scripts/stellar/starlight_transfer.lua; this entity exposes the resulting
--- fluid through a pipe connection.
+-- Starlight Processor. Internal transfer is handled by the runtime script;
+-- this machine exposes the resulting fluid through a pipe connection.
 local source = data.raw["assembling-machine"]["assembling-machine-1"]
 assert(source, "Stellar Energy requires assembling-machine-1")
 
@@ -22,7 +21,7 @@ processor.energy_source = {type = "void"}
 processor.energy_usage = "1W"
 processor.module_slots = 0
 processor.allowed_effects = {}
-processor.fluidbox_prototypes = {
+processor.fluid_boxes = {
   {
     production_type = "output",
     volume = 10000,
@@ -35,15 +34,18 @@ processor.fluidbox_prototypes = {
     }
   }
 }
-processor.graphics_set = nil
-processor.animation = {
-  layers = {
-    {
-      filename = "__stellar-energy__/graphics/Stellar Energy/Starlight Processor.png",
-      width = 800,
-      height = 800,
-      scale = 1,
-      priority = "high"
+processor.graphics_set = {
+  animation = {
+    layers = {
+      {
+        filename = "__stellar-energy__/graphics/Stellar Energy/Starlight Processor.png",
+        width = 800,
+        height = 800,
+        frame_count = 1,
+        line_length = 1,
+        scale = 1,
+        priority = "high"
+      }
     }
   }
 }
