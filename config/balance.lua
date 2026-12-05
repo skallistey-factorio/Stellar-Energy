@@ -505,6 +505,16 @@ local balance = {
       },
       results = 1,
     },
+    starlight_processor = {
+      energy_required = 90,
+      ingredients = {
+        { type = "item", name = "steel-plate", amount = 150 },
+        { type = "item", name = "processing-unit", amount = 100 },
+        { type = "item", name = "low-density-structure", amount = 100 },
+        { type = "item", name = "superconductor", amount = 50 },
+      },
+      results = 1,
+    },
   },
 
 
@@ -520,6 +530,8 @@ local balance = {
   -- prototype file so the progression order remains explicit.
   -- ============================================================
   starlight_collector_technology = "space-platform",
+
+  -- Internal starlight units delivered each second while a collector and\n  -- processor are physically touching. No energy is banked in transit.\n  starlight_transfer = { units_per_second = 10 },
 
   technologies = {
     mk1 = {
