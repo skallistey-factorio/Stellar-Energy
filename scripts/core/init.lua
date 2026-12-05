@@ -6,6 +6,7 @@ local reactor_visuals = require("scripts.reactor.visuals")
 local platform_visibility = require("scripts.stellar.platform_visibility")
 local station_builder = require("scripts.stellar.station_builder")
 local docking = require("scripts.stellar.docking")
+local starlight_collector = require("scripts.stellar.starlight_collector")
 
 diagnostics.register()
 hard_mode.register()
@@ -15,6 +16,7 @@ reactor_visuals.register()
 platform_visibility.register()
 station_builder.register()
 docking.register()
+starlight_collector.register()
 
 local function unlock_stellar_orbit_for_researched_forces()
   for _, force in pairs(game.forces) do
@@ -25,7 +27,7 @@ local function unlock_stellar_orbit_for_researched_forces()
       end
       -- Existing saves may have researched Space Platform before both recipes
       -- were added to its effects.
-      for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core"}) do
+      for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector"}) do
         local station_recipe = force.recipes[recipe_name]
         if station_recipe then station_recipe.enabled = true end
       end

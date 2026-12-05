@@ -495,6 +495,16 @@ local balance = {
       },
       results = 1,
     },
+    starlight_collector = {
+      energy_required = 60,
+      ingredients = {
+        { type = "item", name = "steel-plate", amount = 100 },
+        { type = "item", name = "processing-unit", amount = 50 },
+        { type = "item", name = "low-density-structure", amount = 50 },
+        { type = "item", name = "electric-engine-unit", amount = 20 },
+      },
+      results = 1,
+    },
   },
 
 
@@ -509,6 +519,8 @@ local balance = {
   -- Prerequisites and unlock sequence stay in the technology
   -- prototype file so the progression order remains explicit.
   -- ============================================================
+  starlight_collector_technology = "space-platform",
+
   technologies = {
     mk1 = {
       count = 1000,

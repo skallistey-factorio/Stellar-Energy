@@ -10,8 +10,10 @@ end
 if not found then table.insert(am3.crafting_categories, category) end
 
 -- Make Stellar Orbit available through the standard Space Age platform technology.
-local platform_technology = data.raw["technology"] and data.raw["technology"]["space-platform"]
-if not platform_technology then error("Stellar Energy: required Space Age technology 'space-platform' was not found") end
+local balance = require("config.balance")
+local platform_technology_name = balance.starlight_collector_technology
+local platform_technology = data.raw["technology"] and data.raw["technology"][platform_technology_name]
+if not platform_technology then error("Stellar Energy: required configured technology was not found") end
 platform_technology.effects = platform_technology.effects or {}
 local stellar_orbit_unlocked = false
 for _, effect in ipairs(platform_technology.effects) do
@@ -28,7 +30,7 @@ if not stellar_orbit_unlocked then
 end
 
 -- Unlock both stages of the separate-station workflow.
-for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation"}) do
+for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector"}) do
   local unlocked = false
   for _, effect in ipairs(platform_technology.effects) do
     if effect.type == "unlock-recipe" and effect.recipe == recipe_name then unlocked = true; break end
