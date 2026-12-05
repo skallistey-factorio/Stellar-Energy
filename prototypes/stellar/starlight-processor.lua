@@ -14,32 +14,32 @@ processor.minable = {mining_time = 1, result = "stellar-starlight-processor"}
 processor.max_health = 5000
 processor.corpse = "big-remnants"
 
--- The artwork is 800x800 at scale 1: exactly 25x25 tiles.
--- Keep the collision and selection bounds aligned with the 25x25 footprint.
--- The collector/processor collision boxes can meet edge-to-edge.
-processor.collision_box = {{-12.5, -12.5}, {12.5, 12.5}}
-processor.selection_box = {{-12.5, -12.5}, {12.5, 12.5}}
-processor.tile_width = 25
-processor.tile_height = 25
+-- Artwork: 800x800 px at scale 0.96 = 768x768 px = 24x24 tiles.
+-- Use an even 24x24 footprint to match the collector's grid alignment.
+processor.collision_box = {{-12, -12}, {12, 12}}
+processor.selection_box = {{-12, -12}, {12, 12}}
+processor.tile_width = 24
+processor.tile_height = 24
 processor.tile_buildability_rules = {
   {
-    area = {{-12.5, -12.5}, {12.5, 12.5}},
+    area = {{-12, -12}, {12, 12}},
     required_tiles = {layers = {ground_tile = true}}
   }
 }
 
--- Pipe ports sit on the outer edge of the 25x25 artwork.
--- Storage tanks do not support per-connection flow_direction; the fluidbox
--- is configured as output-only.
+-- Storage tanks do not support per-connection flow_direction.
+-- The fluidbox itself is output-only. Integer coordinates place each port
+-- on a tile-aligned position; ports are one tile inside the 24x24 boundary
+-- because Factorio requires pipe connection positions inside the entity box.
 processor.fluid_box = table.deepcopy(source.fluid_box)
 processor.fluid_box.volume = 10000
 processor.fluid_box.filter = "stellar-concentrated-starlight"
 processor.fluid_box.production_type = "output"
 processor.fluid_box.pipe_connections = {
-  {direction = defines.direction.north, position = {0, -12.5}},
-  {direction = defines.direction.east, position = {12.5, 0}},
-  {direction = defines.direction.south, position = {0, 12.5}},
-  {direction = defines.direction.west, position = {-12.5, 0}}
+  {direction = defines.direction.north, position = {0, -11}},
+  {direction = defines.direction.east, position = {11, 0}},
+  {direction = defines.direction.south, position = {0, 11}},
+  {direction = defines.direction.west, position = {-11, 0}}
 }
 
 processor.window_bounding_box = {{-1, -1}, {1, 1}}
@@ -54,7 +54,7 @@ local picture = {
   height = 800,
   frame_count = 1,
   line_length = 1,
-  scale = 1,
+  scale = 0.96,
   priority = "high"
 }
 processor.pictures = table.deepcopy(source.pictures)
