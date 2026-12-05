@@ -109,4 +109,21 @@ for index, suffix in ipairs(balance.level_order) do
   }
 end
 
+prototypes[#prototypes + 1] = {
+  type = "fluid",
+  name = "stellar-concentrated-starlight",
+  icon = "__space-age__/graphics/icons/solar-panel.png",
+  icon_size = 64,
+  subgroup = "fluid",
+  order = "z[stellar-energy]-d[concentrated-starlight]",
+  default_temperature = 15,
+  max_temperature = 1000,
+  heat_capacity = "1kJ",
+  base_color = {0.95, 0.62, 0.12},
+  flow_color = {1.0, 0.82, 0.32},
+  visualization_color = {1.0, 0.78, 0.22},
+  draw_as_glow = true,
+  auto_barrel = false
+}
+
 data:extend(prototypes)
