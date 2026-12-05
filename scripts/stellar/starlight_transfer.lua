@@ -1,5 +1,7 @@
 -- Direct, bufferless internal starlight transfer between touching buildings.
 -- One collector can feed one processor; one processor accepts one collector.
+local balance = require("config.balance")
+
 local M = {}
 local COLLECTOR = "stellar-starlight-collector"
 local PROCESSOR = "stellar-starlight-processor"
@@ -81,7 +83,6 @@ end
 
 function M.register()
   script.on_nth_tick(SCAN_INTERVAL, function()
-    local balance = require("config.balance")
     local rate = balance.starlight_transfer.units_per_second
     for _, surface in pairs(game.surfaces) do
       if surface.valid then
