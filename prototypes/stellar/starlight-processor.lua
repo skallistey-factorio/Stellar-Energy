@@ -15,8 +15,10 @@ processor.max_health = 5000
 processor.corpse = "big-remnants"
 
 -- Artwork: 800x800 px at scale 0.96 = 768x768 px = 24x24 tiles.
--- Use an even 24x24 footprint to match the collector's grid alignment.
-processor.collision_box = {{-12, -12}, {12, 12}}
+-- Keep the visual/build grid at 24x24, but leave a 0.1-tile clearance
+-- inside each collision edge so this entity can be placed directly beside
+-- another building without the collision boxes touching.
+processor.collision_box = {{-11.9, -11.9}, {11.9, 11.9}}
 processor.selection_box = {{-12, -12}, {12, 12}}
 processor.tile_width = 24
 processor.tile_height = 24
@@ -28,18 +30,19 @@ processor.tile_buildability_rules = {
 }
 
 -- Storage tanks do not support per-connection flow_direction.
--- The fluidbox itself is output-only. Integer coordinates place each port
--- on a tile-aligned position; ports are one tile inside the 24x24 boundary
--- because Factorio requires pipe connection positions inside the entity box.
+-- The fluidbox itself is output-only. With an even 24x24 entity grid, the
+-- entity origin is on tile intersections; half-integer offsets put pipe
+-- connection markers at tile centers rather than at tile intersections.
+-- Each port is placed in the outermost tile, 0.5 tile inside the artwork edge.
 processor.fluid_box = table.deepcopy(source.fluid_box)
 processor.fluid_box.volume = 10000
 processor.fluid_box.filter = "stellar-concentrated-starlight"
 processor.fluid_box.production_type = "output"
 processor.fluid_box.pipe_connections = {
-  {direction = defines.direction.north, position = {0, -11}},
-  {direction = defines.direction.east, position = {11, 0}},
-  {direction = defines.direction.south, position = {0, 11}},
-  {direction = defines.direction.west, position = {-11, 0}}
+  {direction = defines.direction.north, position = {0.5, -11.5}},
+  {direction = defines.direction.east, position = {11.5, 0.5}},
+  {direction = defines.direction.south, position = {0.5, 11.5}},
+  {direction = defines.direction.west, position = {-11.5, 0.5}}
 }
 
 processor.window_bounding_box = {{-1, -1}, {1, 1}}
