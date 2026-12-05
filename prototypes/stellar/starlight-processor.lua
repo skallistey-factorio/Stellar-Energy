@@ -27,19 +27,17 @@ processor.tile_buildability_rules = {
   }
 }
 
--- Keep the vanilla storage-tank fluidbox graphics/covers, but expose only
--- Concentrated Starlight through four pipe connections.
+-- Pipeline connections require a cardinal direction and position.
+-- Do not set flow_direction: storage tanks do not support it.
 processor.fluid_box = table.deepcopy(source.fluid_box)
 processor.fluid_box.volume = 10000
 processor.fluid_box.filter = "stellar-concentrated-starlight"
 processor.fluid_box.production_type = "output"
 processor.fluid_box.pipe_connections = {
-  -- Pipeline entities use positional connections only; they do not accept
-  -- directional connection definitions.
-  {position = {0, -12}},
-  {position = {12, 0}},
-  {position = {0, 12}},
-  {position = {-12, 0}}
+  {direction = defines.direction.north, position = {0, -12}},
+  {direction = defines.direction.east, position = {12, 0}},
+  {direction = defines.direction.south, position = {0, 12}},
+  {direction = defines.direction.west, position = {-12, 0}}
 }
 
 processor.window_bounding_box = {{-1, -1}, {1, 1}}
