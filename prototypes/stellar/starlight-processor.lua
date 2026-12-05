@@ -5,6 +5,8 @@ assert(source, "Stellar Energy requires assembling-machine-1")
 
 local processor = table.deepcopy(source)
 processor.name = "stellar-starlight-processor"
+-- The processor has a custom 25x25 footprint, so it cannot upgrade to the vanilla assembler.
+processor.next_upgrade = nil
 processor.icon = "__space-age__/graphics/icons/space-platform-hub.png"
 processor.icon_size = 64
 processor.flags = {"placeable-player", "player-creation"}
