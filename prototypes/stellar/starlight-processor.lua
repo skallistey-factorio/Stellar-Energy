@@ -14,32 +14,33 @@ processor.minable = {mining_time = 1, result = "stellar-starlight-processor"}
 processor.max_health = 5000
 processor.corpse = "big-remnants"
 
--- The previous 24x24 footprint left a one-tile placement gap.
--- Reduce the actual footprint to 22x22 so it can be placed directly
--- against the collector on the tile grid.
-processor.collision_box = {{-11, -11}, {11, 11}}
-processor.selection_box = {{-12, -12}, {12, 12}}
-processor.tile_width = 22
-processor.tile_height = 22
+-- The artwork is 800x800 at scale 1: exactly 25x25 tiles.
+-- Keep the visual/selection footprint at 25x25, but make the collision
+-- footprint slightly smaller so the processor can be built directly beside
+-- the 32x24 collector without a placement gap or collision overlap.
+processor.collision_box = {{-11.5, -11.5}, {11.5, 11.5}}
+processor.selection_box = {{-12.5, -12.5}, {12.5, 12.5}}
+processor.tile_width = 25
+processor.tile_height = 25
 processor.tile_buildability_rules = {
   {
-    area = {{-11, -11}, {11, 11}},
+    area = {{-11.5, -11.5}, {11.5, 11.5}},
     required_tiles = {layers = {ground_tile = true}}
   }
 }
 
--- Storage tanks are pipeline entities and do not support per-connection
--- flow_direction. The fluidbox itself is output-only; all four ports are
--- ordinary pipe outlets and the tank cannot be used as a fluid input.
+-- Pipe ports sit on the outer edge of the 25x25 artwork.
+-- Storage tanks do not support per-connection flow_direction; the fluidbox
+-- is configured as output-only.
 processor.fluid_box = table.deepcopy(source.fluid_box)
 processor.fluid_box.volume = 10000
 processor.fluid_box.filter = "stellar-concentrated-starlight"
 processor.fluid_box.production_type = "output"
 processor.fluid_box.pipe_connections = {
-  {direction = defines.direction.north, position = {0, -11}},
-  {direction = defines.direction.east, position = {11, 0}},
-  {direction = defines.direction.south, position = {0, 11}},
-  {direction = defines.direction.west, position = {-11, 0}}
+  {direction = defines.direction.north, position = {0, -12.5}},
+  {direction = defines.direction.east, position = {12.5, 0}},
+  {direction = defines.direction.south, position = {0, 12.5}},
+  {direction = defines.direction.west, position = {-12.5, 0}}
 }
 
 processor.window_bounding_box = {{-1, -1}, {1, 1}}
