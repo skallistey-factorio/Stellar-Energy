@@ -112,7 +112,8 @@ end
 prototypes[#prototypes + 1] = {
   type = "fluid",
   name = "stellar-concentrated-starlight",
-  icon = "__space-age__/graphics/icons/solar-panel.png",
+  -- Solar panel icon is a base-game asset, not a Space Age asset.
+  icon = "__base__/graphics/icons/solar-panel.png",
   icon_size = 64,
   subgroup = "fluid",
   order = "z[stellar-energy]-d[concentrated-starlight]",
