@@ -15,7 +15,14 @@ processor.collision_box = {{-12.5, -12.5}, {12.5, 12.5}}
 processor.selection_box = {{-12.5, -12.5}, {12.5, 12.5}}
 processor.tile_width = 25
 processor.tile_height = 25
-processor.crafting_categories = {}
+processor.tile_buildability_rules = {
+  {
+    area = {{-12.5, -12.5}, {12.5, 12.5}},
+    required_tiles = {layers = {ground_tile = true}}
+  }
+}
+processor.crafting_categories = {"crafting"}
+processor.fluid_boxes_off_when_no_fluid_recipe = false
 processor.crafting_speed = 1
 processor.energy_source = {type = "void"}
 processor.energy_usage = "1W"
