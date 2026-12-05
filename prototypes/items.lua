@@ -51,6 +51,12 @@ items[#items + 1] = {
   place_result = "stellar-starlight-collector", stack_size = 10
 }
 items[#items + 1] = {
+  type = "item", name = "stellar-starlight-processor",
+  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  subgroup = "stellar-energy", order = "f[starlight-processor]",
+  place_result = "stellar-starlight-processor", stack_size = 10
+}
+items[#items + 1] = {
   type = "item", name = "stellar-station-construction-kit",
   icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
   icon_size = 64, subgroup = "stellar-energy",
