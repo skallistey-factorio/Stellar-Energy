@@ -14,30 +14,32 @@ processor.minable = {mining_time = 1, result = "stellar-starlight-processor"}
 processor.max_health = 5000
 processor.corpse = "big-remnants"
 
--- Use an even 24x24 collision footprint so it can be placed edge-to-edge
--- against the collector's 32x24 footprint on the tile grid.
-processor.collision_box = {{-12, -12}, {12, 12}}
+-- The previous 24x24 footprint left a one-tile placement gap.
+-- Reduce the actual footprint to 22x22 so it can be placed directly
+-- against the collector on the tile grid.
+processor.collision_box = {{-11, -11}, {11, 11}}
 processor.selection_box = {{-12, -12}, {12, 12}}
-processor.tile_width = 24
-processor.tile_height = 24
+processor.tile_width = 22
+processor.tile_height = 22
 processor.tile_buildability_rules = {
   {
-    area = {{-12, -12}, {12, 12}},
+    area = {{-11, -11}, {11, 11}},
     required_tiles = {layers = {ground_tile = true}}
   }
 }
 
--- Pipeline connections require a cardinal direction and position.
--- Do not set flow_direction: storage tanks do not support it.
+-- Storage tanks are pipeline entities and do not support per-connection
+-- flow_direction. The fluidbox itself is output-only; all four ports are
+-- ordinary pipe outlets and the tank cannot be used as a fluid input.
 processor.fluid_box = table.deepcopy(source.fluid_box)
 processor.fluid_box.volume = 10000
 processor.fluid_box.filter = "stellar-concentrated-starlight"
 processor.fluid_box.production_type = "output"
 processor.fluid_box.pipe_connections = {
-  {direction = defines.direction.north, position = {0, -12}},
-  {direction = defines.direction.east, position = {12, 0}},
-  {direction = defines.direction.south, position = {0, 12}},
-  {direction = defines.direction.west, position = {-12, 0}}
+  {direction = defines.direction.north, position = {0, -11}},
+  {direction = defines.direction.east, position = {11, 0}},
+  {direction = defines.direction.south, position = {0, 11}},
+  {direction = defines.direction.west, position = {-11, 0}}
 }
 
 processor.window_bounding_box = {{-1, -1}, {1, 1}}
