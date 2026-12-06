@@ -4,6 +4,7 @@ local generator_device = require("scripts.gui.devices.generator")
 local Constants = require("scripts.gui.core.constants")
 local station_hub_gui = require("scripts.gui.station_hub_gui")
 local docking_gui = require("scripts.stellar.docking")
+local starlight_transmission_gui = require("scripts.gui.starlight_transmission_gui")
 
 local gui = {}
 
@@ -86,6 +87,7 @@ function gui.register()
 
   script.on_event(defines.events.on_gui_opened, function(event)
     if station_hub_gui.handle_opened(event) then return end
+    if starlight_transmission_gui.handle_opened(event) then return end
 
     local player = game.get_player(event.player_index)
     if not (player and player.valid) then return end
@@ -113,6 +115,7 @@ function gui.register()
   script.on_event(defines.events.on_gui_closed, function(event)
     if docking_gui.on_gui_closed(event) then return end
     if station_hub_gui.on_gui_closed(event) then return end
+    if starlight_transmission_gui.on_gui_closed(event) then return end
 
     local player = game.get_player(event.player_index)
     if not (player and player.valid) then return end
@@ -128,6 +131,7 @@ function gui.register()
   script.on_event(defines.events.on_gui_click, function(event)
     if docking_gui.on_gui_click(event) then return end
     if station_hub_gui.on_gui_click(event) then return end
+    if starlight_transmission_gui.on_gui_click(event) then return end
 
     local element = event.element
     if not (element and element.valid) then return end
