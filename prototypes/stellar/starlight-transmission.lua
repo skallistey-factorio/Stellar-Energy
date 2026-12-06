@@ -90,3 +90,65 @@ if technology then
     end
   end
 end
+
+
+-- Planet-local orbital-to-surface pair. Separate prototypes keep this
+-- automatic one-planet link independent from the Stellar Station network.
+local function make_planet_device(name, item_name, production_type)
+  local entity = table.deepcopy(source)
+  entity.name = name
+  entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
+  entity.icon_size = 64
+  entity.flags = {"placeable-player", "player-creation"}
+  entity.minable = {mining_time = 1, result = item_name}
+  entity.max_health = 5000
+  entity.corpse = "big-remnants"
+  entity.collision_box = {{-15.9, -15.9}, {15.9, 15.9}}
+  entity.selection_box = {{-16, -16}, {16, 16}}
+  entity.tile_width = 32
+  entity.tile_height = 32
+  entity.tile_buildability_rules = {
+    {area = {{-16, -16}, {16, 16}}, required_tiles = {layers = {ground_tile = true}}}
+  }
+  entity.fluid_box = table.deepcopy(source.fluid_box)
+  entity.fluid_box.volume = 10000
+  entity.fluid_box.filter = "stellar-concentrated-starlight"
+  entity.fluid_box.production_type = production_type
+  entity.fluid_box.pipe_connections = {
+    {direction = defines.direction.north, position = {0.5, -15.5}},
+    {direction = defines.direction.east, position = {15.5, 0.5}},
+    {direction = defines.direction.south, position = {0.5, 15.5}},
+    {direction = defines.direction.west, position = {-15.5, 0.5}}
+  }
+  entity.window_bounding_box = {{-1, -1}, {1, 1}}
+  entity.flow_length_in_ticks = 360
+  entity.two_direction_only = false
+  entity.show_fluid_icon = true
+  local picture = {
+    filename = "__stellar-energy__/graphics/Stellar Energy/Concentrated Starlight Transmitter.png",
+    width = 1024, height = 1024, frame_count = 1, line_length = 1, priority = "high"
+  }
+  entity.pictures = table.deepcopy(source.pictures)
+  entity.pictures.picture = {
+    north = table.deepcopy(picture), east = table.deepcopy(picture),
+    south = table.deepcopy(picture), west = table.deepcopy(picture)
+  }
+  return entity
+end
+
+data:extend({
+  make_planet_device("stellar-orbit-starlight-transmitter", "stellar-orbit-starlight-transmitter", "input"),
+  make_planet_device("stellar-planet-starlight-receiver", "stellar-planet-starlight-receiver", "output")
+})
+
+if technology then
+  for _, recipe_name in ipairs({"stellar-orbit-starlight-transmitter", "stellar-planet-starlight-receiver"}) do
+    local found = false
+    for _, effect in pairs(technology.effects or {}) do
+      if effect.type == "unlock-recipe" and effect.recipe == recipe_name then found = true break end
+    end
+    if not found then
+      technology.effects[#technology.effects + 1] = {type = "unlock-recipe", recipe = recipe_name}
+    end
+  end
+end
