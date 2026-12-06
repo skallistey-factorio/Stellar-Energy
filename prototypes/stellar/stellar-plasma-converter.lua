@@ -31,7 +31,7 @@ input_box.production_type = "input"
 input_box.filter = "stellar-concentrated-starlight"
 input_box.volume = 1000
 input_box.pipe_connections = {
-  {flow_direction = "input", direction = defines.direction.north, position = {0, -1.5}}
+  {flow_direction = "input", direction = defines.direction.north, position = {0, -1}}
 }
 
 local output_box = table.deepcopy(output_source)
@@ -39,7 +39,7 @@ output_box.production_type = "output"
 output_box.filter = "stellar-plasma"
 output_box.volume = 1000
 output_box.pipe_connections = {
-  {flow_direction = "output", direction = defines.direction.south, position = {0, 1.5}}
+  {flow_direction = "output", direction = defines.direction.south, position = {0, 1}}
 }
 
 converter.fluid_boxes = {input_box, output_box}
