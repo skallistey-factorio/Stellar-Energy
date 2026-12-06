@@ -59,5 +59,18 @@ data:extend({
 
     -- Asteroid-free test corridor. Asteroid balance can be designed later.
     asteroid_spawn_definitions = {}
+  },
+  {
+    type = "space-connection",
+    name = "vulcanus-stellar-orbit",
+    subgroup = "planet-connections",
+    order = "z[stellar-orbit]-a",
+
+    from = "vulcanus",
+    to = "stellar-orbit",
+    length = 10000,
+
+    -- Direct reference route used for starlight transmission loss calculations.
+    asteroid_spawn_definitions = {}
   }
 })
