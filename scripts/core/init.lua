@@ -47,6 +47,9 @@ local function initialize_storage()
   storage.stellar_energy_station = storage.stellar_energy_station or {}
   storage.stellar_energy_station_created = storage.stellar_energy_station_created or {}
   storage.stellar_energy_docking = storage.stellar_energy_docking or {}
+  storage.stellar_energy_starlight_transmission =
+      storage.stellar_energy_starlight_transmission or {links = {}, tooltip_ids = {}}
+  storage.stellar_energy_transmitter_gui = storage.stellar_energy_transmitter_gui or {}
   hard_mode.rebuild()
   docking.refresh_all()
 end
