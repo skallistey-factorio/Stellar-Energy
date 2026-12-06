@@ -152,7 +152,7 @@ function M.assign(transmitter, receiver_id)
   local receiver_platform = get_platform_for_entity(receiver)
   if not (receiver and receiver.valid and receiver.name == RECEIVER
       and receiver_platform and receiver_platform.space_location
-      and receiver_platform.space_location.name ~= STATION_LOCATION) then
+      and receiver_platform.space_location.type == "planet") then
     return false, {"stellar-energy.receiver-not-found"}
   end
 
