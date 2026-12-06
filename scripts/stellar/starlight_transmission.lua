@@ -111,7 +111,7 @@ local function receiver_platforms(force)
       and storage.stellar_energy_station_created[force.index]
   for _, platform in pairs(force.platforms) do
     if platform.valid and platform.index ~= station_index
-        and platform.space_location and platform.space_location.name ~= STATION_LOCATION
+        and platform.space_location and platform.space_location.type == "planet"
         and platform.surface and platform.surface.valid then
       result[#result + 1] = platform
     end
@@ -252,7 +252,7 @@ local function refresh_and_transfer()
           and is_station_platform(get_platform_for_entity(transmitter), force)) then
         unlink(transmitter_id, force)
       else
-        transfer_pair(transmitter, receiver, 1, distances)
+        transfer_pair(transmitter, receiver, 59 / 60, distances)
       end
     end
 
