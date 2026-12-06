@@ -523,6 +523,7 @@ local balance = {
         { type = "item", name = "low-density-structure", amount = 100 },
         { type = "item", name = "superconductor", amount = 80 },
       },
+      results = 1,
     },
     starlight_receiver = {
       energy_required = 100,
@@ -532,6 +533,7 @@ local balance = {
         { type = "item", name = "low-density-structure", amount = 80 },
         { type = "item", name = "superconductor", amount = 60 },
       },
+      results = 1,
     },
   },
 
