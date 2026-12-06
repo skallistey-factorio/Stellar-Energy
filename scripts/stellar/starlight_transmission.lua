@@ -272,9 +272,11 @@ end
 
 function M.register()
   state()
-  script.on_nth_tick(60, refresh_and_transfer)
-  script.on_init(function() state() end)
-  script.on_configuration_changed(function() state() end)
+  -- Use a dedicated interval so this module does not replace the existing
+  -- 60-tick collector/docking handlers or the 61-tick station scan.
+  script.on_nth_tick(59, function()
+    refresh_and_transfer()
+  end)
 end
 
 return M
