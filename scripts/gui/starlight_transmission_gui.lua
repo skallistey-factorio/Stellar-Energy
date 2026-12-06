@@ -130,19 +130,26 @@ function M.on_gui_click(event)
     end
     return true
   end
-  if state and state.entity and state.entity.valid then
-    local frame = player.gui.screen[FRAME]
-    local dropdown = frame and frame.valid and frame[DROPDOWN]
-    local candidate = dropdown and state.candidates[dropdown.selected_index]
-    if candidate then
-      local ok, reason = transmission.assign(state.entity, candidate.unit_number)
-      if not ok then
-        player.print(reason)
-      else
-        player.print({"stellar-energy.transmitter-gui-assigned", candidate.unit_number})
-        draw(player, state.entity)
-      end
-    end
+  if not (state and state.entity and state.entity.valid) then
+    player.print("Stellar Energy: передатчик больше не найден. Закрой GUI и открой его заново.")
+    return true
+  end
+
+  local frame = player.gui.screen[FRAME]
+  local dropdown = frame and frame.valid and frame[DROPDOWN]
+  local selected_index = dropdown and dropdown.selected_index
+  local candidate = selected_index and state.candidates[selected_index]
+  if not candidate then
+    player.print("Stellar Energy: не удалось определить выбранный приёмник. Закрой GUI передатчика и открой его снова.")
+    return true
+  end
+
+  local ok, reason = transmission.assign(state.entity, candidate.unit_number)
+  if not ok then
+    player.print(reason)
+  else
+    player.print({"stellar-energy.transmitter-gui-assigned", candidate.unit_number})
+    draw(player, state.entity)
   end
   return true
 end
