@@ -65,3 +65,28 @@ data:extend({
   make_device("stellar-concentrated-starlight-receiver",
     "stellar-concentrated-starlight-receiver", "input-output")
 })
+
+-- Both devices become craftable with Space Platform technology.
+local technology = data.raw.technology["space-platform"]
+if technology then
+  technology.effects = technology.effects or {}
+  local unlocks = {
+    "stellar-concentrated-starlight-transmitter",
+    "stellar-concentrated-starlight-receiver"
+  }
+  for _, recipe_name in ipairs(unlocks) do
+    local already_unlocked = false
+    for _, effect in pairs(technology.effects) do
+      if effect.type == "unlock-recipe" and effect.recipe == recipe_name then
+        already_unlocked = true
+        break
+      end
+    end
+    if not already_unlocked then
+      technology.effects[#technology.effects + 1] = {
+        type = "unlock-recipe",
+        recipe = recipe_name
+      }
+    end
+  end
+end
