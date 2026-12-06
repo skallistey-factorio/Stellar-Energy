@@ -16,9 +16,20 @@ local function state()
   return s
 end
 
-local function get_platform_for_entity(entity)
+local function get_platform_for_entity(entity, force)
   if not (entity and entity.valid and entity.surface and entity.surface.valid) then return nil end
-  return entity.surface.platform
+  local direct = entity.surface.platform
+  if direct and direct.valid then return direct end
+  -- Some platform surfaces may not expose the back-reference consistently.
+  -- Resolve the platform through the owning force as a safe fallback.
+  if force and force.valid then
+    for _, platform in pairs(force.platforms) do
+      if platform.valid and platform.surface == entity.surface then
+        return platform
+      end
+    end
+  end
+  return nil
 end
 
 local function is_station_platform(platform, force)
@@ -153,11 +164,11 @@ function M.assign(transmitter, receiver_id)
     return false, {"stellar-energy.transmitter-invalid"}
   end
   local force = transmitter.force
-  if not is_station_platform(get_platform_for_entity(transmitter), force) then
+  if not is_station_platform(get_platform_for_entity(transmitter, force), force) then
     return false, {"stellar-energy.transmitter-must-be-on-station"}
   end
   local receiver = find_entity_by_unit_number(receiver_id, force)
-  local receiver_platform = get_platform_for_entity(receiver)
+  local receiver_platform = get_platform_for_entity(receiver, force)
   if not (receiver and receiver.valid and receiver.name == RECEIVER
       and receiver_platform and receiver_platform.space_location
       and receiver_platform.space_location.type == "planet") then
@@ -203,7 +214,7 @@ local function transfer_pair(transmitter, receiver, dt, distances)
   local free_capacity = math.max(0, target_capacity - target_amount)
   if free_capacity <= 0 then return end
 
-  local target_platform = get_platform_for_entity(receiver)
+  local target_platform = get_platform_for_entity(receiver, receiver.force)
   local station_distance = station_route_distance(transmitter.force, distances)
   local target_location = target_platform and target_platform.space_location
   local target_distance = target_location and distances[target_location.name]
