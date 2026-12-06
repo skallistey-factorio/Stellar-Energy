@@ -115,7 +115,7 @@ local function set_beam(collector, enabled)
         target = collector,
         surface = collector.surface,
         render_layer = "object",
-        light_mode = "occluder"
+        light_mode = "glow"
       }
       beams[unit_number] = beam.id
     end
