@@ -23,5 +23,6 @@ data:extend({
   { type = "fuel-category", name = "stellar-fusion-mk3" },
   { type = "fuel-category", name = "stellar-fusion-mk4" },
   { type = "recipe-category", name = "stellar-plasma-reactor" },
-  { type = "recipe-category", name = "stellar-energy-assembly-3" }
+  { type = "recipe-category", name = "stellar-energy-assembly-3" },
+  { type = "recipe-category", name = "stellar-energy-conversion" }
 })
