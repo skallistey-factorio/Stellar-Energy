@@ -104,24 +104,10 @@ local function validate_built_entity(event, entity_name, item_name)
         "Планетарный приёмник можно строить только на поверхности планеты.")
       return
     end
-    local matching_planet = false
-    for _, candidate_force in pairs(game.forces) do
-      if candidate_force.index == force.index then
-        for _, candidate in pairs(force.platforms) do
-          if candidate.valid and candidate.space_location
-              and candidate.space_location.type == "planet"
-              and candidate.space_location.name == entity.surface.name then
-            matching_planet = true
-            local transmitters = candidate.surface.find_entities_filtered{name = TRANSMITTER, force = force}
-            if #transmitters == 0 then matching_planet = false end
-            if #transmitters > 0 then break end
-          end
-        end
-      end
-    end
-    if not matching_planet then
+    local location = prototypes.space_location[entity.surface.name]
+    if not (location and location.type == "planet") then
       reject_placement(entity, item_name, event.player_index,
-        "Для этой планеты нет орбитальной платформы с орбитальным передатчиком.")
+        "Планетарный приёмник можно строить только на поверхности планеты.")
       return
     end
     local existing = entity.surface.find_entities_filtered{name = RECEIVER, force = force}
@@ -172,6 +158,7 @@ end
 
 local function tick()
   for _, force in pairs(game.forces) do
+    local processed_planets = {}
     for _, platform in pairs(force.platforms) do
       if platform.valid and platform.space_location
           and platform.space_location.type == "planet"
@@ -179,9 +166,11 @@ local function tick()
         local transmitters = platform.surface.find_entities_filtered{
           name = TRANSMITTER, force = force
         }
-        if #transmitters > 0 then
+        local planet_name = platform.space_location.name
+        if #transmitters > 0 and not processed_planets[planet_name] then
+          processed_planets[planet_name] = true
           local receiver = find_receiver(force, platform.space_location)
-          if receiver then transfer(transmitters[1], receiver, 60 / 60) end
+          if receiver then transfer(transmitters[1], receiver, 58 / 60) end
         end
       end
     end
@@ -199,7 +188,7 @@ function M.register()
     validate_built_entity(event, TRANSMITTER, ITEM_TX)
     validate_built_entity(event, RECEIVER, ITEM_RX)
   end)
-  script.on_nth_tick(60, tick)
+  script.on_nth_tick(58, tick)
 end
 
 return M
