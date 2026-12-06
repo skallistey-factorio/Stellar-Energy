@@ -23,8 +23,7 @@ data:extend({
     results = {{type = "item", name = "stellar-concentrated-starlight-receiver", amount = 1}},
     allow_productivity = false,
     allow_quality = false
-  }
-  ,
+  },
   {
     type = "recipe",
     name = "stellar-orbit-starlight-transmitter",
@@ -47,5 +46,4 @@ data:extend({
     allow_productivity = false,
     allow_quality = false
   }
-
 })
