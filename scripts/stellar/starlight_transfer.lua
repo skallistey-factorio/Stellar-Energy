@@ -101,6 +101,10 @@ local function transfer(pair, amount)
 end
 
 local function set_beam(collector, enabled)
+  -- Defensive initialization: older saves or a partial migration may not
+  -- contain the rendering-object registry yet.
+  storage.stellar_energy_collector_beams =
+    storage.stellar_energy_collector_beams or {}
   local beams = storage.stellar_energy_collector_beams
   local unit_number = collector.unit_number
   local beam_id = beams[unit_number]
@@ -149,6 +153,8 @@ function M.register()
 
     -- Remove beams from collectors that lost their pair, left Stellar Station,
     -- or whose processor became full/incompatible.
+    storage.stellar_energy_collector_beams =
+      storage.stellar_energy_collector_beams or {}
     for unit_number, beam_id in pairs(storage.stellar_energy_collector_beams) do
       if not active_collectors[unit_number] then
         local beam = rendering.get_object_by_id(beam_id)
