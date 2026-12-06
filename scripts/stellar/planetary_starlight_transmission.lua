@@ -72,12 +72,21 @@ local function validate_built_entity(event, entity_name, item_name)
         "Орбитальный передатчик можно строить только на платформе вокруг планеты.")
       return
     end
-    local existing = platform.surface.find_entities_filtered{name = TRANSMITTER, force = force}
-    for _, other in pairs(existing) do
-      if other.valid and other.unit_number ~= entity.unit_number then
-        reject_placement(entity, item_name, event.player_index,
-          "На орбите этой планеты уже есть орбитальный передатчик.")
-        return
+    -- Enforce one active orbital transmitter per planet, even if the force
+    -- has more than one platform orbiting the same world.
+    for _, candidate in pairs(force.platforms) do
+      if candidate.valid and candidate.space_location
+          and candidate.space_location.type == "planet"
+          and candidate.space_location.name == platform.space_location.name
+          and candidate.surface and candidate.surface.valid then
+        local existing = candidate.surface.find_entities_filtered{name = TRANSMITTER, force = force}
+        for _, other in pairs(existing) do
+          if other.valid and other.unit_number ~= entity.unit_number then
+            reject_placement(entity, item_name, event.player_index,
+              "Для этой планеты уже установлен орбитальный передатчик.")
+            return
+          end
+        end
       end
     end
     local surface = planet_surface(platform.space_location)
@@ -104,6 +113,7 @@ local function validate_built_entity(event, entity_name, item_name)
               and candidate.space_location.name == entity.surface.name then
             matching_planet = true
             local transmitters = candidate.surface.find_entities_filtered{name = TRANSMITTER, force = force}
+            if #transmitters == 0 then matching_planet = false end
             if #transmitters > 0 then break end
           end
         end
