@@ -7,10 +7,14 @@ local APPLY = "se_starlight_transmitter_apply"
 local CLOSE = "se_starlight_transmitter_close"
 local RECEIVER_FRAME = "se_starlight_receiver_info_frame"
 local RECEIVER_CLOSE = "se_starlight_receiver_info_close"
+local RECEIVER_TRANSMITTER_LABEL = "se_starlight_receiver_transmitter_id"
 
 local function destroy_receiver_info(player)
   local frame = player.gui.screen[RECEIVER_FRAME]
   if frame and frame.valid then frame.destroy() end
+  if storage.stellar_energy_receiver_gui then
+    storage.stellar_energy_receiver_gui[player.index] = nil
+  end
 end
 
 local function draw_receiver_info(player, receiver)
@@ -29,10 +33,13 @@ local function draw_receiver_info(player, receiver)
   local transmitter_id = transmission.get_linked_transmitter_id(receiver.unit_number)
   frame.add{
     type = "label",
+    name = RECEIVER_TRANSMITTER_LABEL,
     caption = {"stellar-energy.receiver-linked-transmitter",
       transmitter_id and tostring(transmitter_id)
         or {"stellar-energy.receiver-not-connected"}}
   }
+  storage.stellar_energy_receiver_gui = storage.stellar_energy_receiver_gui or {}
+  storage.stellar_energy_receiver_gui[player.index] = receiver
   frame.add{
     type = "button",
     name = RECEIVER_CLOSE,
@@ -163,6 +170,29 @@ function M.on_gui_selection_state_changed(event)
     state.selected_index = element.selected_index
   end
   return true
+end
+
+function M.refresh_receiver_info()
+  for player_index, receiver in pairs(storage.stellar_energy_receiver_gui or {}) do
+    local player = game.get_player(player_index)
+    local frame = player and player.valid and player.gui.screen[RECEIVER_FRAME]
+    if not (player and player.valid and receiver and receiver.valid and frame and frame.valid) then
+      if not (frame and frame.valid) or not (receiver and receiver.valid) then
+        if player and player.valid then destroy_receiver_info(player) end
+        if storage.stellar_energy_receiver_gui then
+          storage.stellar_energy_receiver_gui[player_index] = nil
+        end
+      end
+    else
+      local label = frame[RECEIVER_TRANSMITTER_LABEL]
+      if label and label.valid then
+        local transmitter_id = transmission.get_linked_transmitter_id(receiver.unit_number)
+        label.caption = {"stellar-energy.receiver-linked-transmitter",
+          transmitter_id and tostring(transmitter_id)
+            or {"stellar-energy.receiver-not-connected"}}
+      end
+    end
+  end
 end
 
 function M.on_gui_closed(event)
