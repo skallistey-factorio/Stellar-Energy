@@ -515,6 +515,24 @@ local balance = {
       },
       results = 1,
     },
+    starlight_transmitter = {
+      energy_required = 120,
+      ingredients = {
+        { type = "item", name = "steel-plate", amount = 200 },
+        { type = "item", name = "processing-unit", amount = 120 },
+        { type = "item", name = "low-density-structure", amount = 100 },
+        { type = "item", name = "superconductor", amount = 80 },
+      },
+    },
+    starlight_receiver = {
+      energy_required = 100,
+      ingredients = {
+        { type = "item", name = "steel-plate", amount = 150 },
+        { type = "item", name = "processing-unit", amount = 100 },
+        { type = "item", name = "low-density-structure", amount = 80 },
+        { type = "item", name = "superconductor", amount = 60 },
+      },
+    },
   },
 
 
@@ -534,6 +552,14 @@ local balance = {
   -- Internal starlight units delivered each second while a collector and
   -- processor are physically touching. No energy is banked in transit.
   starlight_transfer = { units_per_second = 10 },
+
+  -- Interworld concentrated-starlight transmission. Loss is calculated
+  -- from the route distance between Stellar Station and the receiver.
+  starlight_transmission = {
+    units_per_second = 100,
+    loss_per_100_km = 1,
+    max_loss_percent = 99,
+  },
 
   technologies = {
     mk1 = {
