@@ -61,9 +61,9 @@ end
 
 data:extend({
   make_device("stellar-concentrated-starlight-transmitter",
-    "stellar-concentrated-starlight-transmitter", "input-output"),
+    "stellar-concentrated-starlight-transmitter", "input"),
   make_device("stellar-concentrated-starlight-receiver",
-    "stellar-concentrated-starlight-receiver", "input-output")
+    "stellar-concentrated-starlight-receiver", "output")
 })
 
 -- Both devices become craftable with Space Platform technology.
