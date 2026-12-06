@@ -57,6 +57,18 @@ items[#items + 1] = {
   place_result = "stellar-starlight-processor", stack_size = 10
 }
 items[#items + 1] = {
+  type = "item", name = "stellar-concentrated-starlight-transmitter",
+  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  subgroup = "stellar-energy", order = "g[starlight-transmitter]",
+  place_result = "stellar-concentrated-starlight-transmitter", stack_size = 5
+}
+items[#items + 1] = {
+  type = "item", name = "stellar-concentrated-starlight-receiver",
+  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  subgroup = "stellar-energy", order = "h[starlight-receiver]",
+  place_result = "stellar-concentrated-starlight-receiver", stack_size = 5
+}
+items[#items + 1] = {
   type = "item", name = "stellar-station-construction-kit",
   icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
   icon_size = 64, subgroup = "stellar-energy",
