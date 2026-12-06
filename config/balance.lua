@@ -535,6 +535,30 @@ local balance = {
       },
       results = 1,
     },
+    stellar_plasma_converter = {
+      energy_required = 90,
+      ingredients = {
+        { type = "item", name = "steel-plate", amount = 300 },
+        { type = "item", name = "processing-unit", amount = 200 },
+        { type = "item", name = "tungsten-plate", amount = 200 },
+        { type = "item", name = "holmium-plate", amount = 200 },
+        { type = "item", name = "carbon-fiber", amount = 200 },
+        { type = "item", name = "lithium", amount = 200 },
+        { type = "item", name = "superconductor", amount = 100 },
+      },
+      results = 1,
+    },
+    stellar_plasma = {
+      energy_required = 60,
+      ingredients = {
+        { type = "fluid", name = "stellar-concentrated-starlight", amount = 10 },
+        { type = "item", name = "tungsten-plate", amount = 500 },
+        { type = "item", name = "holmium-plate", amount = 500 },
+        { type = "item", name = "carbon-fiber", amount = 500 },
+        { type = "item", name = "lithium", amount = 500 },
+      },
+      results = 1,
+    },
   },
 
 
