@@ -138,6 +138,17 @@ local function receiver_platforms(force)
   return result
 end
 
+function M.get_linked_transmitter_id(receiver_id)
+  for transmitter_id, linked_receiver_id in pairs(state().links) do
+    if linked_receiver_id == receiver_id then return transmitter_id end
+  end
+  return nil
+end
+
+function M.get_linked_receiver_id(transmitter_id)
+  return state().links[transmitter_id]
+end
+
 function M.get_receivers(force)
   local result = {}
   if not (force and force.valid) then return result end
