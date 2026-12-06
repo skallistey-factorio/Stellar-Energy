@@ -128,6 +128,10 @@ function gui.register()
     end
   end)
 
+  script.on_event(defines.events.on_gui_selection_state_changed, function(event)
+    if starlight_transmission_gui.on_gui_selection_state_changed(event) then return end
+  end)
+
   script.on_event(defines.events.on_gui_click, function(event)
     if docking_gui.on_gui_click(event) then return end
     if station_hub_gui.on_gui_click(event) then return end
