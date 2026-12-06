@@ -557,6 +557,11 @@ local balance = {
 
   -- Interworld concentrated-starlight transmission. Loss is calculated
   -- from the route distance between Stellar Station and the receiver.
+  planetary_starlight_transmission = {
+    units_per_second = 500,
+    efficiency = 0.60,
+  },
+
   starlight_transmission = {
     units_per_second = 100,
     loss_per_100_km = 1,
