@@ -211,13 +211,17 @@ local function transfer_pair(transmitter, receiver, dt, distances)
   local source_amount = math.min(source_fluid.amount, rate_limit, free_capacity / efficiency)
   if source_amount <= 0 then return end
 
-  local removed = transmitter.remove_fluid({name = FLUID, amount = source_amount})
+  -- Factorio 2.1 remove_fluid takes a storage index and amount, and
+  -- returns the actual Fluid record that was removed.
+  local removed_fluid = transmitter.remove_fluid(1, source_amount)
+  if not removed_fluid then return end
+  local removed = removed_fluid.amount
   if not removed or removed <= 0 then return end
   local delivered = removed * efficiency
   local accepted = receiver.add_fluid(1, {
     name = FLUID,
     amount = delivered,
-    temperature = source_fluid.temperature
+    temperature = removed_fluid.temperature
   }) or 0
 
   if accepted + 0.000001 < delivered then
@@ -225,7 +229,7 @@ local function transfer_pair(transmitter, receiver, dt, distances)
     transmitter.add_fluid(1, {
       name = FLUID,
       amount = restore,
-      temperature = source_fluid.temperature
+      temperature = removed_fluid.temperature
     })
   end
 end
