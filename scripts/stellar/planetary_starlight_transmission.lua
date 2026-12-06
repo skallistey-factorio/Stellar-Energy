@@ -1,0 +1,195 @@
+-- Planet-local concentrated starlight transmission.
+-- One transmitter on a planet's orbital platform automatically feeds
+-- the single receiver on that planet's surface. No cross-planet links exist.
+local balance = require("config.balance")
+local M = {}
+
+local TRANSMITTER = "stellar-orbit-starlight-transmitter"
+local RECEIVER = "stellar-planet-starlight-receiver"
+local FLUID = "stellar-concentrated-starlight"
+local ITEM_TX = TRANSMITTER
+local ITEM_RX = RECEIVER
+local function rule()
+  return balance.planetary_starlight_transmission
+end
+
+local function platform_for_surface(force, surface)
+  if not (force and force.valid and surface and surface.valid) then return nil end
+  for _, platform in pairs(force.platforms) do
+    if platform.valid and platform.surface and platform.surface.valid
+        and platform.surface.index == surface.index then
+      return platform
+    end
+  end
+  return nil
+end
+
+local function planet_surface(location)
+  if not (location and location.valid and location.type == "planet") then return nil end
+  local surface = game.surfaces[location.name]
+  if surface and surface.valid then return surface end
+  return nil
+end
+
+local function find_receiver(force, location)
+  local surface = planet_surface(location)
+  if not surface then return nil end
+  local found = surface.find_entities_filtered{name = RECEIVER, force = force}
+  for _, entity in pairs(found) do
+    if entity.valid then return entity end
+  end
+  return nil
+end
+
+local function reject_placement(entity, item_name, player_index, reason)
+  if not (entity and entity.valid) then return end
+  local surface, position, force = entity.surface, entity.position, entity.force
+  entity.destroy()
+  if surface and surface.valid then
+    surface.spill_item_stack{
+      position = position,
+      stack = {name = item_name, count = 1},
+      enable_looted = true,
+      force = force
+    }
+  end
+  if player_index then
+    local player = game.get_player(player_index)
+    if player and player.valid then player.print({"", "[Stellar Energy] ", reason}) end
+  end
+end
+
+local function validate_built_entity(event, entity_name, item_name)
+  local entity = event.created_entity or event.entity
+  if not (entity and entity.valid and entity.name == entity_name) then return end
+  local force = entity.force
+  local platform = platform_for_surface(force, entity.surface)
+
+  if entity_name == TRANSMITTER then
+    if not (platform and platform.space_location
+        and platform.space_location.type == "planet") then
+      reject_placement(entity, item_name, event.player_index,
+        "Орбитальный передатчик можно строить только на платформе вокруг планеты.")
+      return
+    end
+    local existing = platform.surface.find_entities_filtered{name = TRANSMITTER, force = force}
+    for _, other in pairs(existing) do
+      if other.valid and other.unit_number ~= entity.unit_number then
+        reject_placement(entity, item_name, event.player_index,
+          "На орбите этой планеты уже есть орбитальный передатчик.")
+        return
+      end
+    end
+    local surface = planet_surface(platform.space_location)
+    if surface then
+      local receivers = surface.find_entities_filtered{name = RECEIVER, force = force}
+      if #receivers > 1 then
+        reject_placement(entity, item_name, event.player_index,
+          "На поверхности этой планеты уже установлено больше одного приёмника.")
+        return
+      end
+    end
+  else
+    if platform then
+      reject_placement(entity, item_name, event.player_index,
+        "Планетарный приёмник можно строить только на поверхности планеты.")
+      return
+    end
+    local matching_planet = false
+    for _, candidate_force in pairs(game.forces) do
+      if candidate_force.index == force.index then
+        for _, candidate in pairs(force.platforms) do
+          if candidate.valid and candidate.space_location
+              and candidate.space_location.type == "planet"
+              and candidate.space_location.name == entity.surface.name then
+            matching_planet = true
+            local transmitters = candidate.surface.find_entities_filtered{name = TRANSMITTER, force = force}
+            if #transmitters > 0 then break end
+          end
+        end
+      end
+    end
+    if not matching_planet then
+      reject_placement(entity, item_name, event.player_index,
+        "Для этой планеты нет орбитальной платформы с орбитальным передатчиком.")
+      return
+    end
+    local existing = entity.surface.find_entities_filtered{name = RECEIVER, force = force}
+    for _, other in pairs(existing) do
+      if other.valid and other.unit_number ~= entity.unit_number then
+        reject_placement(entity, item_name, event.player_index,
+          "На поверхности этой планеты уже установлен планетарный приёмник.")
+        return
+      end
+    end
+  end
+end
+
+local function transfer(transmitter, receiver, dt)
+  local input = transmitter.get_fluid(1)
+  if not (input and input.name == FLUID and input.amount > 0) then return end
+  local output = receiver.get_fluid(1)
+  if output and output.name ~= FLUID then return end
+  local capacity = receiver.get_fluid_capacity(1) or 0
+  local amount = output and output.amount or 0
+  local free = math.max(0, capacity - amount)
+  local settings = rule()
+  local efficiency = settings.efficiency
+  if free <= 0 or efficiency <= 0 then return end
+
+  -- The 500 units/s limit applies to fluid removed from the orbital transmitter.
+  local source_amount = math.min(input.amount,
+      settings.units_per_second * dt, free / efficiency)
+  if source_amount <= 0 then return end
+  local removed_fluid = transmitter.remove_fluid(1, source_amount)
+  if not (removed_fluid and removed_fluid.amount and removed_fluid.amount > 0) then return end
+  local delivered = removed_fluid.amount * efficiency
+  local accepted = receiver.add_fluid(1, {
+    name = FLUID,
+    amount = delivered,
+    temperature = removed_fluid.temperature
+  }) or 0
+
+  if accepted + 0.000001 < delivered then
+    local restore = removed_fluid.amount * ((delivered - accepted) / delivered)
+    transmitter.add_fluid(1, {
+      name = FLUID,
+      amount = restore,
+      temperature = removed_fluid.temperature
+    })
+  end
+end
+
+local function tick()
+  for _, force in pairs(game.forces) do
+    for _, platform in pairs(force.platforms) do
+      if platform.valid and platform.space_location
+          and platform.space_location.type == "planet"
+          and platform.surface and platform.surface.valid then
+        local transmitters = platform.surface.find_entities_filtered{
+          name = TRANSMITTER, force = force
+        }
+        if #transmitters > 0 then
+          local receiver = find_receiver(force, platform.space_location)
+          if receiver then transfer(transmitters[1], receiver, 60 / 60) end
+        end
+      end
+    end
+  end
+end
+
+function M.register()
+  local events = {
+    defines.events.on_built_entity,
+    defines.events.on_robot_built_entity,
+    defines.events.script_raised_built,
+    defines.events.script_raised_revive
+  }
+  script.on_event(events, function(event)
+    validate_built_entity(event, TRANSMITTER, ITEM_TX)
+    validate_built_entity(event, RECEIVER, ITEM_RX)
+  end)
+  script.on_nth_tick(60, tick)
+end
+
+return M
