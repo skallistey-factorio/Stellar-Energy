@@ -30,7 +30,7 @@ if not stellar_orbit_unlocked then
 end
 
 -- Unlock both stages of the separate-station workflow.
-for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector", "stellar-starlight-processor"}) do
+for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector", "stellar-starlight-processor", "stellar-plasma-converter", "stellar-plasma"}) do
   local unlocked = false
   for _, effect in ipairs(platform_technology.effects) do
     if effect.type == "unlock-recipe" and effect.recipe == recipe_name then unlocked = true; break end
