@@ -177,17 +177,27 @@ local function tick()
   end
 end
 
-function M.register()
-  local events = {
-    defines.events.on_built_entity,
-    defines.events.on_robot_built_entity,
-    defines.events.script_raised_built,
-    defines.events.script_raised_revive
-  }
-  script.on_event(events, function(event)
-    validate_built_entity(event, TRANSMITTER, ITEM_TX)
-    validate_built_entity(event, RECEIVER, ITEM_RX)
+local function validate_any_built_entity(event)
+  validate_built_entity(event, TRANSMITTER, ITEM_TX)
+  validate_built_entity(event, RECEIVER, ITEM_RX)
+end
+
+local function chain_event(event_id, callback)
+  local previous = script.get_event_handler(event_id)
+  script.on_event(event_id, function(event)
+    if previous then previous(event) end
+    callback(event)
   end)
+end
+
+function M.register()
+  -- Chain with the collector, docking, reactor and balance handlers instead
+  -- of replacing their registrations.
+  chain_event(defines.events.on_space_platform_built_entity, validate_any_built_entity)
+  chain_event(defines.events.on_built_entity, validate_any_built_entity)
+  chain_event(defines.events.on_robot_built_entity, validate_any_built_entity)
+  chain_event(defines.events.script_raised_built, validate_any_built_entity)
+  chain_event(defines.events.script_raised_revive, validate_any_built_entity)
   script.on_nth_tick(58, tick)
 end
 
