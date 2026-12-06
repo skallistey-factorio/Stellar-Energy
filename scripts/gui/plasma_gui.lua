@@ -154,6 +154,8 @@ function gui.register()
   script.on_event(defines.events.on_tick, function(event)
     if event.tick % Constants.UPDATE_INTERVAL ~= 0 then return end
 
+    starlight_transmission_gui.refresh_receiver_info()
+
     for player_index in pairs(storage.stellar_energy_gui or {}) do
       refresh_player_index(player_index)
     end
