@@ -16,20 +16,35 @@ local function state()
   return s
 end
 
-local function get_platform_for_entity(entity, force)
-  if not (entity and entity.valid and entity.surface and entity.surface.valid) then return nil end
-  local direct = entity.surface.platform
-  if direct and direct.valid then return direct end
-  -- Some platform surfaces may not expose the back-reference consistently.
-  -- Resolve the platform through the owning force as a safe fallback.
-  if force and force.valid then
-    for _, platform in pairs(force.platforms) do
-      if platform.valid and platform.surface == entity.surface then
-        return platform
+local function find_platform_by_index(force, platform_index)
+  if not (force and force.valid and platform_index) then return nil end
+  for _, platform in pairs(force.platforms) do
+    if platform.valid and platform.index == platform_index then return platform end
+  end
+  return nil
+end
+
+local function find_entity_with_platform(unit_number, force, entity_name)
+  if not (unit_number and force and force.valid) then return nil, nil end
+  for _, platform in pairs(force.platforms) do
+    if platform.valid and platform.surface and platform.surface.valid then
+      local found = platform.surface.find_entities_filtered{
+        name = entity_name and {entity_name} or {TRANSMITTER, RECEIVER}
+      }
+      for _, entity in pairs(found) do
+        if entity.valid and entity.unit_number == unit_number then
+          return entity, platform
+        end
       end
     end
   end
-  return nil
+  return nil, nil
+end
+
+local function get_platform_for_entity(entity, force)
+  if not (entity and entity.valid) then return nil end
+  local _, platform = find_entity_with_platform(entity.unit_number, force, entity.name)
+  return platform
 end
 
 local function is_station_platform(platform, force)
@@ -41,16 +56,8 @@ local function is_station_platform(platform, force)
 end
 
 local function find_entity_by_unit_number(unit_number, force)
-  if not unit_number or not force then return nil end
-  for _, platform in pairs(force.platforms) do
-    if platform.valid and platform.surface and platform.surface.valid then
-      local found = platform.surface.find_entities_filtered{name = {TRANSMITTER, RECEIVER}}
-      for _, entity in pairs(found) do
-        if entity.valid and entity.unit_number == unit_number then return entity end
-      end
-    end
-  end
-  return nil
+  local entity = find_entity_with_platform(unit_number, force)
+  return entity
 end
 
 local function find_entity_by_unit_number_any(unit_number)
@@ -102,8 +109,8 @@ end
 local function station_route_distance(force, distances)
   local index = storage.stellar_energy_station_created
       and storage.stellar_energy_station_created[force.index]
-  local platform = index and force.platforms[index]
-  if not (platform and platform.valid and platform.space_location
+  local platform = find_platform_by_index(force, index)
+  if not (platform and platform.space_location
       and platform.space_location.name == STATION_LOCATION) then return nil end
   return distances[STATION_LOCATION]
 end
@@ -175,13 +182,14 @@ function M.assign(transmitter, receiver_id)
     return false, {"stellar-energy.transmitter-invalid"}
   end
   local force = transmitter.force
-  if not is_station_platform(get_platform_for_entity(transmitter, force), force) then
+  local transmitter_found, transmitter_platform =
+      find_entity_with_platform(transmitter.unit_number, force, TRANSMITTER)
+  if not (transmitter_found and is_station_platform(transmitter_platform, force)) then
     return false, {"stellar-energy.transmitter-must-be-on-station"}
   end
-  local receiver = find_entity_by_unit_number(receiver_id, force)
-  local receiver_platform = get_platform_for_entity(receiver, force)
-  if not (receiver and receiver.valid and receiver.name == RECEIVER
-      and receiver_platform and receiver_platform.space_location
+  local receiver, receiver_platform =
+      find_entity_with_platform(receiver_id, force, RECEIVER)
+  if not (receiver and receiver_platform and receiver_platform.space_location
       and receiver_platform.space_location.type == "planet") then
     return false, {"stellar-energy.receiver-not-found"}
   end
@@ -276,8 +284,8 @@ local function refresh_and_transfer()
   for _, force in pairs(game.forces) do
     local station_index = storage.stellar_energy_station_created
         and storage.stellar_energy_station_created[force.index]
-    local station = station_index and force.platforms[station_index]
-    if station and station.valid and station.surface and station.surface.valid then
+    local station = find_platform_by_index(force, station_index)
+    if station and station.surface and station.surface.valid then
       for _, transmitter in pairs(station.surface.find_entities_filtered{name = TRANSMITTER}) do
         if transmitter.valid then
           station_transmitters[transmitter.unit_number] = transmitter
