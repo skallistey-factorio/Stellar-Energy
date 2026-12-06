@@ -126,4 +126,21 @@ prototypes[#prototypes + 1] = {
   auto_barrel = false
 }
 
+prototypes[#prototypes + 1] = {
+  type = "fluid",
+  name = "stellar-plasma",
+  icon = "__base__/graphics/icons/fluid/steam.png",
+  icon_size = 64,
+  subgroup = "fluid",
+  order = "z[stellar-energy]-e[stellar-plasma]",
+  default_temperature = 15,
+  max_temperature = 1000,
+  heat_capacity = "10kJ",
+  base_color = {0.92, 0.72, 0.22},
+  flow_color = {1.0, 0.9, 0.48},
+  visualization_color = {1.0, 0.82, 0.3},
+  draw_as_glow = true,
+  auto_barrel = false
+}
+
 data:extend(prototypes)
