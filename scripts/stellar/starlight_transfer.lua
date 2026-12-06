@@ -1,11 +1,14 @@
 -- Direct, bufferless internal starlight transfer between touching buildings.
 -- One collector can feed one processor; one processor accepts one collector.
+-- The collector beam reflects the state of the working connection, not the
+-- amount accepted during an individual transfer tick.
 local balance = require("config.balance")
 
 local M = {}
 local COLLECTOR = "stellar-starlight-collector"
 local PROCESSOR = "stellar-starlight-processor"
 local FLUID = "stellar-concentrated-starlight"
+local BEAM_SPRITE = "stellar-starlight-collector-beam"
 local SCAN_INTERVAL = 60
 -- The processor collision box is intentionally 0.1 tile smaller on each
 -- side than its visual/build footprint. Allow that clearance when deciding
@@ -71,16 +74,24 @@ local function find_pairs(surface)
   return pairs_found
 end
 
-local function transfer(pair, amount)
-  local processor = pair.processor
-  if not valid(pair.collector) or not valid(processor) then return end
-  -- Factorio 2.1 removed LuaEntity.fluidbox. Use the LuaEntity fluid
-  -- storage methods instead. A storage tank exposes its first fluid storage
-  -- through get_fluid/add_fluid.
-  if processor.fluids_count < 1 then return end
-  local current = processor.get_fluid(1)
-  if current and current.name ~= FLUID then return end
+local function processor_has_room(processor)
+  if not valid(processor) or processor.fluids_count < 1 then return false end
 
+  local current = processor.get_fluid(1)
+  if current and current.name ~= FLUID then return false end
+
+  local capacity = processor.get_fluid_capacity(1)
+  local amount = current and current.amount or 0
+  return amount < capacity
+end
+
+local function transfer(pair, amount)
+  local collector, processor = pair.collector, pair.processor
+  if not valid(collector) or not valid(processor) or not processor_has_room(processor) then
+    return
+  end
+
+  local current = processor.get_fluid(1)
   local temperature = current and current.temperature or 15
   processor.add_fluid(1, {
     name = FLUID,
@@ -89,14 +100,60 @@ local function transfer(pair, amount)
   })
 end
 
+local function set_beam(collector, enabled)
+  local beams = storage.stellar_energy_collector_beams
+  local unit_number = collector.unit_number
+  local beam_id = beams[unit_number]
+  local beam = beam_id and rendering.get_object_by_id(beam_id)
+
+  if enabled then
+    -- Keep the same render object between scans: the beam does not blink
+    -- every second while the collector/processor connection remains active.
+    if not beam or not beam.valid then
+      beam = rendering.draw_sprite{
+        sprite = BEAM_SPRITE,
+        target = collector,
+        surface = collector.surface,
+        render_layer = "object",
+        light_mode = "glow"
+      }
+      beams[unit_number] = beam.id
+    end
+  else
+    if beam then beam.destroy() end
+    beams[unit_number] = nil
+  end
+end
+
 function M.register()
+  storage.stellar_energy_collector_beams = storage.stellar_energy_collector_beams or {}
+
   script.on_nth_tick(SCAN_INTERVAL, function()
     local rate = balance.starlight_transfer.units_per_second
+    local active_collectors = {}
+
     for _, surface in pairs(game.surfaces) do
       if surface.valid then
         for _, pair in pairs(find_pairs(surface)) do
-          transfer(pair, rate)
+          local collector = pair.collector
+          local can_work = processor_has_room(pair.processor)
+          set_beam(collector, can_work)
+
+          if can_work then
+            active_collectors[collector.unit_number] = true
+            transfer(pair, rate)
+          end
         end
+      end
+    end
+
+    -- Remove beams from collectors that lost their pair, left Stellar Station,
+    -- or whose processor became full/incompatible.
+    for unit_number, beam_id in pairs(storage.stellar_energy_collector_beams) do
+      if not active_collectors[unit_number] then
+        local beam = rendering.get_object_by_id(beam_id)
+        if beam then beam.destroy() end
+        storage.stellar_energy_collector_beams[unit_number] = nil
       end
     end
   end)

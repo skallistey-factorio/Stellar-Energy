@@ -1,7 +1,8 @@
--- Starlight Collector: static body and a separate beam layer.
--- The beam is intentionally a separate Sprite so it can be replaced by an
--- Animation later without changing the collector body.
+-- Starlight Collector: static body plus a runtime-controlled beam.
+-- The beam is a separate sprite prototype so the runtime script can show it
+-- only while a compatible adjacent processor has free fluid capacity.
 local base = "__stellar-energy__/graphics/Stellar Energy/"
+
 data:extend({
   {
     type = "simple-entity-with-owner",
@@ -23,24 +24,22 @@ data:extend({
       }
     },
     picture = {
-      layers = {
-        {
-          filename = base .. "Starlight Collector.png",
-          width = 1024,
-          height = 768,
-          scale = 1.0
-        },
-        {
-          filename = base .. "Collector beam.png",
-          width = 160,
-          height = 384,
-          scale = 1.0,
-          -- Additional adjustment from the previous position: +4 px X, +8 px Y.
-          shift = {0.4375, -16.6375},
-          draw_as_glow = true
-        }
-      }
+      filename = base .. "Starlight Collector.png",
+      width = 1024,
+      height = 768,
+      scale = 1.0
     },
     render_layer = "object"
+  },
+  {
+    type = "sprite",
+    name = "stellar-starlight-collector-beam",
+    filename = base .. "Collector beam.png",
+    width = 160,
+    height = 384,
+    scale = 1.0,
+    -- Preserve the beam's previously tuned position.
+    shift = {0.4375, -16.6375},
+    draw_as_glow = true
   }
 })
