@@ -7,6 +7,10 @@ local COLLECTOR = "stellar-starlight-collector"
 local PROCESSOR = "stellar-starlight-processor"
 local FLUID = "stellar-concentrated-starlight"
 local SCAN_INTERVAL = 60
+-- The processor collision box is intentionally 0.1 tile smaller on each
+-- side than its visual/build footprint. Allow that clearance when deciding
+-- whether the two buildings are physically adjacent.
+local ADJACENCY_TOLERANCE = 0.11
 
 local function valid(entity)
   return entity and entity.valid
@@ -19,11 +23,11 @@ local function overlaps_or_touches(a, b)
     and aa.right_bottom.y > bb.left_top.y + eps
   local horizontal_overlap = aa.left_top.x < bb.right_bottom.x - eps
     and aa.right_bottom.x > bb.left_top.x + eps
-  local touches_x = (math.abs(aa.right_bottom.x - bb.left_top.x) < eps
-      or math.abs(bb.right_bottom.x - aa.left_top.x) < eps)
+  local touches_x = (math.abs(aa.right_bottom.x - bb.left_top.x) <= ADJACENCY_TOLERANCE
+      or math.abs(bb.right_bottom.x - aa.left_top.x) <= ADJACENCY_TOLERANCE)
     and vertical_overlap
-  local touches_y = (math.abs(aa.right_bottom.y - bb.left_top.y) < eps
-      or math.abs(bb.right_bottom.y - aa.left_top.y) < eps)
+  local touches_y = (math.abs(aa.right_bottom.y - bb.left_top.y) <= ADJACENCY_TOLERANCE
+      or math.abs(bb.right_bottom.y - aa.left_top.y) <= ADJACENCY_TOLERANCE)
     and horizontal_overlap
   return touches_x or touches_y
 end
