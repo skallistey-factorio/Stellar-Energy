@@ -74,15 +74,19 @@ end
 local function transfer(pair, amount)
   local processor = pair.processor
   if not valid(pair.collector) or not valid(processor) then return end
-  local box = processor.fluidbox
-  if not box or #box < 1 then return end
-  local current = box[1]
-  local existing = current and current.name == FLUID and current.amount or 0
-  local temperature = current and current.name == FLUID and current.temperature or 15
-  local capacity = 10000
-  local accepted = math.min(amount, math.max(0, capacity - existing))
-  if accepted <= 0 then return end
-  box[1] = {name = FLUID, amount = existing + accepted, temperature = temperature}
+  -- Factorio 2.1 removed LuaEntity.fluidbox. Use the LuaEntity fluid
+  -- storage methods instead. A storage tank exposes its first fluid storage
+  -- through get_fluid/add_fluid.
+  if processor.fluids_count < 1 then return end
+  local current = processor.get_fluid(1)
+  if current and current.name ~= FLUID then return end
+
+  local temperature = current and current.temperature or 15
+  processor.add_fluid(1, {
+    name = FLUID,
+    amount = amount,
+    temperature = temperature
+  })
 end
 
 function M.register()
