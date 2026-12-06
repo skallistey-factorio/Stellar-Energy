@@ -86,7 +86,8 @@ local function draw(player, transmitter)
   storage.stellar_energy_transmitter_gui = storage.stellar_energy_transmitter_gui or {}
   storage.stellar_energy_transmitter_gui[player.index] = {
     entity = transmitter,
-    candidates = candidates
+    candidates = candidates,
+    selected_index = (#candidates > 0) and 1 or nil
   }
   player.opened = frame
 end
@@ -135,10 +136,7 @@ function M.on_gui_click(event)
     return true
   end
 
-  local frame = player.gui.screen[FRAME]
-  local dropdown = frame and frame.valid and frame[DROPDOWN]
-  local selected_index = dropdown and dropdown.selected_index
-  local candidate = selected_index and state.candidates[selected_index]
+  local candidate = state.candidates[state.selected_index]
   if not candidate then
     player.print("Stellar Energy: не удалось определить выбранный приёмник. Закрой GUI передатчика и открой его снова.")
     return true
@@ -150,6 +148,19 @@ function M.on_gui_click(event)
   else
     player.print({"stellar-energy.transmitter-gui-assigned", candidate.unit_number})
     draw(player, state.entity)
+  end
+  return true
+end
+
+function M.on_gui_selection_state_changed(event)
+  local element = event.element
+  if not (element and element.valid and element.name == DROPDOWN) then return false end
+  local player = game.get_player(event.player_index)
+  if not (player and player.valid) then return true end
+  local state = storage.stellar_energy_transmitter_gui
+      and storage.stellar_energy_transmitter_gui[player.index]
+  if state then
+    state.selected_index = element.selected_index
   end
   return true
 end
