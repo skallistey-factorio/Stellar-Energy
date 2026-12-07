@@ -87,6 +87,12 @@ items[#items + 1] = {
   place_result = "stellar-plasma-converter", stack_size = 5
 }
 items[#items + 1] = {
+  type = "item", name = "stellar-plasma-generator",
+  icon = "__base__/graphics/icons/steam-turbine.png", icon_size = 64,
+  subgroup = "stellar-energy", order = "l[stellar-plasma-generator]",
+  place_result = "stellar-plasma-generator", stack_size = 10
+}
+items[#items + 1] = {
   type = "item", name = "stellar-station-construction-kit",
   icon = "__space-age__/graphics/icons/space-platform-starter-pack.png",
   icon_size = 64, subgroup = "stellar-energy",
