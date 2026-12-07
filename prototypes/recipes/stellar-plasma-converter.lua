@@ -24,7 +24,7 @@ data:extend({
     energy_required = conversion.energy_required,
     ingredients = conversion.ingredients,
     results = {
-      {type = "fluid", name = "stellar-plasma", amount = conversion.results}
+      {type = "fluid", name = "stellar-plasma", amount = conversion.results, temperature = balance.stellar_plasma.temperature}
     },
     allow_productivity = false,
     allow_quality = false
