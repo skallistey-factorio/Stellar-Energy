@@ -6,7 +6,7 @@ data:extend({
   {
     type = "recipe",
     name = "stellar-plasma-converter",
-    category = "crafting",
+    categories = {"crafting"},
     enabled = false,
     energy_required = converter.energy_required,
     ingredients = converter.ingredients,
@@ -19,7 +19,7 @@ data:extend({
   {
     type = "recipe",
     name = "stellar-plasma",
-    category = "stellar-energy-conversion",
+    categories = {"stellar-energy-conversion"},
     enabled = false,
     energy_required = conversion.energy_required,
     ingredients = conversion.ingredients,
