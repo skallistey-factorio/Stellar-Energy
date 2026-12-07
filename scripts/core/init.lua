@@ -33,7 +33,7 @@ local function unlock_stellar_orbit_for_researched_forces()
       end
       -- Existing saves may have researched Space Platform before these
       -- Stellar Energy recipes were added to its effects.
-      for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector", "stellar-starlight-processor", "stellar-concentrated-starlight-transmitter", "stellar-concentrated-starlight-receiver", "stellar-orbit-starlight-transmitter", "stellar-planet-starlight-receiver", "stellar-plasma-converter", "stellar-plasma"}) do
+      for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector", "stellar-starlight-processor", "stellar-concentrated-starlight-transmitter", "stellar-concentrated-starlight-receiver", "stellar-orbit-starlight-transmitter", "stellar-planet-starlight-receiver", "stellar-plasma-converter", "stellar-plasma", "stellar-plasma-generator"}) do
         local station_recipe = force.recipes[recipe_name]
         if station_recipe then station_recipe.enabled = true end
       end
