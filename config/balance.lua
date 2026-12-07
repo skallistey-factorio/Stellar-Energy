@@ -535,6 +535,18 @@ local balance = {
       },
       results = 1,
     },
+    stellar_plasma_generator = {
+      energy_required = 120,
+      ingredients = {
+        { type = "item", name = "steel-plate", amount = 300 },
+        { type = "item", name = "processing-unit", amount = 200 },
+        { type = "item", name = "tungsten-plate", amount = 200 },
+        { type = "item", name = "superconductor", amount = 200 },
+        { type = "item", name = "quantum-processor", amount = 50 },
+        { type = "item", name = "low-density-structure", amount = 100 },
+      },
+      results = 1,
+    },
     stellar_plasma_converter = {
       energy_required = 90,
       ingredients = {
@@ -581,6 +593,20 @@ local balance = {
 
   -- Interworld concentrated-starlight transmission. Loss is calculated
   -- from the route distance between Stellar Station and the receiver.
+  -- Stellar Plasma is a very high-density working fluid. One unit
+  -- carries roughly 59.1 TJ at the configured working temperature.
+  stellar_plasma = {
+    temperature = 1000,
+    reference_temperature = 15,
+    heat_capacity_joules_per_degree = 60000000000,
+  },
+
+  stellar_plasma_generator = {
+    power = "1TW",
+    health = 10000,
+    buffer_volume = 1000,
+  },
+
   planetary_starlight_transmission = {
     units_per_second = 500,
     efficiency = 0.60,
@@ -815,6 +841,10 @@ for _, suffix in ipairs(balance.level_order) do
   balance.steam.energy_per_unit[suffix] = energy
   balance.steam.power_per_unit_per_tick[suffix] = energy * 60
 end
+
+-- Stellar Plasma Generator rated output in watts.
+balance.stellar_plasma_generator.power_watts =
+  balance.parse_power_watts(balance.stellar_plasma_generator.power)
 
 -- Generator electrical output in watts, parsed from the power string.
 for _, suffix in ipairs(balance.level_order) do
