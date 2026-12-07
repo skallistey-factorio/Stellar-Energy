@@ -126,6 +126,7 @@ prototypes[#prototypes + 1] = {
   auto_barrel = false
 }
 
+local stellar_plasma = balance.stellar_plasma
 prototypes[#prototypes + 1] = {
   type = "fluid",
   name = "stellar-plasma",
@@ -133,9 +134,9 @@ prototypes[#prototypes + 1] = {
   icon_size = 64,
   subgroup = "fluid",
   order = "z[stellar-energy]-e[stellar-plasma]",
-  default_temperature = 15,
-  max_temperature = 1000,
-  heat_capacity = "10kJ",
+  default_temperature = stellar_plasma.temperature,
+  max_temperature = stellar_plasma.temperature,
+  heat_capacity = tostring(stellar_plasma.heat_capacity_joules_per_degree / 1000000000) .. "GJ",
   base_color = {0.92, 0.72, 0.22},
   flow_color = {1.0, 0.9, 0.48},
   visualization_color = {1.0, 0.82, 0.3},
