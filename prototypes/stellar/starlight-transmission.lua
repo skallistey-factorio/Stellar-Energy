@@ -42,9 +42,10 @@ local function make_device(name, item_name, production_type)
   entity.show_fluid_icon = true
 
   local picture = {
-    filename = "__stellar-energy__/graphics/Stellar Energy/Concentrated Starlight Transmitter.png",
+    filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Concentrated Starlight Transmitter.png",
     width = 1024,
     height = 1024,
+    scale = 1.0,
     frame_count = 1,
     line_length = 1,
     priority = "high"
@@ -125,8 +126,13 @@ local function make_planet_device(name, item_name, production_type)
   entity.two_direction_only = false
   entity.show_fluid_icon = true
   local picture = {
-    filename = "__stellar-energy__/graphics/Stellar Energy/Concentrated Starlight Transmitter.png",
-    width = 1024, height = 1024, frame_count = 1, line_length = 1, priority = "high"
+    filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Concentrated Starlight Transmitter.png",
+    width = 1024,
+    height = 1024,
+    scale = 1.0,
+    frame_count = 1,
+    line_length = 1,
+    priority = "high"
   }
   entity.pictures = table.deepcopy(source.pictures)
   entity.pictures.picture = {
