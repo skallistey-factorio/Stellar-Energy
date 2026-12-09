@@ -1,6 +1,6 @@
 -- Stellar Plasma Generator.
--- Uses the vanilla steam-turbine prototype and graphics, but consumes
--- the dedicated Stellar Plasma fluid and outputs electricity directly.
+-- Uses the vanilla steam-turbine prototype as a mechanical base, but
+-- displays dedicated Stellar Energy artwork and consumes Stellar Plasma.
 local source = data.raw.generator and data.raw.generator["steam-turbine"]
 assert(source, "Stellar Energy requires the base steam-turbine prototype")
 
@@ -16,7 +16,9 @@ generator.minable = {mining_time = 2, result = "stellar-plasma-generator"}
 generator.max_health = config.health
 generator.fast_replaceable_group = "stellar-plasma-generator"
 
--- Use dedicated Stellar Plasma Generator artwork.
+-- The source PNG in the repository is 864x736 pixels (verified from its
+-- PNG IHDR header). Keep scale at 1.0 so the artwork is displayed pixel-for-
+-- pixel. A single-frame RotatedAnimation is valid for GeneratorPrototype.
 generator.pictures = {
   layers = {
     {
@@ -24,12 +26,18 @@ generator.pictures = {
       priority = "high",
       width = 864,
       height = 736,
-      scale = 0.25,
+      frame_count = 1,
+      line_length = 1,
+      direction_count = 1,
+      scale = 1.0,
       shift = {0, 0}
     }
   }
 }
 
+-- Preserve the vanilla steam-turbine placement geometry and pipe connection
+-- coordinates. The art replacement alone does not provide enough verified
+-- alpha-boundary information to safely redefine the building footprint.
 local fluid_box = table.deepcopy(source.fluid_box)
 fluid_box.production_type = "input"
 fluid_box.filter = "stellar-plasma"
