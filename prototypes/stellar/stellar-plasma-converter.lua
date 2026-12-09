@@ -39,7 +39,7 @@ converter.graphics_set = {
     height = 1024,
     frame_count = 1,
     line_length = 1,
-    scale = 0.09375,
+    scale = 1.0,
     shift = {0, 0}
   }
 }
