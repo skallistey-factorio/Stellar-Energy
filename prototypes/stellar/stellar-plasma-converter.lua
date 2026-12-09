@@ -25,18 +25,36 @@ converter.corpse = "big-remnants"
 converter.crafting_categories = {"stellar-energy-conversion"}
 converter.crafting_speed = 1
 converter.energy_usage = "10MW"
-converter.pictures = {
-  layers = {
-    {
-      filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Plasma Converter.png",
-      priority = "high",
-      width = 1024,
-      height = 1024,
-      scale = 0.1875,
-      shift = {0, 0}
-    }
+
+-- This prototype is an assembling-machine, so its main sprite belongs in
+-- graphics_set.animation (a single Animation is used for every direction).
+-- The repository PNG is currently 1024x1024. Scale it to the inherited
+-- 3x3-machine footprint so the existing north/south pipe locations remain
+-- on the perimeter of the building.
+converter.graphics_set = {
+  animation = {
+    filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Plasma Converter.png",
+    priority = "high",
+    width = 1024,
+    height = 1024,
+    frame_count = 1,
+    line_length = 1,
+    scale = 0.09375,
+    shift = {0, 0}
   }
 }
+-- Do not allow the copied vanilla flipped graphics or the old unsupported
+-- `pictures` field to compete with the dedicated sprite above.
+converter.graphics_set_flipped = nil
+converter.pictures = nil
+
+-- Keep the standard 3x3 placement footprint. The fluid connections below
+-- are already placed at y = +/-1, matching this footprint.
+converter.collision_box = {{-1.2, -1.2}, {1.2, 1.2}}
+converter.selection_box = {{-1.5, -1.5}, {1.5, 1.5}}
+converter.tile_width = 3
+converter.tile_height = 3
+
 local input_box = table.deepcopy(input_source)
 input_box.production_type = "input"
 input_box.filter = "stellar-concentrated-starlight"
