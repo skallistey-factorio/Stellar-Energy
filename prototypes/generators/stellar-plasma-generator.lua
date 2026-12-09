@@ -16,8 +16,19 @@ generator.minable = {mining_time = 2, result = "stellar-plasma-generator"}
 generator.max_health = config.health
 generator.fast_replaceable_group = "stellar-plasma-generator"
 
--- Retain the vanilla steam-turbine artwork and animation.
-generator.pictures = table.deepcopy(source.pictures)
+-- Use dedicated Stellar Plasma Generator artwork.
+generator.pictures = {
+  layers = {
+    {
+      filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Plasma Generator.png",
+      priority = "high",
+      width = 864,
+      height = 736,
+      scale = 0.25,
+      shift = {0, 0}
+    }
+  }
+}
 
 local fluid_box = table.deepcopy(source.fluid_box)
 fluid_box.production_type = "input"

@@ -25,7 +25,18 @@ converter.corpse = "big-remnants"
 converter.crafting_categories = {"stellar-energy-conversion"}
 converter.crafting_speed = 1
 converter.energy_usage = "10MW"
-
+converter.pictures = {
+  layers = {
+    {
+      filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Plasma Converter.png",
+      priority = "high",
+      width = 1024,
+      height = 1024,
+      scale = 0.1875,
+      shift = {0, 0}
+    }
+  }
+}
 local input_box = table.deepcopy(input_source)
 input_box.production_type = "input"
 input_box.filter = "stellar-concentrated-starlight"
