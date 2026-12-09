@@ -61,7 +61,41 @@ local function make_device(name, item_name, production_type, graphics_file, widt
   }
   return entity
 end
+data:extend({
+  make_device("stellar-concentrated-starlight-transmitter",
+    "stellar-concentrated-starlight-transmitter", "input", "Stellar Concentrated Starlight Transmitter.png", 800, 640),
+  make_device("stellar-concentrated-starlight-receiver",
+    "stellar-concentrated-starlight-receiver", "output", "Stellar Concentrated Starlight Receiver.png", 704, 864)
+})
 
+-- Both devices become craftable with Space Platform technology.
+local technology = data.raw.technology["space-platform"]
+if technology then
+  technology.effects = technology.effects or {}
+  local unlocks = {
+    "stellar-concentrated-starlight-transmitter",
+    "stellar-concentrated-starlight-receiver"
+  }
+  for _, recipe_name in ipairs(unlocks) do
+    local already_unlocked = false
+    for _, effect in pairs(technology.effects) do
+      if effect.type == "unlock-recipe" and effect.recipe == recipe_name then
+        already_unlocked = true
+        break
+      end
+    end
+    if not already_unlocked then
+      technology.effects[#technology.effects + 1] = {
+        type = "unlock-recipe",
+        recipe = recipe_name
+      }
+    end
+  end
+end
+
+
+-- Planet-local orbital-to-surface pair. Separate prototypes keep this
+-- automatic one-planet link independent from the Stellar Station network.
 local function make_planet_device(name, item_name, production_type, graphics_file, width, height)
   local entity = table.deepcopy(source)
   entity.name = name
@@ -120,4 +154,19 @@ local function make_planet_device(name, item_name, production_type, graphics_fil
   }
   return entity
 end
+data:extend({
+  make_planet_device("stellar-orbit-starlight-transmitter", "stellar-orbit-starlight-transmitter", "input", "Stellar Orbit Starlight Transmitter.png", 768, 864),
+  make_planet_device("stellar-planet-starlight-receiver", "stellar-planet-starlight-receiver", "output", "Stellar Planet Starlight Receiver.png", 800, 608)
+})
 
+if technology then
+  for _, recipe_name in ipairs({"stellar-orbit-starlight-transmitter", "stellar-planet-starlight-receiver"}) do
+    local found = false
+    for _, effect in pairs(technology.effects or {}) do
+      if effect.type == "unlock-recipe" and effect.recipe == recipe_name then found = true break end
+    end
+    if not found then
+      technology.effects[#technology.effects + 1] = {type = "unlock-recipe", recipe = recipe_name}
+    end
+  end
+end
