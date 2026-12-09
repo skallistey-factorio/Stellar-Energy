@@ -1,9 +1,9 @@
 -- Concentrated starlight interworld transmitter and receiver.
--- Both use the same artwork for now; the receiver artwork can be replaced later.
+-- Each device uses its dedicated 1024x1024 artwork at native scale.
 local source = data.raw["storage-tank"]["storage-tank"]
 assert(source, "Stellar Energy requires the vanilla storage-tank prototype")
 
-local function make_device(name, item_name, production_type)
+local function make_device(name, item_name, production_type, graphics_file)
   local entity = table.deepcopy(source)
   entity.name = name
   entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
@@ -42,7 +42,7 @@ local function make_device(name, item_name, production_type)
   entity.show_fluid_icon = true
 
   local picture = {
-    filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Concentrated Starlight Transmitter.png",
+    filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
     width = 1024,
     height = 1024,
     scale = 1.0,
@@ -62,9 +62,9 @@ end
 
 data:extend({
   make_device("stellar-concentrated-starlight-transmitter",
-    "stellar-concentrated-starlight-transmitter", "input"),
+    "stellar-concentrated-starlight-transmitter", "input", "Stellar Concentrated Starlight Transmitter.png"),
   make_device("stellar-concentrated-starlight-receiver",
-    "stellar-concentrated-starlight-receiver", "output")
+    "stellar-concentrated-starlight-receiver", "output", "Stellar Concentrated Starlight Receiver.png")
 })
 
 -- Both devices become craftable with Space Platform technology.
@@ -95,7 +95,7 @@ end
 
 -- Planet-local orbital-to-surface pair. Separate prototypes keep this
 -- automatic one-planet link independent from the Stellar Station network.
-local function make_planet_device(name, item_name, production_type)
+local function make_planet_device(name, item_name, production_type, graphics_file)
   local entity = table.deepcopy(source)
   entity.name = name
   entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
@@ -126,7 +126,7 @@ local function make_planet_device(name, item_name, production_type)
   entity.two_direction_only = false
   entity.show_fluid_icon = true
   local picture = {
-    filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Concentrated Starlight Transmitter.png",
+    filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
     width = 1024,
     height = 1024,
     scale = 1.0,
@@ -143,8 +143,8 @@ local function make_planet_device(name, item_name, production_type)
 end
 
 data:extend({
-  make_planet_device("stellar-orbit-starlight-transmitter", "stellar-orbit-starlight-transmitter", "input"),
-  make_planet_device("stellar-planet-starlight-receiver", "stellar-planet-starlight-receiver", "output")
+  make_planet_device("stellar-orbit-starlight-transmitter", "stellar-orbit-starlight-transmitter", "input", "Stellar Orbit Starlight Transmitter.png"),
+  make_planet_device("stellar-planet-starlight-receiver", "stellar-planet-starlight-receiver", "output", "Stellar Planet Starlight Receiver.png")
 })
 
 if technology then
