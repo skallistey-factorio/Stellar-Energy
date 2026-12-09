@@ -16,23 +16,30 @@ generator.minable = {mining_time = 2, result = "stellar-plasma-generator"}
 generator.max_health = config.health
 generator.fast_replaceable_group = "stellar-plasma-generator"
 
--- The source PNG in the repository is 864x736 pixels (verified from its
--- PNG IHDR header). Keep scale at 1.0 so the artwork is displayed pixel-for-
--- pixel. A single-frame RotatedAnimation is valid for GeneratorPrototype.
-generator.pictures = {
-  layers = {
-    {
+-- GeneratorPrototype uses a GeneratorPictureSet: each direction contains
+-- a GeneratorPictures table with an Animation. The same static artwork is
+-- supplied for all four directions. The repository PNG is 864x736 pixels
+-- (verified from its PNG IHDR header); scale 1.0 keeps it pixel-for-pixel.
+local function generator_picture()
+  return {
+    animation = {
       filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Plasma Generator.png",
       priority = "high",
       width = 864,
       height = 736,
       frame_count = 1,
       line_length = 1,
-      direction_count = 1,
       scale = 1.0,
       shift = {0, 0}
     }
   }
+end
+
+generator.pictures = {
+  north = generator_picture(),
+  east = generator_picture(),
+  south = generator_picture(),
+  west = generator_picture()
 }
 
 -- Preserve the vanilla steam-turbine placement geometry and pipe connection
