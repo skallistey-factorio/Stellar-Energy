@@ -1,9 +1,9 @@
 -- Concentrated starlight interworld transmitter and receiver.
--- Both use the same artwork for now; the receiver artwork can be replaced later.
+-- Each device uses its dedicated 1024x1024 artwork at native scale.
 local source = data.raw["storage-tank"]["storage-tank"]
 assert(source, "Stellar Energy requires the vanilla storage-tank prototype")
 
-local function make_device(name, item_name, production_type)
+local function make_device(name, item_name, production_type, graphics_file, width, height)
   local entity = table.deepcopy(source)
   entity.name = name
   entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
@@ -13,14 +13,16 @@ local function make_device(name, item_name, production_type)
   entity.max_health = 5000
   entity.corpse = "big-remnants"
 
-  -- 1024x1024 artwork: 32x32 tiles at native scale.
-  entity.collision_box = {{-15.9, -15.9}, {15.9, 15.9}}
-  entity.selection_box = {{-16, -16}, {16, 16}}
-  entity.tile_width = 32
-  entity.tile_height = 32
+  -- Artwork dimensions define the footprint at 32 pixels per tile.
+  local half_width = width / 64
+  local half_height = height / 64
+  entity.collision_box = {{-half_width, -half_height}, {half_width, half_height}}
+  entity.selection_box = {{-half_width, -half_height}, {half_width, half_height}}
+  entity.tile_width = width / 32
+  entity.tile_height = height / 32
   entity.tile_buildability_rules = {
     {
-      area = {{-16, -16}, {16, 16}},
+      area = {{-half_width, -half_height}, {half_width, half_height}},
       required_tiles = {layers = {ground_tile = true}}
     }
   }
@@ -30,10 +32,10 @@ local function make_device(name, item_name, production_type)
   entity.fluid_box.filter = "stellar-concentrated-starlight"
   entity.fluid_box.production_type = production_type
   entity.fluid_box.pipe_connections = {
-    {direction = defines.direction.north, position = {0.5, -15.5}},
-    {direction = defines.direction.east, position = {15.5, 0.5}},
-    {direction = defines.direction.south, position = {0.5, 15.5}},
-    {direction = defines.direction.west, position = {-15.5, 0.5}}
+    {direction = defines.direction.north, position = {0.5, -half_height + 0.5}},
+    {direction = defines.direction.east, position = {half_width - 0.5, 0.5}},
+    {direction = defines.direction.south, position = {0.5, half_height - 0.5}},
+    {direction = defines.direction.west, position = {-half_width + 0.5, 0.5}}
   }
 
   entity.window_bounding_box = {{-1, -1}, {1, 1}}
@@ -42,9 +44,10 @@ local function make_device(name, item_name, production_type)
   entity.show_fluid_icon = true
 
   local picture = {
-    filename = "__stellar-energy__/graphics/Stellar Energy/Concentrated Starlight Transmitter.png",
-    width = 1024,
-    height = 1024,
+    filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
+    width = width,
+    height = height,
+    scale = 1.0,
     frame_count = 1,
     line_length = 1,
     priority = "high"
@@ -58,12 +61,11 @@ local function make_device(name, item_name, production_type)
   }
   return entity
 end
-
 data:extend({
   make_device("stellar-concentrated-starlight-transmitter",
-    "stellar-concentrated-starlight-transmitter", "input"),
+    "stellar-concentrated-starlight-transmitter", "input", "Stellar Concentrated Starlight Transmitter.png", 800, 640),
   make_device("stellar-concentrated-starlight-receiver",
-    "stellar-concentrated-starlight-receiver", "output")
+    "stellar-concentrated-starlight-receiver", "output", "Stellar Concentrated Starlight Receiver.png", 704, 864)
 })
 
 -- Both devices become craftable with Space Platform technology.
@@ -94,7 +96,7 @@ end
 
 -- Planet-local orbital-to-surface pair. Separate prototypes keep this
 -- automatic one-planet link independent from the Stellar Station network.
-local function make_planet_device(name, item_name, production_type)
+local function make_planet_device(name, item_name, production_type, graphics_file, width, height)
   local entity = table.deepcopy(source)
   entity.name = name
   entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
@@ -103,42 +105,58 @@ local function make_planet_device(name, item_name, production_type)
   entity.minable = {mining_time = 1, result = item_name}
   entity.max_health = 5000
   entity.corpse = "big-remnants"
-  entity.collision_box = {{-15.9, -15.9}, {15.9, 15.9}}
-  entity.selection_box = {{-16, -16}, {16, 16}}
-  entity.tile_width = 32
-  entity.tile_height = 32
+
+  -- Artwork dimensions define the footprint at 32 pixels per tile.
+  local half_width = width / 64
+  local half_height = height / 64
+  entity.collision_box = {{-half_width, -half_height}, {half_width, half_height}}
+  entity.selection_box = {{-half_width, -half_height}, {half_width, half_height}}
+  entity.tile_width = width / 32
+  entity.tile_height = height / 32
   entity.tile_buildability_rules = {
-    {area = {{-16, -16}, {16, 16}}, required_tiles = {layers = {ground_tile = true}}}
+    {
+      area = {{-half_width, -half_height}, {half_width, half_height}},
+      required_tiles = {layers = {ground_tile = true}}
+    }
   }
+
   entity.fluid_box = table.deepcopy(source.fluid_box)
   entity.fluid_box.volume = 10000
   entity.fluid_box.filter = "stellar-concentrated-starlight"
   entity.fluid_box.production_type = production_type
   entity.fluid_box.pipe_connections = {
-    {direction = defines.direction.north, position = {0.5, -15.5}},
-    {direction = defines.direction.east, position = {15.5, 0.5}},
-    {direction = defines.direction.south, position = {0.5, 15.5}},
-    {direction = defines.direction.west, position = {-15.5, 0.5}}
+    {direction = defines.direction.north, position = {0.5, -half_height + 0.5}},
+    {direction = defines.direction.east, position = {half_width - 0.5, 0.5}},
+    {direction = defines.direction.south, position = {0.5, half_height - 0.5}},
+    {direction = defines.direction.west, position = {-half_width + 0.5, 0.5}}
   }
+
   entity.window_bounding_box = {{-1, -1}, {1, 1}}
   entity.flow_length_in_ticks = 360
   entity.two_direction_only = false
   entity.show_fluid_icon = true
+
   local picture = {
-    filename = "__stellar-energy__/graphics/Stellar Energy/Concentrated Starlight Transmitter.png",
-    width = 1024, height = 1024, frame_count = 1, line_length = 1, priority = "high"
+    filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
+    width = width,
+    height = height,
+    scale = 1.0,
+    frame_count = 1,
+    line_length = 1,
+    priority = "high"
   }
   entity.pictures = table.deepcopy(source.pictures)
   entity.pictures.picture = {
-    north = table.deepcopy(picture), east = table.deepcopy(picture),
-    south = table.deepcopy(picture), west = table.deepcopy(picture)
+    north = table.deepcopy(picture),
+    east = table.deepcopy(picture),
+    south = table.deepcopy(picture),
+    west = table.deepcopy(picture)
   }
   return entity
 end
-
 data:extend({
-  make_planet_device("stellar-orbit-starlight-transmitter", "stellar-orbit-starlight-transmitter", "input"),
-  make_planet_device("stellar-planet-starlight-receiver", "stellar-planet-starlight-receiver", "output")
+  make_planet_device("stellar-orbit-starlight-transmitter", "stellar-orbit-starlight-transmitter", "input", "Stellar Orbit Starlight Transmitter.png", 768, 864),
+  make_planet_device("stellar-planet-starlight-receiver", "stellar-planet-starlight-receiver", "output", "Stellar Planet Starlight Receiver.png", 800, 608)
 })
 
 if technology then
