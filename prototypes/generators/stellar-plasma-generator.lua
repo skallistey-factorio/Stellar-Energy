@@ -10,8 +10,8 @@ local plasma = balance.stellar_plasma
 
 local generator = table.deepcopy(source)
 generator.name = "stellar-plasma-generator"
-generator.icon = "__base__/graphics/icons/steam-turbine.png"
-generator.icon_size = 64
+generator.icon = "__stellar-energy__/graphics/icons/Stellar-Plasma-Generator-icon.png"
+generator.icon_size = 128
 generator.minable = {mining_time = 2, result = "stellar-plasma-generator"}
 generator.max_health = config.health
 generator.fast_replaceable_group = "stellar-plasma-generator"
