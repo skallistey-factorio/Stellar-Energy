@@ -8,7 +8,7 @@ assert(source, "Stellar Energy requires the vanilla storage-tank prototype")
 local processor = table.deepcopy(source)
 processor.name = "stellar-starlight-processor"
 processor.icon = "__stellar-energy__/graphics/icons/Starlight-Processor-icon.png"
-processor.icon_size = 128
+processor.icon_size = 256
 processor.flags = {"placeable-player", "player-creation"}
 processor.minable = {mining_time = 1, result = "stellar-starlight-processor"}
 processor.max_health = 5000
