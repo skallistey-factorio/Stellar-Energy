@@ -95,7 +95,7 @@ items[#items + 1] = {
 items[#items + 1] = {
   type = "item", name = "stellar-station-construction-kit",
   icon = "__stellar-energy__/graphics/icons/Stellar-Station-Construction-Kit-icon.png",
-  icon_size = 256, subgroup = "stellar-energy",
+  icon_size = 1024, subgroup = "stellar-energy",
   order = "z[stellar-station-construction-kit]", stack_size = 1,
   weight = 1 * tons
 }
