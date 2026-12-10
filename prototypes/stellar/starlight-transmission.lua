@@ -3,11 +3,18 @@
 local source = data.raw["storage-tank"]["storage-tank"]
 assert(source, "Stellar Energy requires the vanilla storage-tank prototype")
 
+local entity_icons = {
+  ["stellar-concentrated-starlight-transmitter"] = "__stellar-energy__/graphics/icons/Stellar-Concentrated-Starlight-Transmitter-icon.png",
+  ["stellar-concentrated-starlight-receiver"] = "__stellar-energy__/graphics/icons/Stellar-Concentrated-Starlight-Receiver-icon.png",
+  ["stellar-orbit-starlight-transmitter"] = "__stellar-energy__/graphics/icons/Stellar-Orbit-Starlight-Transmitter-icon.png",
+  ["stellar-planet-starlight-receiver"] = "__stellar-energy__/graphics/icons/Stellar-Planet-Starlight-Receiver-icon.png"
+}
+
 local function make_device(name, item_name, production_type, graphics_file, width, height)
   local entity = table.deepcopy(source)
   entity.name = name
-  entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
-  entity.icon_size = 64
+  entity.icon = entity_icons[name]
+  entity.icon_size = 128
   entity.flags = {"placeable-player", "player-creation"}
   entity.minable = {mining_time = 1, result = item_name}
   entity.max_health = 5000
