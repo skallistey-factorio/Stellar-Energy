@@ -2,22 +2,33 @@
 -- Docking nodes remain simple-entity-with-owner so existing saves do not
 -- need an entity-type migration. Their custom GUI is opened by a world-click input.
 
-local function make_node(name)
+local function make_node(name, icon, graphics_file, width, height)
+  -- The full-size artwork extends beyond the one-tile docking anchor.
+  -- Keep collision/selection at the anchor so the node can be placed on a
+  -- platform edge, while drawing_box covers the complete native-size sprite.
+  local half_width = width / 64
+  local half_height = height / 64
+
   return {
     type = "simple-entity-with-owner",
     name = name,
-    icon = "__base__/graphics/icons/steel-chest.png",
-    icon_size = 64,
+    icon = icon,
+    icon_size = 256,
     flags = {"placeable-player", "player-creation"},
     max_health = 500,
     minable = {mining_time = 0.5, result = name},
     collision_box = {{-0.45, -0.45}, {0.45, 0.45}},
     selection_box = {{-0.5, -0.5}, {0.5, 0.5}},
+    drawing_box = {
+      {-half_width, -half_height},
+      {half_width, half_height}
+    },
     picture = {
-      filename = "__base__/graphics/entity/steel-chest/steel-chest.png",
+      filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
       priority = "extra-high",
-      width = 64,
-      height = 64,
+      width = width,
+      height = height,
+      scale = 1.0,
       shift = {0, 0}
     },
     surface_conditions = {
@@ -90,8 +101,8 @@ local function make_core_placement()
     type = "simple-entity-with-owner",
     name = "stellar-station-core",
     localised_name = {"entity-name.stellar-station-core"},
-    icon = "__space-age__/graphics/icons/space-platform-hub.png",
-    icon_size = 64,
+    icon = "__stellar-energy__/graphics/icons/Stellar-Station-Core-icon.png",
+    icon_size = 256,
     flags = {"placeable-player", "player-creation"},
     max_health = 500,
     minable = {mining_time = 0.5, result = "stellar-station-core"},
@@ -124,8 +135,18 @@ station_core.order = "z[stellar-station-core-hub]"
 station_core.minable = nil
 
 data:extend({
-  make_node("stellar-station-docking-clamp"),
-  make_node("stellar-ship-docking-clamp"),
+  make_node(
+    "stellar-station-docking-clamp",
+    "__stellar-energy__/graphics/icons/Stellar-Station-Docking-Node-icon.png",
+    "Stellar Station Docking Node.png",
+    768, 768
+  ),
+  make_node(
+    "stellar-ship-docking-clamp",
+    "__stellar-energy__/graphics/icons/Stellar-Platform-Docking-Adapter-icon.png",
+    "Stellar Platform Docking Adapter.png",
+    640, 640
+  ),
   make_reservation_blocker(),
   make_core_placement(),
   station_core,
