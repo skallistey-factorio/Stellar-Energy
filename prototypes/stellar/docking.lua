@@ -102,7 +102,7 @@ local function make_core_placement()
     name = "stellar-station-core",
     localised_name = {"entity-name.stellar-station-core"},
     icon = "__stellar-energy__/graphics/icons/Stellar-Station-Core-icon.png",
-    icon_size = 256,
+    icon_size = 1024,
     flags = {"placeable-player", "player-creation"},
     max_health = 500,
     minable = {mining_time = 0.5, result = "stellar-station-core"},
