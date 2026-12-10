@@ -144,12 +144,21 @@ local function make_planet_device(name, item_name, production_type, graphics_fil
   entity.fluid_box.volume = 10000
   entity.fluid_box.filter = "stellar-concentrated-starlight"
   entity.fluid_box.production_type = production_type
-  entity.fluid_box.pipe_connections = {
-    {direction = defines.direction.north, position = {0.5, -half_height + 0.5}},
-    {direction = defines.direction.east, position = {half_width - 0.5, 0.5}},
-    {direction = defines.direction.south, position = {0.5, half_height - 0.5}},
-    {direction = defines.direction.west, position = {-half_width + 0.5, 0.5}}
-  }
+  -- Planetary device ports use the requested tile numbers, counted from
+  -- the left edge of the sprite.
+  if name == "stellar-orbit-starlight-transmitter" then
+    entity.fluid_box.pipe_connections = {
+      {direction = defines.direction.south, position = {-6.5, 13}},
+      {direction = defines.direction.south, position = {6.5, 13}}
+    }
+  elseif name == "stellar-planet-starlight-receiver" then
+    entity.fluid_box.pipe_connections = {
+      {direction = defines.direction.south, position = {-7, 9}},
+      {direction = defines.direction.south, position = {8, 9}}
+    }
+  else
+    error("Stellar Energy: no planetary pipe connection layout defined for " .. name)
+  end
 
   entity.window_bounding_box = {{-1, -1}, {1, 1}}
   entity.flow_length_in_ticks = 360
