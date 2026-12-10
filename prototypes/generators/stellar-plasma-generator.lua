@@ -42,13 +42,26 @@ generator.pictures = {
   west = generator_picture()
 }
 
--- Preserve the vanilla steam-turbine placement geometry and pipe connection
--- coordinates. The art replacement alone does not provide enough verified
--- alpha-boundary information to safely redefine the building footprint.
+-- The source image is 864x736 pixels. At scale 1.0 and 32 pixels per
+-- standard Factorio tile, the building footprint is 27x23 tiles.
+generator.collision_box = {{-13.4, -11.4}, {13.4, 11.4}}
+generator.selection_box = {{-13.5, -11.5}, {13.5, 11.5}}
+generator.tile_width = 27
+generator.tile_height = 23
+
+-- Keep the inherited north/south fluid connections, moving them to the
+-- perimeter of the new 27x23-tile footprint.
 local fluid_box = table.deepcopy(source.fluid_box)
 fluid_box.production_type = "input"
 fluid_box.filter = "stellar-plasma"
 fluid_box.volume = config.buffer_volume
+for _, connection in ipairs(fluid_box.pipe_connections) do
+  if connection.direction == defines.direction.north then
+    connection.position = {0, -11}
+  elseif connection.direction == defines.direction.south then
+    connection.position = {0, 11}
+  end
+end
 generator.fluid_box = fluid_box
 generator.output_fluid_box = nil
 generator.spent_fluid = nil
