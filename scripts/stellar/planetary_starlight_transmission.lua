@@ -7,6 +7,7 @@ local M = {}
 local TRANSMITTER = "stellar-orbit-starlight-transmitter"
 local RECEIVER = "stellar-planet-starlight-receiver"
 local FLUID = "stellar-concentrated-starlight"
+local MIN_FLUID_AMOUNT = 0.000001
 local ITEM_TX = TRANSMITTER
 local ITEM_RX = RECEIVER
 local function rule()
@@ -123,7 +124,7 @@ end
 
 local function transfer(transmitter, receiver, dt)
   local input = transmitter.get_fluid(1)
-  if not (input and input.name == FLUID and input.amount > 0) then return end
+  if not (input and input.name == FLUID and input.amount > MIN_FLUID_AMOUNT) then return end
   local output = receiver.get_fluid(1)
   if output and output.name ~= FLUID then return end
   local capacity = receiver.get_fluid_capacity(1) or 0
@@ -133,26 +134,44 @@ local function transfer(transmitter, receiver, dt)
   local efficiency = settings.efficiency
   if free <= 0 or efficiency <= 0 then return end
 
-  -- The 500 units/s limit applies to fluid removed from the orbital transmitter.
+  -- The configured rate applies to fluid removed from the orbital transmitter.
   local source_amount = math.min(input.amount,
       settings.units_per_second * dt, free / efficiency)
-  if source_amount <= 0 then return end
+  if source_amount <= MIN_FLUID_AMOUNT
+      or source_amount * efficiency <= MIN_FLUID_AMOUNT then return end
+
   local removed_fluid = transmitter.remove_fluid(1, source_amount)
-  if not (removed_fluid and removed_fluid.amount and removed_fluid.amount > 0) then return end
+  if not (removed_fluid and removed_fluid.amount
+      and removed_fluid.amount > MIN_FLUID_AMOUNT) then return end
+
   local delivered = removed_fluid.amount * efficiency
+  -- Never pass zero/tiny floating-point remnants to LuaFluidBox.add_fluid.
+  if delivered <= MIN_FLUID_AMOUNT then
+    if removed_fluid.amount > MIN_FLUID_AMOUNT then
+      transmitter.add_fluid(1, {
+        name = FLUID,
+        amount = removed_fluid.amount,
+        temperature = removed_fluid.temperature
+      })
+    end
+    return
+  end
+
   local accepted = receiver.add_fluid(1, {
     name = FLUID,
     amount = delivered,
     temperature = removed_fluid.temperature
   }) or 0
 
-  if accepted + 0.000001 < delivered then
+  if accepted + MIN_FLUID_AMOUNT < delivered then
     local restore = removed_fluid.amount * ((delivered - accepted) / delivered)
-    transmitter.add_fluid(1, {
-      name = FLUID,
-      amount = restore,
-      temperature = removed_fluid.temperature
-    })
+    if restore > MIN_FLUID_AMOUNT then
+      transmitter.add_fluid(1, {
+        name = FLUID,
+        amount = restore,
+        temperature = removed_fluid.temperature
+      })
+    end
   end
 end
 
