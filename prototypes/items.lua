@@ -46,49 +46,49 @@ items[#items + 1] = {
 }
 items[#items + 1] = {
   type = "item", name = "stellar-starlight-collector",
-  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Starlight-Collector-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "e[starlight-collector]",
   place_result = "stellar-starlight-collector", stack_size = 10
 }
 items[#items + 1] = {
   type = "item", name = "stellar-starlight-processor",
-  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Starlight-Processor-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "f[starlight-processor]",
   place_result = "stellar-starlight-processor", stack_size = 10
 }
 items[#items + 1] = {
   type = "item", name = "stellar-concentrated-starlight-transmitter",
-  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Stellar-Concentrated-Starlight-Transmitter-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "g[starlight-transmitter]",
   place_result = "stellar-concentrated-starlight-transmitter", stack_size = 5
 }
 items[#items + 1] = {
   type = "item", name = "stellar-concentrated-starlight-receiver",
-  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Stellar-Concentrated-Starlight-Receiver-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "h[starlight-receiver]",
   place_result = "stellar-concentrated-starlight-receiver", stack_size = 5
 }
 items[#items + 1] = {
   type = "item", name = "stellar-orbit-starlight-transmitter",
-  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Stellar-Orbit-Starlight-Transmitter-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "i[planetary-starlight-transmitter]",
   place_result = "stellar-orbit-starlight-transmitter", stack_size = 5
 }
 items[#items + 1] = {
   type = "item", name = "stellar-planet-starlight-receiver",
-  icon = "__space-age__/graphics/icons/space-platform-hub.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Stellar-Planet-Starlight-Receiver-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "j[planetary-starlight-receiver]",
   place_result = "stellar-planet-starlight-receiver", stack_size = 5
 }
 items[#items + 1] = {
   type = "item", name = "stellar-plasma-converter",
-  icon = "__base__/graphics/icons/chemical-plant.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Stellar-Plasma-Converter-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "k[stellar-plasma-converter]",
   place_result = "stellar-plasma-converter", stack_size = 5
 }
 items[#items + 1] = {
   type = "item", name = "stellar-plasma-generator",
-  icon = "__base__/graphics/icons/steam-turbine.png", icon_size = 64,
+  icon = "__stellar-energy__/graphics/icons/Stellar-Plasma-Generator-icon.png", icon_size = 128,
   subgroup = "stellar-energy", order = "l[stellar-plasma-generator]",
   place_result = "stellar-plasma-generator", stack_size = 10
 }
