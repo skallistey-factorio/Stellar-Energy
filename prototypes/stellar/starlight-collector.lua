@@ -8,7 +8,7 @@ data:extend({
     type = "simple-entity-with-owner",
     name = "stellar-starlight-collector",
     icon = "__stellar-energy__/graphics/icons/Starlight-Collector-icon.png",
-    icon_size = 128,
+    icon_size = 256,
     flags = {"placeable-player", "player-creation"},
     minable = {mining_time = 1, result = "stellar-starlight-collector"},
     max_health = 5000,
