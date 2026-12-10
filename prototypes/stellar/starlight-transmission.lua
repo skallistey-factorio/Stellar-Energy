@@ -126,8 +126,8 @@ end
 local function make_planet_device(name, item_name, production_type, graphics_file, width, height)
   local entity = table.deepcopy(source)
   entity.name = name
-  entity.icon = "__space-age__/graphics/icons/space-platform-hub.png"
-  entity.icon_size = 64
+  entity.icon = entity_icons[name]
+  entity.icon_size = 128
   entity.flags = {"placeable-player", "player-creation"}
   entity.minable = {mining_time = 1, result = item_name}
   entity.max_health = 5000
