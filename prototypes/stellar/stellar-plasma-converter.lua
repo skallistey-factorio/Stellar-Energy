@@ -28,9 +28,8 @@ converter.energy_usage = "10MW"
 
 -- This prototype is an assembling-machine, so its main sprite belongs in
 -- graphics_set.animation (a single Animation is used for every direction).
--- The repository PNG is currently 1024x1024. Scale it to the inherited
--- 3x3-machine footprint so the existing north/south pipe locations remain
--- on the perimeter of the building.
+-- The source image is 1024x1024 pixels. At scale 1.0 and 32 pixels per
+-- standard Factorio tile, the building footprint must be 32x32 tiles.
 converter.graphics_set = {
   animation = {
     filename = "__stellar-energy__/graphics/Stellar Energy/Stellar Plasma Converter.png",
@@ -48,19 +47,20 @@ converter.graphics_set = {
 converter.graphics_set_flipped = nil
 converter.pictures = nil
 
--- Keep the standard 3x3 placement footprint. The fluid connections below
--- are already placed at y = +/-1, matching this footprint.
-converter.collision_box = {{-1.2, -1.2}, {1.2, 1.2}}
-converter.selection_box = {{-1.5, -1.5}, {1.5, 1.5}}
-converter.tile_width = 3
-converter.tile_height = 3
+-- Match the full 1024x1024 sprite: 32x32 tiles at 32 pixels per tile.
+-- The 0.1-tile inset on the collision box leaves a narrow placement gap;
+-- selection and tile dimensions cover the complete 32x32-tile footprint.
+converter.collision_box = {{-15.9, -15.9}, {15.9, 15.9}}
+converter.selection_box = {{-16, -16}, {16, 16}}
+converter.tile_width = 32
+converter.tile_height = 32
 
 local input_box = table.deepcopy(input_source)
 input_box.production_type = "input"
 input_box.filter = "stellar-concentrated-starlight"
 input_box.volume = 1000
 input_box.pipe_connections = {
-  {flow_direction = "input", direction = defines.direction.north, position = {0, -1}}
+  {flow_direction = "input", direction = defines.direction.north, position = {0, -15.5}}
 }
 
 local output_box = table.deepcopy(output_source)
@@ -68,7 +68,7 @@ output_box.production_type = "output"
 output_box.filter = "stellar-plasma"
 output_box.volume = 1000
 output_box.pipe_connections = {
-  {flow_direction = "output", direction = defines.direction.south, position = {0, 1}}
+  {flow_direction = "output", direction = defines.direction.south, position = {0, 15.5}}
 }
 
 converter.fluid_boxes = {input_box, output_box}
