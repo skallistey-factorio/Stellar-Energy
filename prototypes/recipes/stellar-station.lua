@@ -16,8 +16,8 @@ data:extend({
   },
   {
     type = "item", name = "stellar-station-core",
-    icon = "__space-age__/graphics/icons/space-platform-hub.png",
-    icon_size = 64, subgroup = "stellar-energy",
+    icon = "__stellar-energy__/graphics/icons/Stellar-Station-Core-icon.png",
+    icon_size = 256, subgroup = "stellar-energy",
     order = "z[stellar-station-core]",
     place_result = "stellar-station-core",
     stack_size = 1, weight = 1 * tons
