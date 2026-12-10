@@ -17,7 +17,7 @@ assert(input_source and output_source, "Stellar Energy could not find chemical p
 local converter = table.deepcopy(source)
 converter.name = "stellar-plasma-converter"
 converter.icon = "__stellar-energy__/graphics/icons/Stellar-Plasma-Converter-icon.png"
-converter.icon_size = 128
+converter.icon_size = 256
 converter.flags = {"placeable-player", "player-creation"}
 converter.minable = {mining_time = 1, result = "stellar-plasma-converter"}
 converter.max_health = 1500
