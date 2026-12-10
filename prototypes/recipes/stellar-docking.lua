@@ -2,8 +2,8 @@ data:extend({
   {
     type = "item",
     name = "stellar-station-docking-clamp",
-    icon = "__base__/graphics/icons/steel-chest.png",
-    icon_size = 64,
+    icon = "__stellar-energy__/graphics/icons/Stellar-Station-Docking-Node-icon.png",
+    icon_size = 256,
     subgroup = "stellar-energy",
     order = "z[docking]-a[station-clamp]",
     place_result = "stellar-station-docking-clamp",
@@ -12,8 +12,8 @@ data:extend({
   {
     type = "item",
     name = "stellar-ship-docking-clamp",
-    icon = "__base__/graphics/icons/steel-chest.png",
-    icon_size = 64,
+    icon = "__stellar-energy__/graphics/icons/Stellar-Platform-Docking-Adapter-icon.png",
+    icon_size = 256,
     subgroup = "stellar-energy",
     order = "z[docking]-b[ship-clamp]",
     place_result = "stellar-ship-docking-clamp",
