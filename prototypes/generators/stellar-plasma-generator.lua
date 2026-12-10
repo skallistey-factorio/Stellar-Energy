@@ -55,13 +55,9 @@ local fluid_box = table.deepcopy(source.fluid_box)
 fluid_box.production_type = "input"
 fluid_box.filter = "stellar-plasma"
 fluid_box.volume = config.buffer_volume
-for _, connection in ipairs(fluid_box.pipe_connections) do
-  if connection.direction == defines.direction.north then
-    connection.position = {0, -11}
-  elseif connection.direction == defines.direction.south then
-    connection.position = {0, 11}
-  end
-end
+fluid_box.pipe_connections = {
+  {direction = defines.direction.west, position = {-13, 3}}
+}
 generator.fluid_box = fluid_box
 generator.output_fluid_box = nil
 generator.spent_fluid = nil
