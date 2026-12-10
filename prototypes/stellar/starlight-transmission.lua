@@ -31,12 +31,32 @@ local function make_device(name, item_name, production_type, graphics_file, widt
   entity.fluid_box.volume = 10000
   entity.fluid_box.filter = "stellar-concentrated-starlight"
   entity.fluid_box.production_type = production_type
-  entity.fluid_box.pipe_connections = {
-    {direction = defines.direction.north, position = {0.5, -half_height + 0.5}},
-    {direction = defines.direction.east, position = {half_width - 0.5, 0.5}},
-    {direction = defines.direction.south, position = {0.5, half_height - 0.5}},
-    {direction = defines.direction.west, position = {-half_width + 0.5, 0.5}}
-  }
+  -- Pipe ports are defined by the requested tile numbers, counting from
+  -- the left edge or bottom edge of the artwork.
+  if name == "stellar-concentrated-starlight-transmitter" then
+    entity.fluid_box.pipe_connections = {
+      {direction = defines.direction.south, position = {-4, 9.5}}
+    }
+  elseif name == "stellar-concentrated-starlight-receiver" then
+    entity.fluid_box.pipe_connections = {
+      {direction = defines.direction.west, position = {-10.5, 8}},
+      {direction = defines.direction.east, position = {10.5, 8}},
+      {direction = defines.direction.south, position = {-4.5, 13}},
+      {direction = defines.direction.south, position = {5.5, 13}}
+    }
+  elseif name == "stellar-orbit-starlight-transmitter" then
+    entity.fluid_box.pipe_connections = {
+      {direction = defines.direction.south, position = {-6.5, 13}},
+      {direction = defines.direction.south, position = {6.5, 13}}
+    }
+  elseif name == "stellar-planet-starlight-receiver" then
+    entity.fluid_box.pipe_connections = {
+      {direction = defines.direction.south, position = {-7, 9}},
+      {direction = defines.direction.south, position = {8, 9}}
+    }
+  else
+    error("Stellar Energy: no pipe connection layout defined for " .. name)
+  end
 
   entity.window_bounding_box = {{-1, -1}, {1, 1}}
   entity.flow_length_in_ticks = 360
