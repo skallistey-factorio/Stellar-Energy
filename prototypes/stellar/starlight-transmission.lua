@@ -14,7 +14,7 @@ local function make_device(name, item_name, production_type, graphics_file, widt
   local entity = table.deepcopy(source)
   entity.name = name
   entity.icon = entity_icons[name]
-  entity.icon_size = 128
+  entity.icon_size = 256
   entity.flags = {"placeable-player", "player-creation"}
   entity.minable = {mining_time = 1, result = item_name}
   entity.max_health = 5000
@@ -127,7 +127,7 @@ local function make_planet_device(name, item_name, production_type, graphics_fil
   local entity = table.deepcopy(source)
   entity.name = name
   entity.icon = entity_icons[name]
-  entity.icon_size = 128
+  entity.icon_size = 256
   entity.flags = {"placeable-player", "player-creation"}
   entity.minable = {mining_time = 1, result = item_name}
   entity.max_health = 5000
