@@ -223,6 +223,10 @@ local function unlink(transmitter_id, force)
 end
 
 local function transfer_pair(transmitter, receiver, dt, distances)
+  -- Fluidbox amounts are internally quantized by the game. Avoid sending
+  -- positive Lua fractions that round down to zero in the FluidBox API.
+  local MIN_FLUID_AMOUNT = 0.001
+
   local source_fluid = transmitter.get_fluid(1)
   if not source_fluid or source_fluid.name ~= FLUID then return end
   local target_fluid = receiver.get_fluid(1)
@@ -249,21 +253,21 @@ local function transfer_pair(transmitter, receiver, dt, distances)
 
   local rate_limit = rule.units_per_second * dt
   local source_amount = math.min(source_fluid.amount, rate_limit, free_capacity / efficiency)
-  if source_amount <= 0 then return end
+  if source_amount < MIN_FLUID_AMOUNT then return end
 
   -- Factorio 2.1 remove_fluid takes a storage index and amount, and
   -- returns the actual Fluid record that was removed.
   local removed_fluid = transmitter.remove_fluid(1, source_amount)
   if not removed_fluid then return end
   local removed = removed_fluid.amount
-  if not removed or removed <= 0 then return end
+  if not removed or removed < MIN_FLUID_AMOUNT then return end
   local delivered = removed * efficiency
 
   -- Extremely small fractional transfers can underflow to zero. Fluidbox
   -- add_fluid rejects zero (and negative) amounts, so restore the source
   -- amount and skip this transfer instead of raising a runtime error.
-  if not (type(delivered) == "number" and delivered > 0) then
-    if removed > 0 then
+  if not (type(delivered) == "number" and delivered >= MIN_FLUID_AMOUNT) then
+    if removed >= MIN_FLUID_AMOUNT then
       transmitter.add_fluid(1, {
         name = FLUID,
         amount = removed,
@@ -281,7 +285,7 @@ local function transfer_pair(transmitter, receiver, dt, distances)
 
   if accepted + 0.000001 < delivered then
     local restore = removed * math.max(0, (delivered - accepted) / delivered)
-    if restore > 0 then
+    if restore >= MIN_FLUID_AMOUNT then
       transmitter.add_fluid(1, {
         name = FLUID,
         amount = restore,
