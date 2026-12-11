@@ -69,17 +69,27 @@ function M.open(player, entity)
   local old = get_frame(player)
   if valid(old) then old.destroy() end
 
-  local frame
+  local anchor_gui
   if entity.name == "stellar-plasma-converter" then
-    -- Assembly machines have a native relative-GUI anchor. Put maintenance
-    -- directly beside the recipe window instead of covering it.
+    anchor_gui = defines.relative_gui_type.assembling_machine_gui
+  elseif entity.name == "stellar-starlight-processor"
+      or entity.name == "stellar-concentrated-starlight-receiver"
+      or entity.name == "stellar-orbit-starlight-transmitter"
+      or entity.name == "stellar-planet-starlight-receiver" then
+    -- In Factorio 2.1 storage-tank controls use the pipe GUI anchor.
+    anchor_gui = defines.relative_gui_type.pipe_gui
+  end
+
+  local frame
+  if anchor_gui then
+    -- Place maintenance beside the native entity window, never over it.
     frame = player.gui.relative.add{
       type = "frame",
       name = FRAME_NAME,
       direction = "vertical",
       caption = {"", "Обслуживание: ", entity.localised_name},
       anchor = {
-        gui = defines.relative_gui_type.assembling_machine_gui,
+        gui = anchor_gui,
         position = defines.relative_gui_position.right
       }
     }
@@ -91,11 +101,10 @@ function M.open(player, entity)
       caption = {"", "Обслуживание: ", entity.localised_name}
     }
     frame.auto_center = false
-    -- Keep custom Stellar Energy windows centered and the maintenance panel
-    -- at the side. The receiver already uses the top-left corner for its
-    -- separate transmitter-link information panel.
-    local y = entity.name == "stellar-concentrated-starlight-receiver" and 180 or 20
-    frame.location = {x = 20, y = y}
+    -- Custom Stellar Energy windows remain centered; this separate panel
+    -- stays at the side. The receiver's old information panel is also kept
+    -- intact at the top-left, so it is not used as an anchor.
+    frame.location = {x = 20, y = 20}
   end
   frame.style.width = 390
 
