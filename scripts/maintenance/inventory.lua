@@ -32,7 +32,9 @@ function M.destroy(record)
           local stack = inv[i]
           if stack.valid_for_read then
             record.store.surface.spill_item_stack{
-              position = record.store.position, stack = stack,
+              position = record.store.position,
+              stack = {name = stack.name, count = stack.count,
+                quality = stack.quality and stack.quality.name or "normal"},
               force = record.store.force, enable_looted = true
             }
           end
