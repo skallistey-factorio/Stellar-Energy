@@ -134,16 +134,24 @@ function M.get_record(entity)
   return entity and entity.valid and state().records[key(entity)] or nil
 end
 function M.get_config(name) return configs[name] end
+local function chain_event(event_id, callback)
+  if not event_id then return end
+  local previous = script.get_event_handler(event_id)
+  script.on_event(event_id, function(event)
+    if previous then previous(event) end
+    callback(event)
+  end)
+end
 function M.register()
   local events = defines.events
   for _, id in ipairs({events.on_built_entity, events.on_robot_built_entity,
       events.on_space_platform_built_entity, events.script_raised_built,
       events.script_raised_revive}) do
-    script.on_event(id, on_built)
+    chain_event(id, on_built)
   end
   for _, id in ipairs({events.on_pre_player_mined_item, events.on_robot_pre_mined,
       events.on_entity_died}) do
-    script.on_event(id, on_removed)
+    chain_event(id, on_removed)
   end
   script.on_nth_tick(common.tick_interval, function()
     for id, record in pairs(state().records) do
