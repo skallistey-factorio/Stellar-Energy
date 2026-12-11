@@ -208,7 +208,7 @@ function M.register()
   -- It also opens maintenance for buildings that have no native GUI at all.
   chain_event(CUSTOM_INPUT, function(event)
     local player = game.get_player(event.player_index)
-    if not valid(player) or player.opened then return end
+    if not valid(player) or player.opened or event.in_gui then return end
     local entity = find_clicked_entity(player, event)
     if entity then M.open(player, entity) end
   end)
