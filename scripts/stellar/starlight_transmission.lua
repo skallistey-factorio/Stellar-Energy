@@ -258,6 +258,21 @@ local function transfer_pair(transmitter, receiver, dt, distances)
   local removed = removed_fluid.amount
   if not removed or removed <= 0 then return end
   local delivered = removed * efficiency
+
+  -- Extremely small fractional transfers can underflow to zero. Fluidbox
+  -- add_fluid rejects zero (and negative) amounts, so restore the source
+  -- amount and skip this transfer instead of raising a runtime error.
+  if not (type(delivered) == "number" and delivered > 0) then
+    if removed > 0 then
+      transmitter.add_fluid(1, {
+        name = FLUID,
+        amount = removed,
+        temperature = removed_fluid.temperature
+      })
+    end
+    return
+  end
+
   local accepted = receiver.add_fluid(1, {
     name = FLUID,
     amount = delivered,
@@ -265,12 +280,14 @@ local function transfer_pair(transmitter, receiver, dt, distances)
   }) or 0
 
   if accepted + 0.000001 < delivered then
-    local restore = removed * ((delivered - accepted) / delivered)
-    transmitter.add_fluid(1, {
-      name = FLUID,
-      amount = restore,
-      temperature = removed_fluid.temperature
-    })
+    local restore = removed * math.max(0, (delivered - accepted) / delivered)
+    if restore > 0 then
+      transmitter.add_fluid(1, {
+        name = FLUID,
+        amount = restore,
+        temperature = removed_fluid.temperature
+      })
+    end
   end
 end
 
