@@ -25,6 +25,10 @@ local function make_node(name, icon, graphics_file, width, height)
       {-half_width, -half_height},
       {half_width, half_height}
     },
+    -- Make the grid alignment explicit. Even dimensions are centered on
+    -- tile transitions, preventing an extra tile column at the east edge.
+    tile_width = width / 32,
+    tile_height = height / 32,
     drawing_box = {
       {-half_width, -half_height},
       {half_width, half_height}

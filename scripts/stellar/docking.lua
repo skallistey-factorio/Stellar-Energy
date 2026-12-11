@@ -222,7 +222,7 @@ local function is_legacy_edge_anchor(entity, bounds)
 end
 
 local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
-  if entry.placement_migration_version == 1 or entry.docked_copy_of
+  if entry.placement_migration_version == 2 or entry.docked_copy_of
     or entry.docked_platform_index then
     return
   end
@@ -237,35 +237,31 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
   end
 
   if node_is_on_facing_edge(entity, bounds, entry.direction, tile_lookup) then
-    entry.placement_migration_version = 1
+    entry.placement_migration_version = 2
     return
   end
 
-  -- Before the full-size footprint was introduced, nodes were anchored on
-  -- the outermost edge tile. Move only those legacy placements inward so
-  -- their new collision boxes sit completely on the platform foundation.
-  if not is_legacy_edge_anchor(entity, bounds) then
-    entry.placement_migration_version = 1
+  -- Re-align existing nodes to the exact edge of their full collision box.
+  -- Do not rely on the former 1x1 anchor position: explicit tile_width /
+  -- tile_height now control the building grid for new placements.
+  local box = entity.bounding_box
+  local target_x
+  if entry.direction == defines.direction.east then
+    target_x = bounds.right - (box.right_bottom.x - entity.position.x)
+  elseif entry.direction == defines.direction.west then
+    target_x = bounds.left - (box.left_top.x - entity.position.x)
+  else
+    entry.placement_migration_version = 2
     return
   end
 
   local half_width, half_height = entity_half_extents(entity)
   if not half_width or not half_height then return end
 
-  local target_x
-  if entry.direction == defines.direction.east then
-    target_x = bounds.right - half_width
-  elseif entry.direction == defines.direction.west then
-    target_x = bounds.left + half_width
-  else
-    entry.placement_migration_version = 1
-    return
-  end
-
   local min_y = math.ceil(bounds.top + half_height - GEOMETRY_EPSILON)
   local max_y = math.floor(bounds.bottom - half_height + GEOMETRY_EPSILON)
   if min_y > max_y then
-    entry.placement_migration_version = 1
+    entry.placement_migration_version = 2
     return
   end
 
@@ -285,16 +281,15 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
           {x = target_x, y = y}, half_width, half_height, tile_lookup
         ) then
         if entity.teleport({x = target_x, y = y}, nil, false, false) then
-          entry.placement_migration_version = 1
+          entry.placement_migration_version = 2
           return
         end
       end
     end
   end
 
-  -- A blocked legacy node is left untouched. The player can mine and
-  -- rebuild it at the new full-footprint edge position.
-  entry.placement_migration_version = 1
+  -- A blocked node is left untouched and checked again on the next scan.
+  -- Do not mark the migration complete until the full footprint is aligned.
 end
 
 local function make_area(bounds, dx, dy)
