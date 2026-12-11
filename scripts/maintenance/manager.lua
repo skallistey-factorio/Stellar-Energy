@@ -74,7 +74,7 @@ local function update_stock(record)
       local accepted = false
       for _, p in ipairs(record.constructions) do if stack.name == p.kit then accepted = true break end end
       if not accepted then
-        local spill = {name = stack.name, count = stack.count, quality = stack.quality}
+        local spill = {name = stack.name, count = stack.count, quality = stack.quality and stack.quality.name or "normal"}
         stack.clear()
         record.store.surface.spill_item_stack{
           position = record.store.position, stack = spill,
