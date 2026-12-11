@@ -44,13 +44,18 @@ end
 local function working(entity)
   if not (entity and entity.valid) then return false end
   if entity.status == defines.entity_status.working then return true end
-  -- Fluid devices do not expose a crafting status. Treat a non-empty working
-  -- fluidbox as active operation for wear accounting.
-  if entity.fluidbox and #entity.fluidbox > 0 then
-    for i = 1, #entity.fluidbox do
-      local fluid = entity.get_fluid(i)
-      if fluid and fluid.amount and fluid.amount > 0.001 then return true end
-    end
+  -- Fluid devices do not expose a crafting status. Not every LuaEntity has
+  -- a fluidbox property, so access it defensively before inspecting its slots.
+  local has_fluidbox, fluidbox = pcall(function() return entity.fluidbox end)
+  if has_fluidbox and fluidbox then
+    local has_fluid, active = pcall(function()
+      for i = 1, #fluidbox do
+        local fluid = entity.get_fluid(i)
+        if fluid and fluid.amount and fluid.amount > 0.001 then return true end
+      end
+      return false
+    end)
+    if has_fluid and active then return true end
   end
   if entity.name == "stellar-starlight-collector" then
     return entity.surface.find_entities_filtered{
