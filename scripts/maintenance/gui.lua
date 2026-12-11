@@ -35,6 +35,35 @@ local function destroy(player)
   get_gui_state()[player.index] = nil
 end
 
+local function get_part(record, part_id)
+  if not record then return nil end
+  for _, part in ipairs(record.constructions) do
+    if part.id == part_id then return part end
+  end
+  return nil
+end
+
+local function update_part_widgets(frame, part)
+  local slot = frame[PREFIX .. "slot-" .. part.id]
+  local progress = frame[PREFIX .. "condition-" .. part.id]
+  local wear_label = frame[PREFIX .. "wear-" .. part.id]
+
+  if valid(slot) then
+    slot.sprite = "item/" .. part.kit
+    slot.number = part.stock > 0 and part.stock or nil
+    slot.tooltip = {
+      "", game.item_prototypes[part.kit].localised_name,
+      "\\n", "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
+    }
+  end
+  if valid(progress) then
+    progress.value = math.max(0, math.min(1, 1 - part.wear / 100))
+  end
+  if valid(wear_label) then
+    wear_label.caption = string.format("%d%% износ", math.floor(part.wear))
+  end
+end
+
 local function refresh(player, entity)
   if not (valid(player) and valid(entity)) then return false end
   local record = manager.get_record(entity)
@@ -42,14 +71,7 @@ local function refresh(player, entity)
   if not (record and valid(frame)) then return false end
 
   for _, part in ipairs(record.constructions) do
-    local wear_label = frame[PREFIX .. "wear-" .. part.id]
-    local stock_label = frame[PREFIX .. "stock-" .. part.id]
-    if valid(wear_label) then
-      wear_label.caption = part.name .. " — износ: " .. math.floor(part.wear) .. "%"
-    end
-    if valid(stock_label) then
-      stock_label.caption = "Комплектов: " .. part.stock
-    end
+    update_part_widgets(frame, part)
   end
 
   local efficiency = frame[PREFIX .. "efficiency"]
@@ -58,6 +80,53 @@ local function refresh(player, entity)
       .. math.floor((record.performance or 1) * 100) .. "%"
   end
   return true
+end
+
+local function add_construction_row(frame, part)
+  local section = frame.add{
+    type = "flow",
+    direction = "vertical"
+  }
+  section.style.vertical_spacing = 3
+
+  local title = section.add{
+    type = "label",
+    caption = part.name
+  }
+  title.style.font = "default-bold"
+
+  local row = section.add{
+    type = "flow",
+    direction = "horizontal"
+  }
+  row.style.vertical_align = "center"
+
+  local slot = row.add{
+    type = "sprite-button",
+    name = PREFIX .. "slot-" .. part.id,
+    sprite = "item/" .. part.kit,
+    style = "slot_button",
+    tags = {maintenance_part_id = part.id},
+    tooltip = game.item_prototypes[part.kit].localised_name
+  }
+  slot.number = part.stock > 0 and part.stock or nil
+
+  local progress = row.add{
+    type = "progressbar",
+    name = PREFIX .. "condition-" .. part.id,
+    value = math.max(0, 1 - part.wear / 100)
+  }
+  progress.style.width = 205
+  progress.style.height = 18
+
+  local wear = row.add{
+    type = "label",
+    name = PREFIX .. "wear-" .. part.id,
+    caption = string.format("%d%% износ", math.floor(part.wear))
+  }
+  wear.style.width = 76
+
+  section.add{type = "line"}
 end
 
 function M.open(player, entity)
@@ -76,13 +145,12 @@ function M.open(player, entity)
       or entity.name == "stellar-concentrated-starlight-receiver"
       or entity.name == "stellar-orbit-starlight-transmitter"
       or entity.name == "stellar-planet-starlight-receiver" then
-    -- In Factorio 2.1 storage-tank controls use the pipe GUI anchor.
+    -- Storage-tank windows use the pipe GUI anchor in Factorio 2.1.
     anchor_gui = defines.relative_gui_type.pipe_gui
   end
 
   local frame
   if anchor_gui then
-    -- Place maintenance beside the native entity window, never over it.
     frame = player.gui.relative.add{
       type = "frame",
       name = FRAME_NAME,
@@ -101,34 +169,19 @@ function M.open(player, entity)
       caption = {"", "Обслуживание: ", entity.localised_name}
     }
     frame.auto_center = false
-    -- Custom Stellar Energy windows remain centered; this separate panel
-    -- stays at the side. The receiver's old information panel is also kept
-    -- intact at the top-left, so it is not used as an anchor.
+    -- Docking settings and other custom windows remain untouched.
+    -- This maintenance window is a separate panel at the upper-left.
     frame.location = {x = 20, y = 20}
   end
-  frame.style.width = 390
+  frame.style.width = 420
 
   frame.add{
     type = "label",
-    caption = "Состояние конструкций и ремонтные запасы"
+    caption = "Состояние конструкций и ремонтные комплекты"
   }
 
   for _, part in ipairs(record.constructions) do
-    local row = frame.add{
-      type = "flow",
-      direction = "horizontal"
-    }
-    local wear = row.add{
-      type = "label",
-      name = PREFIX .. "wear-" .. part.id,
-      caption = part.name .. " — износ: " .. math.floor(part.wear) .. "%"
-    }
-    wear.style.horizontally_stretchable = true
-    row.add{
-      type = "label",
-      name = PREFIX .. "stock-" .. part.id,
-      caption = "Комплектов: " .. part.stock
-    }
+    add_construction_row(frame, part)
   end
 
   frame.add{
@@ -167,15 +220,13 @@ local function find_clicked_entity(player, event)
     return selected
   end
 
-  -- Fallback for the first click before the selection cache has updated.
   if not valid(player.surface) then return nil end
-  local names = manager.get_config_names()
   local found = player.surface.find_entities_filtered{
     area = {
       {x = position.x - 0.25, y = position.y - 0.25},
       {x = position.x + 0.25, y = position.y + 0.25}
     },
-    name = names
+    name = manager.get_config_names()
   }
   for _, entity in pairs(found or {}) do
     if valid(entity) and manager.get_config(entity.name)
@@ -184,6 +235,35 @@ local function find_clicked_entity(player, event)
     end
   end
   return nil
+end
+
+local function transfer_from_cursor(player, entity, part)
+  local record = manager.get_record(entity)
+  local cursor = player.cursor_stack
+  if not (record and valid(record.store) and cursor and cursor.valid) then return end
+  local inv = record.store.get_inventory(defines.inventory.chest)
+  if not (inv and inv.valid) then return end
+
+  if cursor.valid_for_read then
+    -- Only the exact repair kit for the clicked construction is accepted.
+    if cursor.name ~= part.kit then return end
+    local inserted = inv.insert{
+      name = cursor.name,
+      count = cursor.count,
+      quality = cursor.quality and cursor.quality.name or "normal"
+    }
+    if inserted > 0 then cursor.count = cursor.count - inserted end
+    return
+  end
+
+  -- With an empty cursor, clicking the cell takes that construction's kit.
+  local stored = inv.find_item_stack(part.kit)
+  if not (stored and stored.valid_for_read) then return end
+  local prototype = game.item_prototypes[part.kit]
+  local count = math.min(stored.count, prototype.stack_size)
+  local quality_name = stored.quality and stored.quality.name or "normal"
+  cursor.set_stack{name = part.kit, count = count, quality = quality_name}
+  stored.count = stored.count - count
 end
 
 local function chain_event(event_id, callback)
@@ -198,7 +278,7 @@ end
 function M.register()
   get_gui_state()
 
-  -- Entity GUIs stay untouched. This only adds a separate screen panel.
+  -- Existing native and mod-specific entity windows are not replaced.
   chain_event(defines.events.on_gui_opened, function(event)
     local player = game.get_player(event.player_index)
     local entity = event.entity
@@ -208,16 +288,36 @@ function M.register()
   end)
 
   chain_event(defines.events.on_gui_click, function(event)
+    local player = game.get_player(event.player_index)
     local element = event.element
-    if not (valid(element) and element.name == CLOSE_NAME) then return end
-    destroy(game.get_player(event.player_index))
+    if not (valid(player) and valid(element)) then return end
+
+    if element.name == CLOSE_NAME then
+      destroy(player)
+      return
+    end
+
+    local tags = element.tags
+    local part_id = tags and tags.maintenance_part_id
+    if not part_id then return end
+
+    local state = get_gui_state()[player.index]
+    local entity = state and state.entity
+    local record = valid(entity) and manager.get_record(entity) or nil
+    local part = get_part(record, part_id)
+    if not part then return end
+
+    transfer_from_cursor(player, entity, part)
+    update_stock(record)
+    record.performance = record.performance or 1
+    refresh(player, entity)
   end)
 
-  -- Reuse the existing world-click input registered by the docking system.
-  -- It also opens maintenance for buildings that have no native GUI at all.
+  -- Docking's own input handler opens its settings GUI first. Do not gate
+  -- maintenance on player.opened: both windows are intentionally independent.
   chain_event(CUSTOM_INPUT, function(event)
     local player = game.get_player(event.player_index)
-    if not valid(player) or player.opened or event.in_gui then return end
+    if not valid(player) or event.in_gui then return end
     local entity = find_clicked_entity(player, event)
     if entity then M.open(player, entity) end
   end)
