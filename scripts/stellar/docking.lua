@@ -204,7 +204,11 @@ local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_l
   end
 
   if selected_direction == defines.direction.west then
-    return math.abs(box.left_top.x - bounds.left) <= GEOMETRY_EPSILON
+    local expected_left = bounds.left
+    if entity.name == SHIP_CLAMP then
+      expected_left = expected_left + 0.01
+    end
+    return math.abs(box.left_top.x - expected_left) <= GEOMETRY_EPSILON
   elseif selected_direction == defines.direction.east then
     local expected_right = bounds.right
     if entity.name == STATION_CLAMP then
@@ -221,7 +225,7 @@ local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_l
 end
 
 local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
-  if entry.placement_migration_version == 3 or entry.docked_copy_of
+  if entry.placement_migration_version == 4 or entry.docked_copy_of
     or entry.docked_platform_index then
     return
   end
@@ -236,7 +240,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
   end
 
   if node_is_on_facing_edge(entity, bounds, entry.direction, tile_lookup) then
-    entry.placement_migration_version = 3
+    entry.placement_migration_version = 4
     return
   end
 
@@ -252,9 +256,13 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
     end
     target_x = expected_right - (box.right_bottom.x - entity.position.x)
   elseif entry.direction == defines.direction.west then
-    target_x = bounds.left - (box.left_top.x - entity.position.x)
+    local expected_left = bounds.left
+    if entity.name == SHIP_CLAMP then
+      expected_left = expected_left + 0.01
+    end
+    target_x = expected_left - (box.left_top.x - entity.position.x)
   else
-    entry.placement_migration_version = 3
+    entry.placement_migration_version = 4
     return
   end
 
@@ -264,7 +272,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
   local min_y = math.ceil(bounds.top + half_height - GEOMETRY_EPSILON)
   local max_y = math.floor(bounds.bottom - half_height + GEOMETRY_EPSILON)
   if min_y > max_y then
-    entry.placement_migration_version = 3
+    entry.placement_migration_version = 4
     return
   end
 
@@ -284,7 +292,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
           {x = target_x, y = y}, half_width, half_height, tile_lookup
         ) then
         if entity.teleport({x = target_x, y = y}, nil, false, false) then
-          entry.placement_migration_version = 3
+          entry.placement_migration_version = 4
           return
         end
       end
