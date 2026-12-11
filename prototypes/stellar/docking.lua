@@ -21,7 +21,7 @@ local function make_node(name, icon, graphics_file, width, height)
     -- The 0.01-tile clearance prevents Factorio's tile placement checks
     -- from treating a touching boundary as occupying the neighbouring row
     -- or column. The visible selection/drawing boxes remain exactly 24x24.
-    collision_box[1][1] = -half_width
+    collision_box[1][1] = -half_width + 0.01
     collision_box[2][1] = half_width - 0.01
     collision_box[1][2] = -half_height + 0.01
     collision_box[2][2] = half_height - 0.01
