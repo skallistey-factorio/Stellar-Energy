@@ -52,7 +52,7 @@ local function update_part_widgets(frame, part)
     slot.sprite = "item/" .. part.kit
     slot.number = part.stock > 0 and part.stock or nil
     slot.tooltip = {
-      "", game.item_prototypes[part.kit].localised_name,
+      "", prototypes.item[part.kit].localised_name,
       "\n", "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
     }
   end
@@ -107,7 +107,7 @@ local function add_construction_row(frame, part)
     sprite = "item/" .. part.kit,
     style = "slot_button",
     tags = {maintenance_part_id = part.id},
-    tooltip = game.item_prototypes[part.kit].localised_name
+    tooltip = prototypes.item[part.kit].localised_name
   }
   slot.number = part.stock > 0 and part.stock or nil
 
@@ -259,7 +259,7 @@ local function transfer_from_cursor(player, entity, part)
   -- With an empty cursor, clicking the cell takes that construction's kit.
   local stored = inv.find_item_stack(part.kit)
   if not (stored and stored.valid_for_read) then return end
-  local prototype = game.item_prototypes[part.kit]
+  local prototype = prototypes.item[part.kit]
   local count = math.min(stored.count, prototype.stack_size)
   local quality_name = stored.quality and stored.quality.name or "normal"
   cursor.set_stack{name = part.kit, count = count, quality = quality_name}
