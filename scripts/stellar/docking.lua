@@ -188,37 +188,36 @@ end
 local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_lookup)
   if not valid(entity) or not bounds or not DIR[selected_direction] then return false end
 
-  -- Validate the complete physical footprint, not just the old 1x1 anchor.
-  local box = entity.bounding_box
-  if box.left_top.x < bounds.left - GEOMETRY_EPSILON
-    or box.left_top.y < bounds.top - GEOMETRY_EPSILON
-    or box.right_bottom.x > bounds.right + GEOMETRY_EPSILON
-    or box.right_bottom.y > bounds.bottom + GEOMETRY_EPSILON
+  -- The yellow selection outline defines where the player places the node
+  -- against the platform edge. The collision box is deliberately inset by
+  -- 0.01 tile, so it must not be used for the edge-alignment comparison.
+  -- Keep using the physical collision box below to verify foundation coverage.
+  local collision_box = entity.bounding_box
+  if collision_box.left_top.x < bounds.left - GEOMETRY_EPSILON
+    or collision_box.left_top.y < bounds.top - GEOMETRY_EPSILON
+    or collision_box.right_bottom.x > bounds.right + GEOMETRY_EPSILON
+    or collision_box.right_bottom.y > bounds.bottom + GEOMETRY_EPSILON
     or not footprint_has_foundation(
       entity.position,
-      (box.right_bottom.x - box.left_top.x) / 2,
-      (box.right_bottom.y - box.left_top.y) / 2,
+      (collision_box.right_bottom.x - collision_box.left_top.x) / 2,
+      (collision_box.right_bottom.y - collision_box.left_top.y) / 2,
       tile_lookup
     ) then
     return false
   end
 
+  -- selection_box is the exact 24x24 / 20x20 visible placement outline.
+  -- Compare that outline with the platform's tile boundary; the 0.01
+  -- collision inset is intentionally ignored for this specific check.
+  local selection_box = entity.selection_box
   if selected_direction == defines.direction.west then
-    local expected_left = bounds.left
-    if entity.name == SHIP_CLAMP then
-      expected_left = expected_left + 0.01
-    end
-    return math.abs(box.left_top.x - expected_left) <= GEOMETRY_EPSILON
+    return math.abs(selection_box.left_top.x - bounds.left) <= DOCKING_GRID_ALIGNMENT_EPSILON
   elseif selected_direction == defines.direction.east then
-    local expected_right = bounds.right
-    if entity.name == STATION_CLAMP then
-      expected_right = expected_right - STATION_CONNECTOR_EDGE_INSET
-    end
-    return math.abs(box.right_bottom.x - expected_right) <= GEOMETRY_EPSILON
+    return math.abs(selection_box.right_bottom.x - bounds.right) <= DOCKING_GRID_ALIGNMENT_EPSILON
   elseif selected_direction == defines.direction.north then
-    return math.abs(box.left_top.y - bounds.top) <= GEOMETRY_EPSILON
+    return math.abs(selection_box.left_top.y - bounds.top) <= DOCKING_GRID_ALIGNMENT_EPSILON
   elseif selected_direction == defines.direction.south then
-    return math.abs(box.right_bottom.y - bounds.bottom) <= GEOMETRY_EPSILON
+    return math.abs(selection_box.right_bottom.y - bounds.bottom) <= DOCKING_GRID_ALIGNMENT_EPSILON
   end
 
   return false
