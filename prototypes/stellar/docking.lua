@@ -25,6 +25,13 @@ local function make_node(name, icon, graphics_file, width, height)
     collision_box[2][1] = half_width - 0.01
     collision_box[1][2] = -half_height + 0.01
     collision_box[2][2] = half_height - 0.01
+  elseif name == "stellar-ship-docking-clamp" then
+    -- Apply the same clearance to every edge of the 20x20 ship adapter.
+    -- Its visual selection/drawing boxes remain exactly 20x20.
+    collision_box[1][1] = -half_width + 0.01
+    collision_box[2][1] = half_width - 0.01
+    collision_box[1][2] = -half_height + 0.01
+    collision_box[2][2] = half_height - 0.01
   end
 
   return {
