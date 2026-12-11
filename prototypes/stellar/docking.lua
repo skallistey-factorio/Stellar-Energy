@@ -3,9 +3,8 @@
 -- need an entity-type migration. Their custom GUI is opened by a world-click input.
 
 local function make_node(name, icon, graphics_file, width, height)
-  -- The full-size artwork extends beyond the one-tile docking anchor.
-  -- Keep collision/selection at the anchor so the node can be placed on a
-  -- platform edge, while drawing_box covers the complete native-size sprite.
+  -- 32 pixels equal one Factorio tile. Use the complete PNG dimensions for
+  -- the physical footprint as well as the visible drawing footprint.
   local half_width = width / 64
   local half_height = height / 64
 
@@ -17,8 +16,15 @@ local function make_node(name, icon, graphics_file, width, height)
     flags = {"placeable-player", "player-creation"},
     max_health = 500,
     minable = {mining_time = 0.5, result = name},
-    collision_box = {{-0.45, -0.45}, {0.45, 0.45}},
-    selection_box = {{-0.5, -0.5}, {0.5, 0.5}},
+    -- Full physical footprints: 768px = 24x24 tiles; 640px = 20x20 tiles.
+    collision_box = {
+      {-half_width, -half_height},
+      {half_width, half_height}
+    },
+    selection_box = {
+      {-half_width, -half_height},
+      {half_width, half_height}
+    },
     drawing_box = {
       {-half_width, -half_height},
       {half_width, half_height}

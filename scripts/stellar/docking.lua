@@ -29,29 +29,8 @@ local DIR = {
   [defines.direction.west] = {x = -1, y = 0, name = "west"}
 }
 
-local DIRECTION_VALUES = {
-  defines.direction.north,
-  defines.direction.east,
-  defines.direction.south,
-  defines.direction.west
-}
-
-local DIRECTION_ITEMS = {
-  {"stellar-energy.docking-direction-north"},
-  {"stellar-energy.docking-direction-east"},
-  {"stellar-energy.docking-direction-south"},
-  {"stellar-energy.docking-direction-west"}
-}
-
 local function default_direction(kind)
   return kind == "ship" and defines.direction.west or defines.direction.east
-end
-
-local function direction_index(direction)
-  for index, value in ipairs(DIRECTION_VALUES) do
-    if value == direction then return index end
-  end
-  return 1
 end
 
 local OPPOSITE = {
@@ -103,7 +82,8 @@ local function ensure_node(entity)
   if entry and entry.entity == entity then
     entry.platform = get_platform(entity)
     entry.kind = kind
-    entry.direction = entry.direction or default_direction(kind)
+    -- Direction is determined by the fixed artwork, never by saved GUI state.
+    entry.direction = default_direction(kind)
     return entry
   end
 
@@ -178,23 +158,143 @@ local function get_foundation_bounds(surface)
   }, positions, lookup
 end
 
-local function node_is_on_facing_edge(entity, bounds, selected_direction)
+local GEOMETRY_EPSILON = 0.001
+
+local function entity_half_extents(entity)
+  if not valid(entity) then return nil end
+  local box = entity.bounding_box
+  return (box.right_bottom.x - box.left_top.x) / 2,
+    (box.right_bottom.y - box.left_top.y) / 2
+end
+
+local function footprint_has_foundation(position, half_width, half_height, tile_lookup)
+  if not tile_lookup then return false end
+
+  local left = math.floor(position.x - half_width + GEOMETRY_EPSILON)
+  local top = math.floor(position.y - half_height + GEOMETRY_EPSILON)
+  local right = math.ceil(position.x + half_width - GEOMETRY_EPSILON) - 1
+  local bottom = math.ceil(position.y + half_height - GEOMETRY_EPSILON) - 1
+
+  for x = left, right do
+    for y = top, bottom do
+      if not tile_lookup[tile_key(x, y)] then return false end
+    end
+  end
+  return true
+end
+
+local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_lookup)
   if not valid(entity) or not bounds or not DIR[selected_direction] then return false end
 
-  local x = math.floor(entity.position.x)
-  local y = math.floor(entity.position.y)
+  -- Validate the complete physical footprint, not just the old 1x1 anchor.
+  local box = entity.bounding_box
+  if box.left_top.x < bounds.left - GEOMETRY_EPSILON
+    or box.left_top.y < bounds.top - GEOMETRY_EPSILON
+    or box.right_bottom.x > bounds.right + GEOMETRY_EPSILON
+    or box.right_bottom.y > bounds.bottom + GEOMETRY_EPSILON
+    or not footprint_has_foundation(
+      entity.position,
+      (box.right_bottom.x - box.left_top.x) / 2,
+      (box.right_bottom.y - box.left_top.y) / 2,
+      tile_lookup
+    ) then
+    return false
+  end
 
   if selected_direction == defines.direction.west then
-    return x == bounds.left
+    return math.abs(box.left_top.x - bounds.left) <= GEOMETRY_EPSILON
   elseif selected_direction == defines.direction.east then
-    return x == bounds.right - 1
+    return math.abs(box.right_bottom.x - bounds.right) <= GEOMETRY_EPSILON
   elseif selected_direction == defines.direction.north then
-    return y == bounds.top
+    return math.abs(box.left_top.y - bounds.top) <= GEOMETRY_EPSILON
   elseif selected_direction == defines.direction.south then
-    return y == bounds.bottom - 1
+    return math.abs(box.right_bottom.y - bounds.bottom) <= GEOMETRY_EPSILON
   end
 
   return false
+end
+
+local function is_legacy_edge_anchor(entity, bounds)
+  local x = math.floor(entity.position.x)
+  local y = math.floor(entity.position.y)
+  return x == bounds.left or x == bounds.right - 1
+    or y == bounds.top or y == bounds.bottom - 1
+end
+
+local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
+  if entry.placement_migration_version == 1 or entry.docked_copy_of
+    or entry.docked_platform_index then
+    return
+  end
+
+  local platform = get_platform(entity)
+  if valid(platform) then
+    local docks = get_state().docks or {}
+    if docks[platform.index] then return end
+    for _, dock in pairs(docks) do
+      if dock.station_platform_index == platform.index then return end
+    end
+  end
+
+  if node_is_on_facing_edge(entity, bounds, entry.direction, tile_lookup) then
+    entry.placement_migration_version = 1
+    return
+  end
+
+  -- Before the full-size footprint was introduced, nodes were anchored on
+  -- the outermost edge tile. Move only those legacy placements inward so
+  -- their new collision boxes sit completely on the platform foundation.
+  if not is_legacy_edge_anchor(entity, bounds) then
+    entry.placement_migration_version = 1
+    return
+  end
+
+  local half_width, half_height = entity_half_extents(entity)
+  if not half_width or not half_height then return end
+
+  local target_x
+  if entry.direction == defines.direction.east then
+    target_x = bounds.right - half_width
+  elseif entry.direction == defines.direction.west then
+    target_x = bounds.left + half_width
+  else
+    entry.placement_migration_version = 1
+    return
+  end
+
+  local min_y = math.ceil(bounds.top + half_height - GEOMETRY_EPSILON)
+  local max_y = math.floor(bounds.bottom - half_height + GEOMETRY_EPSILON)
+  if min_y > max_y then
+    entry.placement_migration_version = 1
+    return
+  end
+
+  local preferred_y = math.floor(entity.position.y + 0.5)
+  preferred_y = math.max(min_y, math.min(max_y, preferred_y))
+
+  -- Prefer the previous cross-axis position, then search nearby rows if that
+  -- part of the platform does not have enough foundation or is obstructed.
+  for distance = 0, max_y - min_y do
+    local candidates = distance == 0
+      and {preferred_y}
+      or {preferred_y - distance, preferred_y + distance}
+
+    for _, y in ipairs(candidates) do
+      if y >= min_y and y <= max_y
+        and footprint_has_foundation(
+          {x = target_x, y = y}, half_width, half_height, tile_lookup
+        ) then
+        if entity.teleport({x = target_x, y = y}, nil, false, false) then
+          entry.placement_migration_version = 1
+          return
+        end
+      end
+    end
+  end
+
+  -- A blocked legacy node is left untouched. The player can mine and
+  -- rebuild it at the new full-footprint edge position.
+  entry.placement_migration_version = 1
 end
 
 local function make_area(bounds, dx, dy)
@@ -365,14 +465,20 @@ local function create_reservation(station_node, ship_entry)
     return false, {"stellar-energy.docking-gui-wrong-force"}
   end
 
-  local station_bounds = get_foundation_bounds(station_platform.surface)
-  local ship_bounds, ship_tile_positions = get_foundation_bounds(ship_platform.surface)
+  local station_bounds, _, station_tile_lookup =
+    get_foundation_bounds(station_platform.surface)
+  local ship_bounds, ship_tile_positions, ship_tile_lookup =
+    get_foundation_bounds(ship_platform.surface)
   if not station_bounds or not ship_bounds or not ship_tile_positions then
     return false, {"stellar-energy.docking-gui-no-foundation"}
   end
 
-  if not node_is_on_facing_edge(station_node, station_bounds, station_entry.direction)
-    or not node_is_on_facing_edge(ship_node, ship_bounds, ship_entry.direction) then
+  if not node_is_on_facing_edge(
+      station_node, station_bounds, station_entry.direction, station_tile_lookup
+    )
+    or not node_is_on_facing_edge(
+      ship_node, ship_bounds, ship_entry.direction, ship_tile_lookup
+    ) then
     return false, {"stellar-energy.docking-gui-not-edge"}
   end
 
@@ -381,16 +487,43 @@ local function create_reservation(station_node, ship_entry)
   end
 
   local direction = DIR[station_entry.direction]
+  local station_box = station_node.bounding_box
+  local ship_box = ship_node.bounding_box
+
+  local station_extent
+  local ship_extent
+  if direction.x > 0 then
+    station_extent = station_box.right_bottom.x - station_node.position.x
+    ship_extent = ship_node.position.x - ship_box.left_top.x
+  elseif direction.x < 0 then
+    station_extent = station_node.position.x - station_box.left_top.x
+    ship_extent = ship_box.right_bottom.x - ship_node.position.x
+  elseif direction.y > 0 then
+    station_extent = station_box.right_bottom.y - station_node.position.y
+    ship_extent = ship_node.position.y - ship_box.left_top.y
+  else
+    station_extent = station_node.position.y - station_box.left_top.y
+    ship_extent = ship_box.right_bottom.y - ship_node.position.y
+  end
+
+  -- Place the ship so the two full-size collision footprints meet edge to
+  -- edge. The old 1-tile anchor offset would overlap the new large structures.
+  local connector_distance = station_extent + ship_extent
   local destination_ship_node = {
-    x = math.floor(station_node.position.x) + direction.x + 0.5,
-    y = math.floor(station_node.position.y) + direction.y + 0.5
+    x = station_node.position.x + direction.x * connector_distance,
+    y = station_node.position.y + direction.y * connector_distance
   }
 
   local dx = destination_ship_node.x - ship_node.position.x
   local dy = destination_ship_node.y - ship_node.position.y
-  if dx ~= math.floor(dx) or dy ~= math.floor(dy) then
+  local aligned_dx = math.floor(dx + 0.5)
+  local aligned_dy = math.floor(dy + 0.5)
+  if math.abs(dx - aligned_dx) > GEOMETRY_EPSILON
+    or math.abs(dy - aligned_dy) > GEOMETRY_EPSILON then
     return false, {"stellar-energy.docking-gui-alignment-error"}
   end
+  dx = aligned_dx
+  dy = aligned_dy
 
   local area = make_area(ship_bounds, dx, dy)
   local surface = station_platform.surface
@@ -474,12 +607,6 @@ local function create_reservation(station_node, ship_entry)
     ship_bounds.width,
     ship_bounds.height
   }
-end
-
-local function direction_name(direction_value)
-  local direction = DIR[direction_value]
-  return direction and {"stellar-energy.docking-direction-" .. direction.name}
-    or {"stellar-energy.docking-direction-unknown"}
 end
 
 local function destroy_gui(player, expected_frame)
@@ -571,24 +698,6 @@ local function update_target_dropdown(dropdown, station_entry)
   dropdown.selected_index = selected_index
 end
 
-local function add_direction_selector(frame, entry)
-  frame.add{
-    type = "label",
-    caption = {"stellar-energy.docking-gui-direction-label"}
-  }
-  local dropdown = frame.add{
-    type = "drop-down",
-    name = "se_docking_direction",
-    items = DIRECTION_ITEMS,
-    selected_index = direction_index(entry.direction),
-    enabled = entry.docked_platform_index == nil
-  }
-  dropdown.tags = {
-    se_docking_action = "set-direction",
-    unit_number = entry.entity.unit_number
-  }
-end
-
 local function open_gui(player, entity, message)
   if not valid(player) or not valid(entity) then return end
   local entry = ensure_node(entity)
@@ -628,8 +737,6 @@ local function open_gui(player, entity, message)
     type = "label",
     caption = {"stellar-energy.docking-gui-node-id", entry.id}
   }
-
-  add_direction_selector(frame, entry)
 
   if entry.kind == "ship" then
     local platform = entry.platform
@@ -755,11 +862,6 @@ local function refresh_open_gui(player, entity, message)
   end
 
   local entry = ensure_node(entity)
-  local direction_dropdown = frame["se_docking_direction"]
-  if valid(direction_dropdown) then
-    direction_dropdown.selected_index = direction_index(entry.direction)
-    direction_dropdown.enabled = entry.docked_platform_index == nil
-  end
 
   if entry.kind == "station" then
     update_target_dropdown(frame["se_docking_target_id"], entry)
@@ -973,76 +1075,14 @@ end
 
 local ensure_direction_visual
 
-local function refresh_reservations_for_ship(ship_entry)
-  local state = get_state()
-  for station_unit, station_entry in pairs(state.nodes_by_unit) do
-    if station_entry.kind == "station" and station_entry.target_id == ship_entry.id
-      and valid(station_entry.entity) then
-      clear_reservation(station_unit)
-      local ok = create_reservation(station_entry.entity, ship_entry)
-      if not ok then
-        station_entry.reservation = nil
-      end
-    end
-  end
-end
+ensure_direction_visual = function(entry)
+  if not entry then return end
 
-function M.on_gui_selection_state_changed(event)
-  local element = event.element
-  if not valid(element) then return end
-  local tags = element.tags
-  if not tags or tags.se_docking_action ~= "set-direction" then return end
-
-  local player = game.get_player(event.player_index)
-  local entry = get_entry_by_unit(tags.unit_number)
-  if not valid(player) or not entry or not valid(entry.entity) then return end
-
-  local new_direction = DIRECTION_VALUES[element.selected_index]
-  if not new_direction or entry.direction == new_direction then return end
-
-  entry.direction = new_direction
+  -- The artwork itself permanently shows the connector direction. Remove
+  -- legacy directional overlay lines left by older versions of the mod.
   destroy_render(entry.direction_render_id)
   entry.direction_render_id = nil
-  ensure_direction_visual(entry)
-
-  local message = {"stellar-energy.docking-gui-direction-updated"}
-  if entry.kind == "station" and entry.target_id then
-    local ship_entry = resolve_node(entry.target_id)
-    clear_reservation(entry.entity.unit_number)
-    if ship_entry then
-      local ok, result = create_reservation(entry.entity, ship_entry)
-      if not ok then message = result end
-    end
-  elseif entry.kind == "ship" then
-    refresh_reservations_for_ship(entry)
-    message = {"stellar-energy.docking-gui-direction-updated"}
-  end
-
-  refresh_open_gui(player, entry.entity, message)
-end
-
-ensure_direction_visual = function(entry)
-  if not valid(entry.entity) then return end
-
-  local id = entry.direction_render_id
-  local object = id and rendering.get_object_by_id(id)
-  if valid(object) and entry.render_direction == entry.direction then return end
-  if valid(object) then object.destroy() end
-
-  local direction_value = entry.direction or default_direction(entry.kind)
-  local vector = DIR[direction_value]
-  if not vector then return end
-
-  local p = entry.entity.position
-  local render_object = rendering.draw_line{
-    surface = entry.entity.surface,
-    from = {x = p.x, y = p.y},
-    to = {x = p.x + vector.x * 1.25, y = p.y + vector.y * 1.25},
-    color = {r = 0.25, g = 0.85, b = 1, a = 0.95},
-    width = 4
-  }
-  entry.direction_render_id = render_object.id
-  entry.render_direction = direction_value
+  entry.render_direction = nil
 end
 
 local function entity_inside_footprint(entity, tile_lookup)
@@ -1756,12 +1796,22 @@ local function scan_nodes()
     for _, platform in pairs(force.platforms) do
       if valid(platform) and valid(platform.surface) then
         ensure_station_floor_ghosts(platform)
+        local platform_bounds, _, platform_tile_lookup =
+          get_foundation_bounds(platform.surface)
+
         for _, name in ipairs({STATION_CLAMP, SHIP_CLAMP}) do
           local entities = platform.surface.find_entities_filtered{name = name}
           for _, entity in pairs(entities) do
             entity.rotatable = false
             local entry = ensure_node(entity)
-            if entry then ensure_direction_visual(entry) end
+            if entry then
+              if platform_bounds then
+                migrate_legacy_node_position(
+                  entity, entry, platform_bounds, platform_tile_lookup
+                )
+              end
+              ensure_direction_visual(entry)
+            end
           end
         end
       end
@@ -2026,6 +2076,25 @@ function M.refresh_all()
   end
 
   scan_nodes()
+
+  -- Saved reservations were calculated for the former 1x1 anchors. Rebuild
+  -- every undocked station berth with the new full-size node geometry.
+  for station_unit, station_entry in pairs(state.nodes_by_unit) do
+    if station_entry.kind == "station"
+      and valid(station_entry.entity)
+      and not station_entry.docked_platform_index then
+      local ship_entry = station_entry.target_id
+        and resolve_node(station_entry.target_id)
+        or nil
+
+      clear_reservation(station_unit)
+      station_entry.reservation = nil
+
+      if ship_entry then
+        create_reservation(station_entry.entity, ship_entry)
+      end
+    end
+  end
 end
 
 function M.register()
@@ -2060,7 +2129,6 @@ function M.register()
   script.on_event(defines.events.on_pre_ghost_deconstructed, handle_pre_ghost_deconstructed)
   script.on_event(defines.events.on_player_deconstructed_area, handle_player_deconstructed_area)
   script.on_event("stellar-energy-open-docking-node", M.on_custom_input)
-  script.on_event(defines.events.on_gui_selection_state_changed, M.on_gui_selection_state_changed)
 
   script.on_nth_tick(SCAN_INTERVAL, scan_nodes)
 end
