@@ -7,6 +7,18 @@ local function make_node(name, icon, graphics_file, width, height)
   -- the physical footprint as well as the visible drawing footprint.
   local half_width = width / 64
   local half_height = height / 64
+  local collision_box = {
+    {-half_width, -half_height},
+    {half_width, half_height}
+  }
+
+  -- The station connector faces East. Keep its physical collision edge
+  -- 0.01 tile inside the visual 24-tile outline so the adjacent 25th
+  -- foundation column remains buildable. The selection/drawing boxes stay
+  -- at their exact PNG dimensions.
+  if name == "stellar-station-docking-clamp" then
+    collision_box[2][1] = half_width - 0.01
+  end
 
   return {
     type = "simple-entity-with-owner",
@@ -17,10 +29,7 @@ local function make_node(name, icon, graphics_file, width, height)
     max_health = 500,
     minable = {mining_time = 0.5, result = name},
     -- Full physical footprints: 768px = 24x24 tiles; 640px = 20x20 tiles.
-    collision_box = {
-      {-half_width, -half_height},
-      {half_width, half_height}
-    },
+    collision_box = collision_box,
     selection_box = {
       {-half_width, -half_height},
       {half_width, half_height}
