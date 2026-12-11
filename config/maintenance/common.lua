@@ -1,4 +1,4 @@
--- Shared maintenance defaults. Values are intentionally easy to tune.
+-- Shared maintenance defaults. Tune all repair-kit recipes here.
 return {
   enabled = true,
   tick_interval = 60,
@@ -11,5 +11,7 @@ return {
     energy_required = 5,
     ingredients = {{type = "item", name = "iron-plate", amount = 2}},
     result_amount = 1
-  }
+  },
+  -- Add an entry keyed by the exact kit prototype name to override one recipe.
+  recipes = {}
 }
