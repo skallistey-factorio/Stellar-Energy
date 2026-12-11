@@ -214,13 +214,6 @@ local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_l
   return false
 end
 
-local function is_legacy_edge_anchor(entity, bounds)
-  local x = math.floor(entity.position.x)
-  local y = math.floor(entity.position.y)
-  return x == bounds.left or x == bounds.right - 1
-    or y == bounds.top or y == bounds.bottom - 1
-end
-
 local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
   if entry.placement_migration_version == 2 or entry.docked_copy_of
     or entry.docked_platform_index then
