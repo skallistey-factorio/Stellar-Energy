@@ -961,7 +961,7 @@ end
 
 function M.on_custom_input(event)
   local player = game.get_player(event.player_index)
-  if not valid(player) then return end
+  if not valid(player) or event.in_gui then return end
 
   -- Mouse-button custom inputs can also be raised for GUI clicks. Do not
   -- treat clicks on our close button, dropdowns, or any other open window
