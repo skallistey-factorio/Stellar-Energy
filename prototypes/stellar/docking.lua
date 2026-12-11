@@ -17,7 +17,14 @@ local function make_node(name, icon, graphics_file, width, height)
   -- foundation column remains buildable. The selection/drawing boxes stay
   -- at their exact PNG dimensions.
   if name == "stellar-station-docking-clamp" then
+    -- Keep all four physical edges slightly inside the 24x24 outline.
+    -- The 0.01-tile clearance prevents Factorio's tile placement checks
+    -- from treating a touching boundary as occupying the neighbouring row
+    -- or column. The visible selection/drawing boxes remain exactly 24x24.
+    collision_box[1][1] = -half_width
     collision_box[2][1] = half_width - 0.01
+    collision_box[1][2] = -half_height + 0.01
+    collision_box[2][2] = half_height - 0.01
   end
 
   return {
