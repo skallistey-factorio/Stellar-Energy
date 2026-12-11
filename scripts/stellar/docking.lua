@@ -492,8 +492,12 @@ local function create_reservation(station_node, ship_entry)
   end
 
   local direction = DIR[station_entry.direction]
-  local station_box = station_node.bounding_box
-  local ship_box = ship_node.bounding_box
+  -- Use the visible placement outlines for grid-to-grid spacing. The
+  -- physical collision boxes are intentionally inset by 0.01 tile on each
+  -- side, so using them here would produce a fractional 21.98-tile offset
+  -- instead of the exact 22-tile centre distance (12 + 10).
+  local station_box = station_node.selection_box
+  local ship_box = ship_node.selection_box
 
   local station_extent
   local ship_extent
@@ -511,8 +515,8 @@ local function create_reservation(station_node, ship_entry)
     ship_extent = ship_box.right_bottom.y - ship_node.position.y
   end
 
-  -- Place the ship so the two full-size collision footprints meet edge to
-  -- edge. The old 1-tile anchor offset would overlap the new large structures.
+  -- The visible outlines meet exactly on the tile grid; the small physical
+  -- collision inset remains a clearance gap and is not part of this offset.
   local connector_distance = station_extent + ship_extent
   local destination_ship_node = {
     x = station_node.position.x + direction.x * connector_distance,
