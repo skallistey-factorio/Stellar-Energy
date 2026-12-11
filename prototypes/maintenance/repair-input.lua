@@ -27,9 +27,7 @@ for _, name in ipairs(targets) do
     flags = {"placeable-neutral", "not-deconstructable"},
     collision_box = {{0, 0}, {0, 0}}, selection_box = {{0, 0}, {0, 0}},
     selectable_in_game = false, max_health = 1,
-    picture = {filename = "__core__/graphics/empty.png", width = 1, height = 1},
-    proxy_target_entity = hidden_name,
-    proxy_target_inventory = defines.inventory.chest
+    picture = {filename = "__core__/graphics/empty.png", width = 1, height = 1}
   }
 end
 data:extend(prototypes_to_add)
