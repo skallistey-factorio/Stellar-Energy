@@ -147,6 +147,12 @@ function M.get_record(entity)
   return entity and entity.valid and state().records[key(entity)] or nil
 end
 function M.get_config(name) return configs[name] end
+function M.get_config_names()
+  local names = {}
+  for name in pairs(configs) do names[#names + 1] = name end
+  table.sort(names)
+  return names
+end
 local function chain_event(event_id, callback)
   if not event_id then return end
   local previous = script.get_event_handler(event_id)
