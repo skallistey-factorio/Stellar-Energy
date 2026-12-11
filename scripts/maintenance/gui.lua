@@ -53,7 +53,7 @@ local function update_part_widgets(frame, part)
     slot.number = part.stock > 0 and part.stock or nil
     slot.tooltip = {
       "", game.item_prototypes[part.kit].localised_name,
-      "\\n", "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
+      "\n", "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
     }
   end
   if valid(progress) then
