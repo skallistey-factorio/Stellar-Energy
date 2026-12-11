@@ -22,8 +22,15 @@ local function open(player, entity)
     math.floor((record.performance or 1) * 100) .. "%"}
   frame.add{type="button", name=PREFIX .. "close", caption="Закрыть"}
 end
+local function chain_event(event_id, callback)
+  local previous = script.get_event_handler(event_id)
+  script.on_event(event_id, function(event)
+    if previous then previous(event) end
+    callback(event)
+  end)
+end
 function M.register()
-  script.on_event(defines.events.on_gui_opened, function(event)
+  chain_event(defines.events.on_gui_opened, function(event)
     local player = game.get_player(event.player_index)
     local entity = event.entity
     if player and entity and entity.valid and manager.get_config(entity.name) then
@@ -31,7 +38,7 @@ function M.register()
       open(player, entity)
     end
   end)
-  script.on_event(defines.events.on_gui_click, function(event)
+  chain_event(defines.events.on_gui_click, function(event)
     if event.element and event.element.valid and event.element.name == PREFIX .. "close" then
       destroy(game.get_player(event.player_index))
     end
