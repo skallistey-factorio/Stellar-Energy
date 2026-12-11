@@ -25,7 +25,11 @@ for _, name in ipairs(targets) do
   prototypes_to_add[#prototypes_to_add + 1] = {
     type = "proxy-container", name = "stellar-maintenance-input-" .. name,
     flags = {"placeable-neutral", "not-deconstructable"},
-    collision_box = {{0, 0}, {0, 0}}, selection_box = {{0, 0}, {0, 0}},
+    -- The invisible proxy covers the largest supported footprint so inserters
+    -- can target the building perimeter while the original entity remains intact.
+    collision_box = {{-16, -13.5}, {16, 13.5}},
+    collision_mask = {layers = {}},
+    selection_box = {{0, 0}, {0, 0}},
     selectable_in_game = false, max_health = 1,
     picture = {filename = "__core__/graphics/empty.png", width = 1, height = 1}
   }
