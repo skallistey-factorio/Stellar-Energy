@@ -17,17 +17,28 @@ local function get_gui_state()
   return storage.stellar_energy_maintenance_gui
 end
 
+local function get_frame(player)
+  if not valid(player) then return nil end
+  local screen_frame = player.gui.screen[FRAME_NAME]
+  if valid(screen_frame) then return screen_frame end
+  local relative_frame = player.gui.relative[FRAME_NAME]
+  if valid(relative_frame) then return relative_frame end
+  return nil
+end
+
 local function destroy(player)
   if not valid(player) then return end
-  local frame = player.gui.screen[FRAME_NAME]
-  if valid(frame) then frame.destroy() end
+  local screen_frame = player.gui.screen[FRAME_NAME]
+  if valid(screen_frame) then screen_frame.destroy() end
+  local relative_frame = player.gui.relative[FRAME_NAME]
+  if valid(relative_frame) then relative_frame.destroy() end
   get_gui_state()[player.index] = nil
 end
 
 local function refresh(player, entity)
   if not (valid(player) and valid(entity)) then return false end
   local record = manager.get_record(entity)
-  local frame = player.gui.screen[FRAME_NAME]
+  local frame = get_frame(player)
   if not (record and valid(frame)) then return false end
 
   for _, part in ipairs(record.constructions) do
@@ -55,22 +66,38 @@ function M.open(player, entity)
   local config = manager.get_config(entity.name)
   if not (record and config) then return false end
 
-  local old = player.gui.screen[FRAME_NAME]
+  local old = get_frame(player)
   if valid(old) then old.destroy() end
 
-  local frame = player.gui.screen.add{
-    type = "frame",
-    name = FRAME_NAME,
-    direction = "vertical",
-    caption = {"", "Обслуживание: ", entity.localised_name}
-  }
-  frame.auto_center = false
+  local frame
+  if entity.name == "stellar-plasma-converter" then
+    -- Assembly machines have a native relative-GUI anchor. Put maintenance
+    -- directly beside the recipe window instead of covering it.
+    frame = player.gui.relative.add{
+      type = "frame",
+      name = FRAME_NAME,
+      direction = "vertical",
+      caption = {"", "Обслуживание: ", entity.localised_name},
+      anchor = {
+        gui = defines.relative_gui_type.assembling_machine_gui,
+        position = defines.relative_gui_position.right
+      }
+    }
+  else
+    frame = player.gui.screen.add{
+      type = "frame",
+      name = FRAME_NAME,
+      direction = "vertical",
+      caption = {"", "Обслуживание: ", entity.localised_name}
+    }
+    frame.auto_center = false
+    -- Keep custom Stellar Energy windows centered and the maintenance panel
+    -- at the side. The receiver already uses the top-left corner for its
+    -- separate transmitter-link information panel.
+    local y = entity.name == "stellar-concentrated-starlight-receiver" and 180 or 20
+    frame.location = {x = 20, y = y}
+  end
   frame.style.width = 390
-
-  -- Keep the maintenance panel independent from the entity's own GUI.
-  -- The receiver already has a separate information panel in this corner.
-  local y = entity.name == "stellar-concentrated-starlight-receiver" and 180 or 20
-  frame.location = {x = 20, y = y}
 
   frame.add{
     type = "label",
