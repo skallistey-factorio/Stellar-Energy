@@ -308,8 +308,10 @@ function M.register()
     if not part then return end
 
     transfer_from_cursor(player, entity, part)
-    update_stock(record)
-    record.performance = record.performance or 1
+    if record.store and record.store.valid then
+      local inv = record.store.get_inventory(defines.inventory.chest)
+      if inv and inv.valid then part.stock = inv.get_item_count(part.kit) end
+    end
     refresh(player, entity)
   end)
 
