@@ -10,6 +10,7 @@ local starlight_collector = require("scripts.stellar.starlight_collector")
 local starlight_transfer = require("scripts.stellar.starlight_transfer")
 local starlight_transmission = require("scripts.stellar.starlight_transmission")
 local planetary_starlight_transmission = require("scripts.stellar.planetary_starlight_transmission")
+local maintenance = require("scripts.maintenance.init")
 
 diagnostics.register()
 hard_mode.register()
@@ -23,6 +24,7 @@ starlight_collector.register()
 starlight_transfer.register()
 starlight_transmission.register()
 planetary_starlight_transmission.register()
+maintenance.register()
 
 local function unlock_stellar_orbit_for_researched_forces()
   for _, force in pairs(game.forces) do
@@ -31,8 +33,6 @@ local function unlock_stellar_orbit_for_researched_forces()
       if not force.is_space_location_unlocked("stellar-orbit") then
         force.unlock_space_location("stellar-orbit")
       end
-      -- Existing saves may have researched Space Platform before these
-      -- Stellar Energy recipes were added to its effects.
       for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-station-core", "stellar-station-foundation", "stellar-starlight-collector", "stellar-starlight-processor", "stellar-concentrated-starlight-transmitter", "stellar-concentrated-starlight-receiver", "stellar-orbit-starlight-transmitter", "stellar-planet-starlight-receiver", "stellar-plasma-converter", "stellar-plasma", "stellar-plasma-generator"}) do
         local station_recipe = force.recipes[recipe_name]
         if station_recipe then station_recipe.enabled = true end
@@ -54,6 +54,7 @@ local function initialize_storage()
   storage.stellar_energy_transmitter_gui = storage.stellar_energy_transmitter_gui or {}
   hard_mode.rebuild()
   docking.refresh_all()
+  maintenance.initialize()
 end
 
 script.on_init(function()
