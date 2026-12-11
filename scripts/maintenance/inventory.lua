@@ -17,6 +17,9 @@ function M.create_for(entity, config)
   if not valid(proxy) then store.destroy(); return nil end
   proxy.destructible = false
   proxy.operable = true
+  -- ProxyContainer targets are runtime entity references, not prototype fields.
+  proxy.proxy_target_entity = store
+  proxy.proxy_target_inventory = defines.inventory.chest
   return store, proxy
 end
 function M.destroy(record)
