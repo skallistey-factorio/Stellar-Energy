@@ -129,32 +129,102 @@ local function set_beam(collector, enabled)
   end
 end
 
+local function rebuild_surface(surface)
+  if not valid(surface) then return end
+  storage.stellar_energy_starlight_pairs =
+    storage.stellar_energy_starlight_pairs or {}
+  local pairs_by_collector = storage.stellar_energy_starlight_pairs
+
+  -- Drop cached pairs belonging to this surface, then rebuild only this
+  -- surface because a relevant building changed there.
+  for collector_id, pair in pairs(pairs_by_collector) do
+    if not valid(pair.collector) or pair.collector.surface == surface then
+      set_beam(pair.collector, false)
+      pairs_by_collector[collector_id] = nil
+    end
+  end
+
+  for _, pair in ipairs(find_pairs(surface)) do
+    pairs_by_collector[pair.collector.unit_number] = pair
+  end
+end
+
+function M.refresh_all()
+  storage.stellar_energy_starlight_pairs = {}
+  for _, surface in pairs(game.surfaces) do
+    if surface.valid then rebuild_surface(surface) end
+  end
+end
+
+local function chain_event(event_id, callback)
+  local previous = script.get_event_handler(event_id)
+  script.on_event(event_id, function(event)
+    if previous then previous(event) end
+    callback(event)
+  end)
+end
+
+local function on_entity_changed(event)
+  local entity = event.created_entity or event.entity
+  if not valid(entity) then return end
+  if entity.name == COLLECTOR or entity.name == PROCESSOR then
+    rebuild_surface(entity.surface)
+  end
+end
+
+local function on_entity_removed(event)
+  local entity = event.entity
+  if not entity then return end
+  local surface = event.surface or (entity.valid and entity.surface)
+  if surface and surface.valid then rebuild_surface(surface) end
+end
+
 function M.register()
-  storage.stellar_energy_collector_beams = storage.stellar_energy_collector_beams or {}
+  storage.stellar_energy_collector_beams =
+    storage.stellar_energy_collector_beams or {}
+  storage.stellar_energy_starlight_pairs =
+    storage.stellar_energy_starlight_pairs or {}
+
+  local function built(event)
+    on_entity_changed(event)
+  end
+  chain_event(defines.events.on_built_entity, built)
+  chain_event(defines.events.on_robot_built_entity, built)
+  chain_event(defines.events.on_space_platform_built_entity, built)
+  chain_event(defines.events.script_raised_built, built)
+  chain_event(defines.events.script_raised_revive, built)
+
+  local function removed(event)
+    local entity = event.entity
+    if entity and (entity.name == COLLECTOR or entity.name == PROCESSOR) then
+      on_entity_removed(event)
+    end
+  end
+  chain_event(defines.events.on_player_mined_entity, removed)
+  chain_event(defines.events.on_robot_mined_entity, removed)
+  chain_event(defines.events.on_entity_died, removed)
+  chain_event(defines.events.script_raised_destroy, removed)
 
   script.on_nth_tick(SCAN_INTERVAL, function()
     local rate = balance.starlight_transfer.units_per_second
     local active_collectors = {}
+    local pairs_by_collector = storage.stellar_energy_starlight_pairs or {}
 
-    for _, surface in pairs(game.surfaces) do
-      if surface.valid then
-        for _, pair in pairs(find_pairs(surface)) do
-          local collector = pair.collector
-          local can_work = processor_has_room(pair.processor)
-          set_beam(collector, can_work)
-
-          if can_work then
-            active_collectors[collector.unit_number] = true
-            transfer(pair, rate)
-          end
+    -- The periodic work now touches only cached connected pairs.
+    for collector_id, pair in pairs(pairs_by_collector) do
+      local collector, processor = pair.collector, pair.processor
+      if valid(collector) and valid(processor) then
+        local can_work = processor_has_room(processor)
+        set_beam(collector, can_work)
+        if can_work then
+          active_collectors[collector_id] = true
+          transfer(pair, rate)
         end
+      else
+        pairs_by_collector[collector_id] = nil
       end
     end
 
-    -- Remove beams from collectors that lost their pair, left Stellar Station,
-    -- or whose processor became full/incompatible.
-    storage.stellar_energy_collector_beams =
-      storage.stellar_energy_collector_beams or {}
     for unit_number, beam_id in pairs(storage.stellar_energy_collector_beams) do
       if not active_collectors[unit_number] then
         local beam = rendering.get_object_by_id(beam_id)
