@@ -239,9 +239,44 @@ local function process_active_repairs(now)
   end
 end
 
+local function ensure_record_layout(record, now)
+  local expected_version = common.inventory_layout_version or 2
+
+  if record.inventory_layout_version ~= expected_version
+      or not (record.store and record.store.valid) then
+    if not inventory.ensure(record) then return false end
+  end
+
+  local duration_ticks = math.max(
+    1,
+    (common.repair_duration_seconds or 10) * 60
+  )
+  local has_active = false
+
+  for _, part in ipairs(record.constructions or {}) do
+    part.repair_progress = part.repair_progress or 0
+    part.repair_in_progress = part.repair_in_progress == true
+
+    if part.repair_in_progress then
+      if not part.repair_started_tick then
+        part.repair_started_tick =
+          now - math.floor(part.repair_progress * duration_ticks)
+      end
+      has_active = true
+    end
+  end
+
+  if has_active and record.entity and record.entity.valid then
+    state().active_repairs[key(record.entity)] = true
+  end
+
+  return true
+end
+
 local function tick_record(record, now)
   local entity = record.entity
   if not (entity and entity.valid) then return false end
+  if not ensure_record_layout(record, now) then return true end
 
   local previous_tick = record.last_tick or now
   local elapsed_ticks = math.max(1, now - previous_tick)
@@ -317,28 +352,9 @@ function M.initialize()
           if not record then
             create_record(entity)
           else
-            -- Reconfigure the hidden inventory on upgrades and preserve all
-            -- stored repair kits when migrating from the old six-slot layout.
-            inventory.ensure(record)
-
-            local duration_ticks = math.max(
-              1,
-              (common.repair_duration_seconds or 10) * 60
-            )
-
-            for _, part in ipairs(record.constructions or {}) do
-              part.repair_progress = part.repair_progress or 0
-              part.repair_in_progress = part.repair_in_progress == true
-
-              if part.repair_in_progress then
-                if not part.repair_started_tick then
-                  part.repair_started_tick =
-                    game.tick - math.floor(part.repair_progress * duration_ticks)
-                end
-                maintenance.active_repairs[key(entity)] = true
-              end
-            end
-
+            -- Reconfigure old hidden inventories and restore any unfinished
+            -- repair cycle without losing its progress.
+            ensure_record_layout(record, game.tick)
             record.last_tick = record.last_tick or game.tick
             record.was_working = record.was_working == true
             record.performance = performance(record)
@@ -350,7 +366,13 @@ function M.initialize()
 end
 
 function M.get_record(entity)
-  return entity and entity.valid and state().records[key(entity)] or nil
+  if not (entity and entity.valid) then return nil end
+
+  local record = state().records[key(entity)]
+  if record then
+    ensure_record_layout(record, game.tick)
+  end
+  return record
 end
 
 function M.get_config(name)
