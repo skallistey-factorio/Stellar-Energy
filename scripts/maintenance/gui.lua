@@ -48,10 +48,22 @@ local function set_caption_if_changed(element, value)
 end
 
 local function update_part_widgets(frame, record, part, now)
-  local condition = frame[PREFIX .. "condition-" .. part.id]
-  local wear_label = frame[PREFIX .. "wear-" .. part.id]
-  local repair = frame[PREFIX .. "repair-" .. part.id]
-  local repair_percent = frame[PREFIX .. "repair-percent-" .. part.id]
+  -- GUI elements are nested inside each construction section. Resolve each
+  -- element from its actual parent instead of looking it up on the frame.
+  local section = frame[PREFIX .. "construction-" .. part.id]
+  local condition_row = valid(section)
+      and section[PREFIX .. "condition-row-" .. part.id]
+  local repair_row = valid(section)
+      and section[PREFIX .. "repair-row-" .. part.id]
+
+  local condition = valid(condition_row)
+      and condition_row[PREFIX .. "condition-" .. part.id]
+  local wear_label = valid(condition_row)
+      and condition_row[PREFIX .. "wear-" .. part.id]
+  local repair = valid(repair_row)
+      and repair_row[PREFIX .. "repair-" .. part.id]
+  local repair_percent = valid(repair_row)
+      and repair_row[PREFIX .. "repair-percent-" .. part.id]
 
   local wear = manager.get_display_wear(record, part, now)
   local condition_value = math.max(0, math.min(1, 1 - wear / 100))
@@ -154,6 +166,7 @@ end
 local function add_construction_row(frame, part)
   local section = frame.add{
     type = "flow",
+    name = PREFIX .. "construction-" .. part.id,
     direction = "vertical"
   }
   section.style.vertical_spacing = 3
@@ -166,6 +179,7 @@ local function add_construction_row(frame, part)
 
   local condition_row = section.add{
     type = "flow",
+    name = PREFIX .. "condition-row-" .. part.id,
     direction = "horizontal"
   }
   condition_row.style.vertical_align = "center"
@@ -188,6 +202,7 @@ local function add_construction_row(frame, part)
 
   local repair_row = section.add{
     type = "flow",
+    name = PREFIX .. "repair-row-" .. part.id,
     direction = "horizontal"
   }
   repair_row.style.vertical_align = "center"
