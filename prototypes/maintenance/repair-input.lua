@@ -26,9 +26,9 @@ for _, name in ipairs(targets) do
     type = "proxy-container", name = "stellar-maintenance-input-" .. name,
     flags = {"placeable-neutral", "not-deconstructable"},
     icon = "__base__/graphics/icons/repair-pack.png", icon_size = 64,
-    -- The invisible proxy covers the largest supported footprint so inserters
-    -- can target the building perimeter while the original entity remains intact.
-    collision_box = {{-16, -13.5}, {16, 13.5}},
+    -- Small interaction target. Runtime creates several copies around each
+    -- building's actual collision-box perimeter, all forwarding to one repair inventory.
+    collision_box = {{-0.45, -0.45}, {0.45, 0.45}},
     collision_mask = {layers = {}},
     selection_box = {{0, 0}, {0, 0}},
     selectable_in_game = false, max_health = 1,
