@@ -16,10 +16,19 @@ local targets = {
 }
 
 local function find_entity_prototype(name)
-  for _, prototypes_of_type in pairs(data.raw) do
-    local prototype = prototypes_of_type[name]
+  local entity_types = {
+    "simple-entity-with-owner",
+    "storage-tank",
+    "assembling-machine",
+    "generator"
+  }
+
+  for _, entity_type in ipairs(entity_types) do
+    local prototypes_of_type = data.raw[entity_type]
+    local prototype = prototypes_of_type and prototypes_of_type[name]
     if prototype then return prototype end
   end
+
   return nil
 end
 
@@ -52,11 +61,16 @@ for _, name in ipairs(targets) do
   prototypes_to_add[#prototypes_to_add + 1] = {
     type = "proxy-container",
     name = "stellar-maintenance-input-" .. name,
-    flags = {"placeable-neutral", "not-deconstructable", "hide-alt-info"},
+    flags = {
+      "placeable-neutral",
+      "not-deconstructable",
+      "not-automated-item-removal",
+      "hide-alt-info"
+    },
     icon = "__base__/graphics/icons/repair-pack.png",
     icon_size = 64,
-    -- It occupies the same target area as the building but has no collision
-    -- mask, so it does not obstruct the building or the player's movement.
+    -- The proxy covers the same target area as the building but has no
+    -- collision mask, so it neither blocks the building nor player movement.
     collision_box = table.deepcopy(
       source.collision_box or {{-0.45, -0.45}, {0.45, 0.45}}
     ),
