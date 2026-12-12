@@ -9,6 +9,10 @@ local function valid(entity)
   return entity and entity.valid
 end
 
+local function log_failure(message)
+  log("[Stellar Energy] Maintenance inventory: " .. tostring(message))
+end
+
 local function create_store(entity)
   local store = entity.surface.create_entity{
     name = "stellar-maintenance-store-" .. entity.name,
@@ -60,9 +64,8 @@ local function get_inventory(store)
   return inv and inv.valid and inv or nil
 end
 
-local function snapshot_inventory(inv)
+local function read_contents(inv)
   local contents = {}
-
   if not (inv and inv.valid) then return contents end
 
   for index = 1, #inv do
@@ -73,11 +76,18 @@ local function snapshot_inventory(inv)
         count = stack.count,
         quality = stack.quality and stack.quality.name or "normal"
       }
-      stack.clear()
     end
   end
 
   return contents
+end
+
+local function clear_inventory(inv)
+  if not (inv and inv.valid) then return end
+  for index = 1, #inv do
+    local stack = inv[index]
+    if stack.valid_for_read then stack.clear() end
+  end
 end
 
 local function spill_remainder(store, item, count)
@@ -108,23 +118,19 @@ end
 
 local function apply_filters(inv, constructions)
   if not (inv and inv.valid and inv.supports_filters()) then
-    return false, "maintenance inventory does not support slot filters"
+    return false, "container inventory has no filter support; check inventory_type"
   end
 
   local required_slots = assign_slot_ranges(constructions)
   if #inv < required_slots then
-    return false, "maintenance inventory is smaller than the filtered slot layout"
+    return false, "maintenance inventory is smaller than the six-slot layout"
   end
 
   for _, part in ipairs(constructions) do
-    local first = part.inventory_slot_start
-    local last = first + part.inventory_slot_count - 1
+    local slot_index = part.inventory_slot_start
 
-    for slot_index = first, last do
-      -- Omitting quality accepts this repair-kit item at any quality.
-      if not inv.set_filter(slot_index, {name = part.kit}) then
-        return false, "could not set maintenance filter for " .. part.kit
-      end
+    if not inv.set_filter(slot_index, {name = part.kit}) then
+      return false, "could not set slot filter for " .. part.kit
     end
   end
 
@@ -135,7 +141,9 @@ local function apply_filters(inv, constructions)
   return true
 end
 
-local function restore_contents(store, inv, contents)
+local function restore_contents(inv, contents)
+  local remainder = {}
+
   for _, item in ipairs(contents or {}) do
     local inserted = inv.insert{
       name = item.name,
@@ -143,23 +151,27 @@ local function restore_contents(store, inv, contents)
       quality = item.quality or "normal"
     }
 
-    -- This is a one-time migration fallback only: the new inventory has
-    -- one filtered slot per kit type and cannot hold the old surplus.
     if inserted < item.count then
-      spill_remainder(store, item, item.count - inserted)
+      remainder[#remainder + 1] = {
+        name = item.name,
+        count = item.count - inserted,
+        quality = item.quality or "normal"
+      }
     end
   end
+
+  return remainder
 end
 
-local function bind_proxy(record)
+local function bind_proxy(record, target_store)
   if valid(record.proxy) and not record.proxies then
-    record.proxy.proxy_target_entity = record.store
+    record.proxy.proxy_target_entity = target_store
     record.proxy.proxy_target_inventory = defines.inventory.chest
     return true
   end
 
   destroy_old_proxies(record)
-  record.proxy = create_proxy(record.entity, record.store)
+  record.proxy = create_proxy(record.entity, target_store)
   return valid(record.proxy)
 end
 
@@ -173,58 +185,65 @@ local function configure_record(record, constructions)
   local old_store = record.store
   local old_inv = get_inventory(old_store)
 
-  -- Previous versions used six unfiltered slots or a 36-slot filtered
-  -- temporary layout. Rebuild the storage layout and retain every item that
-  -- fits the new six dedicated one-item-type slots.
-  local needs_new_store = not old_inv or #old_inv < required_slots
-  local target_store = old_store
-
-  if needs_new_store then
-    target_store = create_store(record.entity)
-    if not valid(target_store) then return false end
-  end
-
-  local target_inv = get_inventory(target_store)
-  if not target_inv then
-    if needs_new_store and valid(target_store) then target_store.destroy() end
-    return false
-  end
-
   local needs_relayout =
-    needs_new_store
+    not old_inv
+    or #old_inv ~= required_slots
     or record.inventory_layout_version ~= LAYOUT_VERSION
 
-  local pending = {}
-  if needs_relayout and old_inv then
-    pending = snapshot_inventory(old_inv)
-  end
-
-  if needs_relayout then
-    local ok, reason = apply_filters(target_inv, constructions)
+  if not needs_relayout then
+    local ok, reason = apply_filters(old_inv, constructions)
     if not ok then
-      if needs_new_store then target_store.destroy() end
-      error("Stellar Energy maintenance inventory: " .. tostring(reason))
-    end
-
-    restore_contents(target_store, target_inv, pending)
-  end
-
-  record.constructions = constructions
-  record.store = target_store
-  record.inventory_layout_version = LAYOUT_VERSION
-
-  if not bind_proxy(record) then
-    if needs_new_store and valid(target_store) then
-      -- Keep the original store intact if the inserter-facing proxy could
-      -- not be rebound to the replacement inventory.
-      record.store = old_store
-      target_store.destroy()
+      log_failure(reason)
       return false
     end
+
+    if not bind_proxy(record, old_store) then
+      log_failure("could not bind existing inserter proxy")
+      return false
+    end
+
+    record.constructions = constructions
+    record.inventory_layout_version = LAYOUT_VERSION
+    return true
+  end
+
+  -- Build and configure the replacement first. The old store and its items
+  -- remain untouched unless the new filtered inventory and proxy are ready.
+  local new_store = create_store(record.entity)
+  if not valid(new_store) then
+    log_failure("could not create replacement six-slot inventory")
     return false
   end
 
-  if needs_new_store and valid(old_store) then
+  local new_inv = get_inventory(new_store)
+  local filters_ok, filter_error = apply_filters(new_inv, constructions)
+  if not filters_ok then
+    new_store.destroy()
+    log_failure(filter_error)
+    return false
+  end
+
+  local old_contents = read_contents(old_inv)
+  local overflow = restore_contents(new_inv, old_contents)
+
+  if not bind_proxy(record, new_store) then
+    new_store.destroy()
+    log_failure("could not rebind inserter proxy; old inventory was preserved")
+    return false
+  end
+
+  -- Commit the migration only after the proxy points at the new filtered
+  -- inventory. Overflow is returned as ground items rather than discarded.
+  clear_inventory(old_inv)
+  record.constructions = constructions
+  record.store = new_store
+  record.inventory_layout_version = LAYOUT_VERSION
+
+  for _, item in ipairs(overflow) do
+    spill_remainder(new_store, item, item.count)
+  end
+
+  if valid(old_store) and old_store ~= new_store then
     old_store.destroy()
   end
 
@@ -233,18 +252,23 @@ end
 
 function M.create_for(entity, constructions)
   local store = create_store(entity)
-  if not valid(store) then return nil end
+  if not valid(store) then
+    log_failure("could not create hidden inventory for " .. entity.name)
+    return nil
+  end
 
   local inv = get_inventory(store)
   local ok, reason = apply_filters(inv, constructions)
   if not ok then
     store.destroy()
-    error("Stellar Energy maintenance inventory: " .. tostring(reason))
+    log_failure(reason)
+    return nil
   end
 
   local proxy = create_proxy(entity, store)
   if not valid(proxy) then
     store.destroy()
+    log_failure("could not create inserter proxy for " .. entity.name)
     return nil
   end
 
