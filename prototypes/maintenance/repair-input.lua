@@ -45,7 +45,7 @@ for _, name in ipairs(targets) do
     type = "container",
     name = hidden_name,
     flags = {"not-on-map", "not-blueprintable", "not-deconstructable"},
-    inventory_size = 6,
+    inventory_size = 36,
     quality = "normal",
     collision_box = {{0, 0}, {0, 0}},
     selection_box = {{0, 0}, {0, 0}},
