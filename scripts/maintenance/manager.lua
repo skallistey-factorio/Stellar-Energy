@@ -560,6 +560,12 @@ function M.set_enabled(value)
           destroy_part_burner(part)
         end
       end
+      -- Stop inserters from feeding kits while maintenance is disabled.
+      -- The hidden store remains intact, preserving already delivered kits.
+      if valid(record.proxy) then
+        record.proxy.destroy()
+      end
+      record.proxy = nil
     end
     maintenance.active_repairs = {}
     return
