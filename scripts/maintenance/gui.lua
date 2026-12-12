@@ -54,19 +54,10 @@ end
 local function read_part_stock(inv, part)
   if not (inv and inv.valid) then return 0 end
 
-  local first = part.inventory_slot_start or 1
-  local count = part.inventory_slot_count or #inv
-  local last = math.min(#inv, first + count - 1)
-  local total = 0
-
-  for slot_index = first, last do
-    local stack = inv[slot_index]
-    if stack.valid_for_read and stack.name == part.kit then
-      total = total + stack.count
-    end
-  end
-
-  return total
+  -- The inventory filter groups all slots belonging to this kit together.
+  -- This native count is cheaper than walking every physical slot on each
+  -- visible-GUI refresh and includes all qualities of the configured item.
+  return inv.get_item_count_filtered({name = part.kit})
 end
 
 local function set_number_if_changed(element, value)
