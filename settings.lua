@@ -12,6 +12,13 @@
 
 data:extend({
   {
+    type = "bool-setting",
+    name = "stellar-energy-maintenance-enabled",
+    setting_type = "runtime-global",
+    default_value = true,
+    order = "se-maintenance-1"
+  },
+  {
     type = "string-setting",
     name = "stellar-energy-balance-mode",
     setting_type = "startup",
