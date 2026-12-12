@@ -19,7 +19,10 @@ local function add_group(group)
       type = "item", name = name,
       icon = "__base__/graphics/icons/repair-pack.png", icon_size = 64,
       subgroup = "intermediate-product", order = "z[stellar-repair-kit]-" .. group.entity .. "-" .. part[1],
-      stack_size = 10
+      stack_size = 10,
+      fuel_categories = {"stellar-maintenance"},
+      fuel_value = tostring((common.repair_duration_seconds or 10)) .. "MJ",
+      fuel_emissions_multiplier = 0
     }
     local rule = (common.recipes and common.recipes[name]) or common.default_recipe
     recipes[#recipes + 1] = {
