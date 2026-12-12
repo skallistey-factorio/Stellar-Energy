@@ -74,7 +74,10 @@ for _, name in ipairs(targets) do
     collision_box = table.deepcopy(
       source.collision_box or {{-0.45, -0.45}, {0.45, 0.45}}
     ),
-    collision_mask = {layers = {}},
+    collision_mask = {
+      layers = {ground_tile = true},
+      colliding_with_tiles_only = true
+    },
     selection_box = {{0, 0}, {0, 0}},
     selectable_in_game = false,
     draw_inventory_content = false,
