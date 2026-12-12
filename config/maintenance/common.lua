@@ -11,8 +11,8 @@ return {
   inventory_slots_per_kit = 1,
   inventory_layout_version = 3,
   performance_floor = 0.10,
-  -- One centralized fast handler refreshes active repairs and open panels.
-  gui_refresh_ticks = 2,
+  -- Match the reactor GUI update cadence; item counts are rendered natively.
+  gui_refresh_ticks = 15,
   default_recipe = {
     energy_required = 5,
     ingredients = {{type = "item", name = "iron-plate", amount = 2}},
