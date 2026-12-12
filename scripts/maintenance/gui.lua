@@ -141,11 +141,11 @@ local function add_repair_inventory(frame, record)
   inventory_element.handle_send_stack_to_trash = false
   inventory_element.handle_send_stacks_to_trash = false
 
-  local slot_width = 48 * #record.constructions
+  local slot_width = 50 * #record.constructions
   inventory_element.style.minimal_width = slot_width
   inventory_element.style.maximal_width = slot_width
-  inventory_element.style.minimal_height = 52
-  inventory_element.style.maximal_height = 52
+  inventory_element.style.minimal_height = 56
+  inventory_element.style.maximal_height = 56
   inventory_element.style.vertically_stretchable = false
 
   return true
@@ -224,6 +224,9 @@ function M.open(player, entity)
   local config = manager.get_config(entity.name)
   if not (record and config) then return false end
 
+  -- Start immediately when this building already has enough wear and kits.
+  manager.check_repairs(entity)
+
   destroy(player)
 
   local frame = player.gui.screen.add{
@@ -232,7 +235,7 @@ function M.open(player, entity)
     direction = "vertical",
     caption = {"", "Обслуживание: ", entity.localised_name}
   }
-  frame.style.width = 440
+  frame.style.width = 500
   frame.auto_center = false
   frame.location = {x = 20, y = 20}
 
@@ -362,6 +365,11 @@ function M.on_fast_tick()
   for player_index, state in pairs(gui_state) do
     local player = game.get_player(player_index)
     local entity = state and state.entity
+
+    if valid(player) and valid(entity) then
+      -- Detect kits inserted by an inserter while this panel is open.
+      manager.check_repairs(entity)
+    end
 
     if not (valid(player) and valid(entity)
         and refresh(player, entity)) then
