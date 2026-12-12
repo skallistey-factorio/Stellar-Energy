@@ -22,6 +22,11 @@ for _, config in ipairs(require("config.maintenance.docking")) do
   add_config(config)
 end
 
+local function enabled()
+  local setting = settings.global["stellar-energy-maintenance-enabled"]
+  return not setting or setting.value
+end
+
 local function valid(object)
   return object and object.valid
 end
@@ -514,6 +519,7 @@ function M.get_config_names()
 end
 
 function M.initialize()
+  if not enabled() then return end
   local maintenance = state()
   maintenance.active_repairs = {}
 
@@ -543,7 +549,26 @@ function M.initialize()
   end
 end
 
+function M.set_enabled(value)
+  local maintenance = state()
+  if not value then
+    for _, record in pairs(maintenance.records) do
+      for _, part in ipairs(record.constructions or {}) do
+        if part.repair_in_progress then
+          cancel_repair(record, part, true)
+        else
+          destroy_part_burner(part)
+        end
+      end
+    end
+    maintenance.active_repairs = {}
+    return
+  end
+  M.initialize()
+end
+
 local function on_built(event)
+  if not enabled() then return end
   local entity = event.created_entity or event.entity
   if valid(entity) and configs[entity.name] then
     create_record(entity)
@@ -551,6 +576,7 @@ local function on_built(event)
 end
 
 local function on_removed(event)
+  if not enabled() then return end
   local entity = event.entity
   if valid(entity) and configs[entity.name] then
     remove_record(entity)
@@ -591,6 +617,7 @@ function M.register()
   -- Wear accumulation and repair completion are checked at this slow cadence.
   -- The fuel burn itself is simulated natively by Factorio between checks.
   script.on_nth_tick(common.tick_interval, function()
+    if not enabled() then return end
     local now = game.tick
 
     for id, record in pairs(state().records) do
