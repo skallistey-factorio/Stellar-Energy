@@ -12,6 +12,7 @@ require("prototypes.stellar.stellar-plasma-converter")
 require("prototypes.generators.stellar-plasma-generator")
 require("prototypes.maintenance.repair-input")
 require("prototypes.maintenance.repair-kits")
+require("prototypes.maintenance.repair-burner")
 -- Recipes are registered before reactor prototypes because Hard Mode's
 -- hidden assembling-machine cores use a fixed_recipe reference.
 require("prototypes.recipes.plasma-recipes")
