@@ -1,4 +1,7 @@
 -- Hidden repair inventories and invisible inserter-facing proxies.
+-- The proxy uses the exact collision footprint of its target building so an
+-- inserter can drop items onto any valid tile occupied by that building.
+
 local targets = {
   "stellar-starlight-collector",
   "stellar-starlight-processor",
@@ -11,28 +14,63 @@ local targets = {
   "stellar-ship-docking-clamp",
   "stellar-station-docking-clamp"
 }
+
+local function find_entity_prototype(name)
+  for _, prototypes_of_type in pairs(data.raw) do
+    local prototype = prototypes_of_type[name]
+    if prototype then return prototype end
+  end
+  return nil
+end
+
 local prototypes_to_add = {}
+
 for _, name in ipairs(targets) do
+  local source = find_entity_prototype(name)
+  if not source then
+    error("Stellar Energy: maintenance target prototype not found: " .. name)
+  end
+
   local hidden_name = "stellar-maintenance-store-" .. name
   prototypes_to_add[#prototypes_to_add + 1] = {
-    type = "container", name = hidden_name,
+    type = "container",
+    name = hidden_name,
     flags = {"not-on-map", "not-blueprintable", "not-deconstructable"},
-    inventory_size = 6, quality = "normal",
-    collision_box = {{0, 0}, {0, 0}}, selection_box = {{0, 0}, {0, 0}},
-    selectable_in_game = false, max_health = 1,
-    picture = {filename = "__core__/graphics/empty.png", width = 1, height = 1}
+    inventory_size = 6,
+    quality = "normal",
+    collision_box = {{0, 0}, {0, 0}},
+    selection_box = {{0, 0}, {0, 0}},
+    selectable_in_game = false,
+    max_health = 1,
+    picture = {
+      filename = "__core__/graphics/empty.png",
+      width = 1,
+      height = 1
+    }
   }
+
   prototypes_to_add[#prototypes_to_add + 1] = {
-    type = "proxy-container", name = "stellar-maintenance-input-" .. name,
-    flags = {"placeable-neutral", "not-deconstructable"},
-    icon = "__base__/graphics/icons/repair-pack.png", icon_size = 64,
-    -- Small interaction target. Runtime creates several copies around each
-    -- building's actual collision-box perimeter, all forwarding to one repair inventory.
-    collision_box = {{-0.45, -0.45}, {0.45, 0.45}},
+    type = "proxy-container",
+    name = "stellar-maintenance-input-" .. name,
+    flags = {"placeable-neutral", "not-deconstructable", "hide-alt-info"},
+    icon = "__base__/graphics/icons/repair-pack.png",
+    icon_size = 64,
+    -- It occupies the same target area as the building but has no collision
+    -- mask, so it does not obstruct the building or the player's movement.
+    collision_box = table.deepcopy(
+      source.collision_box or {{-0.45, -0.45}, {0.45, 0.45}}
+    ),
     collision_mask = {layers = {}},
     selection_box = {{0, 0}, {0, 0}},
-    selectable_in_game = false, max_health = 1,
-    picture = {filename = "__core__/graphics/empty.png", width = 1, height = 1}
+    selectable_in_game = false,
+    draw_inventory_content = false,
+    max_health = 1,
+    picture = {
+      filename = "__core__/graphics/empty.png",
+      width = 1,
+      height = 1
+    }
   }
 end
+
 data:extend(prototypes_to_add)
