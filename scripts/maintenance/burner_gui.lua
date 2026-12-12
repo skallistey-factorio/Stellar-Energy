@@ -97,7 +97,6 @@ local function add_burner_row(frame, part)
   }
   title.style.width = 180
   title.style.font = "default"
-  title.style.single_line = false
 
   -- Use Factorio's own burning progress-bar skin. Its value is read from
   -- this construction's real LuaBurner, not from an independent timer.
