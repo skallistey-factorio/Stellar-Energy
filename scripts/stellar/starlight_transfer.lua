@@ -139,7 +139,7 @@ local function rebuild_surface(surface)
   -- surface because a relevant building changed there.
   for collector_id, pair in pairs(pairs_by_collector) do
     if not valid(pair.collector) or pair.collector.surface == surface then
-      set_beam(pair.collector, false)
+      if valid(pair.collector) then set_beam(pair.collector, false) end
       pairs_by_collector[collector_id] = nil
     end
   end
