@@ -4,53 +4,33 @@ local function valid(e)
   return e and e.valid
 end
 
-local function proxy_positions(entity)
-  local box = entity.bounding_box
-  local left = box.left_top.x
-  local top = box.left_top.y
-  local right = box.right_bottom.x
-  local bottom = box.right_bottom.y
-  local x = entity.position.x
-  local y = entity.position.y
-  local offset = 0.5
+local function destroy_old_proxies(record)
+  if valid(record.proxy) then record.proxy.destroy() end
+  record.proxy = nil
 
-  -- Inserters normally drop at the centre of the tile adjacent to a building.
-  -- Put invisible proxy targets at all four sides and corners so any side can
-  -- feed the same hidden inventory, regardless of the building's footprint.
-  return {
-    {left - offset, y},
-    {right + offset, y},
-    {x, top - offset},
-    {x, bottom + offset},
-    {left - offset, top - offset},
-    {right + offset, top - offset},
-    {left - offset, bottom + offset},
-    {right + offset, bottom + offset}
-  }
+  -- Remove perimeter proxies created by older versions.
+  for _, proxy in ipairs(record.proxies or {}) do
+    if valid(proxy) then proxy.destroy() end
+  end
+  record.proxies = nil
 end
 
-local function create_proxies(entity, store)
-  local proxies = {}
-  for _, position in ipairs(proxy_positions(entity)) do
-    local proxy = entity.surface.create_entity{
-      name = "stellar-maintenance-input-" .. entity.name,
-      position = position,
-      force = entity.force,
-      create_build_effect_smoke = false
-    }
-    if not valid(proxy) then
-      for _, created in ipairs(proxies) do
-        if valid(created) then created.destroy() end
-      end
-      return nil
-    end
-    proxy.destructible = false
-    proxy.operable = false
-    proxy.proxy_target_entity = store
-    proxy.proxy_target_inventory = defines.inventory.chest
-    proxies[#proxies + 1] = proxy
-  end
-  return proxies
+local function create_proxy(entity, store)
+  local proxy = entity.surface.create_entity{
+    name = "stellar-maintenance-input-" .. entity.name,
+    position = entity.position,
+    direction = entity.direction,
+    force = entity.force,
+    create_build_effect_smoke = false
+  }
+
+  if not valid(proxy) then return nil end
+
+  proxy.destructible = false
+  proxy.operable = false
+  proxy.proxy_target_entity = store
+  proxy.proxy_target_inventory = defines.inventory.chest
+  return proxy
 end
 
 function M.create_for(entity)
@@ -62,47 +42,41 @@ function M.create_for(entity)
     create_build_effect_smoke = false
   }
   if not valid(store) then return nil end
+
   store.destructible = false
   store.operable = false
 
-  local proxies = create_proxies(entity, store)
-  if not proxies then
+  local proxy = create_proxy(entity, store)
+  if not valid(proxy) then
     store.destroy()
     return nil
   end
-  return store, proxies
+
+  return store, proxy
 end
 
 function M.ensure_proxies(record)
-  if not (record and valid(record.entity) and valid(record.store)) then return false end
-  local all_valid = record.proxies and #record.proxies == 8
-  if all_valid then
-    for _, proxy in ipairs(record.proxies) do
-      if not valid(proxy) then all_valid = false break end
-    end
+  if not (record and valid(record.entity) and valid(record.store)) then
+    return false
   end
-  if all_valid then return true end
 
-  -- Migrate saves created with the old single, oversized proxy.
-  if valid(record.proxy) then record.proxy.destroy() end
-  if record.proxies then
-    for _, proxy in ipairs(record.proxies) do
-      if valid(proxy) then proxy.destroy() end
-    end
+  -- Current saves use one footprint-sized proxy at the building position.
+  if valid(record.proxy) and not record.proxies then
+    return true
   end
-  record.proxy = nil
-  record.proxies = create_proxies(record.entity, record.store)
-  return record.proxies ~= nil
+
+  -- Migrate older saves that used one oversized centre proxy or eight
+  -- perimeter proxies. The new prototype exposes the complete footprint.
+  destroy_old_proxies(record)
+  record.proxy = create_proxy(record.entity, record.store)
+  return valid(record.proxy)
 end
 
 function M.destroy(record)
   if not record then return end
-  if valid(record.proxy) then record.proxy.destroy() end
-  if record.proxies then
-    for _, proxy in ipairs(record.proxies) do
-      if valid(proxy) then proxy.destroy() end
-    end
-  end
+
+  destroy_old_proxies(record)
+
   if valid(record.store) then
     local inv = record.store.get_inventory(defines.inventory.chest)
     if inv and inv.valid then
@@ -122,6 +96,25 @@ function M.destroy(record)
         end
       end
     end
+
+    -- A kit removed from the store at the start of a repair remains reserved
+    -- in the maintenance record. Return it if the building is mined or dies
+    -- before the ten-second repair cycle completes.
+    for _, part in ipairs(record.constructions or {}) do
+      if part.repair_in_progress then
+        record.store.surface.spill_item_stack{
+          position = record.store.position,
+          stack = {
+            name = part.kit,
+            count = part.repair_reserved_count or 1,
+            quality = part.repair_quality or "normal"
+          },
+          force = record.store.force,
+          enable_looted = true
+        }
+      end
+    end
+
     record.store.destroy()
   end
 end
