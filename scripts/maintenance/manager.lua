@@ -117,7 +117,7 @@ end
 local function destroy_part_burner(part)
   local burner_entity = part.repair_burner
   if valid(burner_entity) then
-    burner_entity.active = false
+    burner_entity.disabled_by_script = true
     burner_entity.destroy()
   end
   part.repair_burner = nil
@@ -236,7 +236,7 @@ local function create_burner(entity)
 
   burner_entity.destructible = false
   burner_entity.operable = false
-  burner_entity.active = false
+  burner_entity.disabled_by_script = true
   return burner_entity
 end
 
@@ -284,7 +284,7 @@ local function start_repair(record, part, inv)
   part.repair_burner = burner_entity
   part.repair_burn_started = false
   part.repair_in_progress = true
-  burner_entity.active = true
+  burner_entity.disabled_by_script = false
   return true
 end
 
