@@ -12,7 +12,7 @@ return {
   inventory_layout_version = 3,
   performance_floor = 0.10,
   -- Match the reactor GUI update cadence; item counts are rendered natively.
-  gui_refresh_ticks = 15,
+  gui_refresh_ticks = 30,
   default_recipe = {
     energy_required = 5,
     ingredients = {{type = "item", name = "iron-plate", amount = 2}},
