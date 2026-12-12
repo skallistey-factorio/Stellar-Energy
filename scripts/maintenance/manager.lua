@@ -330,11 +330,18 @@ function M.get_repair_progress(part, now)
     1,
     (common.repair_duration_seconds or 10) * 60
   )
-  local started = part.repair_started_tick or (now or game.tick)
+  local current_tick = now or game.tick
+
+  -- Older saves may contain an active repair flag but no start tick.
+  -- Initialize it once so the bar cannot remain stuck at zero forever.
+  if not part.repair_started_tick then
+    part.repair_started_tick =
+      current_tick - math.floor((part.repair_progress or 0) * duration_ticks)
+  end
 
   return math.max(
     0,
-    math.min(1, ((now or game.tick) - started) / duration_ticks)
+    math.min(1, (current_tick - part.repair_started_tick) / duration_ticks)
   )
 end
 
