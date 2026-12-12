@@ -54,6 +54,7 @@ local function initialize_storage()
   storage.stellar_energy_transmitter_gui = storage.stellar_energy_transmitter_gui or {}
   hard_mode.rebuild()
   docking.refresh_all()
+  starlight_transfer.refresh_all()
   maintenance.initialize()
 end
 
