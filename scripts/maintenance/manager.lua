@@ -63,7 +63,7 @@ local function create_record(entity)
     store = store,
     proxy = proxy,
     constructions = constructions,
-    inventory_layout_version = common.inventory_layout_version or 2,
+    inventory_layout_version = common.inventory_layout_version or 3,
     last_tick = game.tick,
     was_working = false
   }
@@ -240,7 +240,7 @@ local function process_active_repairs(now)
 end
 
 local function ensure_record_layout(record, now, restore_repair_jobs)
-  local expected_version = common.inventory_layout_version or 2
+  local expected_version = common.inventory_layout_version or 3
   local layout_changed =
     record.inventory_layout_version ~= expected_version
     or not (record.store and record.store.valid)
