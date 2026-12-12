@@ -81,7 +81,7 @@ local function add_burner_row(frame, part)
   }
   row.style.vertical_align = "center"
   row.style.horizontal_spacing = 8
-  row.style.minimal_width = 540
+  row.style.minimal_width = 600
 
   local icon = row.add{
     type = "sprite",
@@ -174,7 +174,7 @@ function M.open(player, entity)
     direction = "vertical",
     caption = {"", "Обслуживание: ", entity.localised_name}
   }
-  frame.style.width = 590
+  frame.style.width = 640
   frame.auto_center = false
   frame.location = {x = 20, y = 20}
 
