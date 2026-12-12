@@ -16,35 +16,22 @@ local function state()
   return s
 end
 
-local function find_platform_by_index(force, platform_index)
-  if not (force and force.valid and platform_index) then return nil end
-  for _, platform in pairs(force.platforms) do
-    if platform.valid and platform.index == platform_index then return platform end
-  end
-  return nil
-end
-
 local function find_entity_with_platform(unit_number, force, entity_name)
-  if not (unit_number and force and force.valid) then return nil, nil end
-  for _, platform in pairs(force.platforms) do
-    if platform.valid and platform.surface and platform.surface.valid then
-      local found = platform.surface.find_entities_filtered{
-        name = entity_name and {entity_name} or {TRANSMITTER, RECEIVER}
-      }
-      for _, entity in pairs(found) do
-        if entity.valid and entity.unit_number == unit_number then
-          return entity, platform
-        end
-      end
-    end
-  end
-  return nil, nil
+  if not unit_number then return nil, nil end
+  -- Unit numbers are globally unique in Factorio. Resolve the saved link
+  -- directly instead of searching every platform surface on every tick.
+  local entity = game.get_entity_by_unit_number(unit_number)
+  if not (entity and entity.valid) then return nil, nil end
+  if force and entity.force ~= force then return nil, nil end
+  if entity_name and entity.name ~= entity_name then return nil, nil end
+  local platform = entity.surface and entity.surface.platform
+  return entity, platform and platform.valid and platform or nil
 end
 
-local function get_platform_for_entity(entity, force)
+local function get_platform_for_entity(entity)
   if not (entity and entity.valid) then return nil end
-  local _, platform = find_entity_with_platform(entity.unit_number, force, entity.name)
-  return platform
+  local platform = entity.surface and entity.surface.platform
+  return platform and platform.valid and platform or nil
 end
 
 local function is_station_platform(platform, force)
@@ -56,16 +43,14 @@ local function is_station_platform(platform, force)
 end
 
 local function find_entity_by_unit_number(unit_number, force)
-  local entity = find_entity_with_platform(unit_number, force)
+  local entity = game.get_entity_by_unit_number(unit_number)
+  if not (entity and entity.valid) then return nil end
+  if force and entity.force ~= force then return nil end
   return entity
 end
 
 local function find_entity_by_unit_number_any(unit_number)
-  for _, force in pairs(game.forces) do
-    local entity = find_entity_by_unit_number(unit_number, force)
-    if entity then return entity end
-  end
-  return nil
+  return find_entity_by_unit_number(unit_number)
 end
 
 local function build_route_graph()
@@ -106,12 +91,14 @@ local function route_distances_from_reference()
   return distances
 end
 
-local function station_route_distance(force, distances)
-  local index = storage.stellar_energy_station_created
-      and storage.stellar_energy_station_created[force.index]
-  local platform = find_platform_by_index(force, index)
-  if not (platform and platform.space_location
-      and platform.space_location.name == STATION_LOCATION) then return nil end
+local function station_route_distance(transmitter, distances)
+  local platform = get_platform_for_entity(transmitter)
+  if not platform then return nil end
+  local registered = storage.stellar_energy_station_created
+      and storage.stellar_energy_station_created[transmitter.force.index]
+  if platform.index ~= registered
+      or not platform.space_location
+      or platform.space_location.name ~= STATION_LOCATION then return nil end
   return distances[STATION_LOCATION]
 end
 
@@ -237,8 +224,8 @@ local function transfer_pair(transmitter, receiver, dt, distances)
   local free_capacity = math.max(0, target_capacity - target_amount)
   if free_capacity <= 0 then return end
 
-  local target_platform = get_platform_for_entity(receiver, receiver.force)
-  local station_distance = station_route_distance(transmitter.force, distances)
+  local target_platform = get_platform_for_entity(receiver)
+  local station_distance = station_route_distance(transmitter, distances)
   local target_location = target_platform and target_platform.space_location
   local target_distance = target_location and distances[target_location.name]
   if not (station_distance and target_distance) then return end
@@ -298,50 +285,22 @@ end
 local function refresh_and_transfer()
   local s = state()
   local distances = route_distances_from_reference()
-  local station_transmitters = {}
 
-  -- Build one global index first. This avoids accidentally deleting another
-  -- force's links while iterating through game.forces.
-  for _, force in pairs(game.forces) do
-    local station_index = storage.stellar_energy_station_created
-        and storage.stellar_energy_station_created[force.index]
-    local station = find_platform_by_index(force, station_index)
-    if station and station.surface and station.surface.valid then
-      for _, transmitter in pairs(station.surface.find_entities_filtered{name = TRANSMITTER}) do
-        if transmitter.valid then
-          station_transmitters[transmitter.unit_number] = transmitter
-        end
-      end
-    end
-  end
-
-  -- Each saved link is processed exactly once, against its actual force.
+  -- Only process the explicitly linked endpoint IDs. No platform enumeration,
+  -- surface-wide transmitter search, or global receiver-tooltip refresh.
   for transmitter_id, receiver_id in pairs(s.links) do
-    local transmitter = station_transmitters[transmitter_id]
-    if not (transmitter and transmitter.valid) then
-      unlink(transmitter_id, nil)
-    else
-      local receiver = find_entity_by_unit_number(receiver_id, transmitter.force)
-      if not (receiver and receiver.valid and receiver.name == RECEIVER) then
-        unlink(transmitter_id, transmitter.force)
-      else
-        transfer_pair(transmitter, receiver, 59 / 60, distances)
-      end
-    end
-  end
+    local transmitter = find_entity_by_unit_number(transmitter_id)
+    local receiver = find_entity_by_unit_number(receiver_id,
+        transmitter and transmitter.valid and transmitter.force or nil)
 
-  -- Refresh the dynamic hover field for every receiver, including unassigned ones.
-  for _, force in pairs(game.forces) do
-    for _, platform in pairs(receiver_platforms(force)) do
-      for _, receiver in pairs(platform.surface.find_entities_filtered{name = RECEIVER}) do
-        if receiver.valid then
-          local linked_by = nil
-          for tx_id, rx_id in pairs(s.links) do
-            if rx_id == receiver.unit_number then linked_by = tx_id break end
-          end
-          update_receiver_tooltip(receiver, linked_by)
-        end
-      end
+    if not (transmitter and transmitter.valid
+        and transmitter.name == TRANSMITTER
+        and is_station_platform(get_platform_for_entity(transmitter), transmitter.force)) then
+      unlink(transmitter_id, nil)
+    elseif not (receiver and receiver.valid and receiver.name == RECEIVER) then
+      unlink(transmitter_id, transmitter.force)
+    else
+      transfer_pair(transmitter, receiver, 59 / 60, distances)
     end
   end
 end
