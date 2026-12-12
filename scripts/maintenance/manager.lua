@@ -23,7 +23,7 @@ end
 local function create_record(entity)
   local c = configs[entity.name]
   if not c or not entity.unit_number then return end
-  local store, proxy = inventory.create_for(entity, c)
+  local store, proxies = inventory.create_for(entity)
   if not store then return end
   local constructions = {}
   for i, part in ipairs(c.constructions) do
@@ -31,7 +31,7 @@ local function create_record(entity)
       kit = kit_name(entity.name, part[1]), wear = 0, stock = 0}
   end
   state().records[key(entity)] = {
-    entity = entity, store = store, proxy = proxy,
+    entity = entity, store = store, proxies = proxies,
     constructions = constructions, last_tick = game.tick
   }
 end
@@ -138,7 +138,16 @@ function M.initialize()
   for _, surface in pairs(game.surfaces) do
     for name in pairs(configs) do
       for _, entity in pairs(surface.find_entities_filtered{name = name}) do
-        if entity.valid and not s.records[key(entity)] then create_record(entity) end
+        if entity.valid then
+          local record = s.records[key(entity)]
+          if not record then
+            create_record(entity)
+          else
+            -- Rebuild the inserter-facing proxy targets for saves that used
+            -- the previous single proxy positioned in the building centre.
+            inventory.ensure_proxies(record)
+          end
+        end
       end
     end
   end
