@@ -74,9 +74,6 @@ burner.disabled_when_recipe_not_researched = false
 burner.module_slots = 0
 burner.allowed_effects = {}
 burner.quality_affects_energy_usage = false
-burner.ingredient_count = 0
-burner.max_item_product_count = 0
-
 -- Empty inputs and outputs are intentional. The machine runs only while
 -- repair logic enables it and a repair kit is burning in its native burner.
 local cycle_recipe = {
