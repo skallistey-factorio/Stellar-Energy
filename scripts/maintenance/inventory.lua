@@ -2,8 +2,8 @@ local common = require("config.maintenance.common")
 
 local M = {}
 
-local SLOTS_PER_KIT = common.inventory_slots_per_kit or 6
-local LAYOUT_VERSION = common.inventory_layout_version or 2
+local SLOTS_PER_KIT = common.inventory_slots_per_kit or 1
+local LAYOUT_VERSION = common.inventory_layout_version or 3
 
 local function valid(entity)
   return entity and entity.valid
@@ -143,8 +143,8 @@ local function restore_contents(store, inv, contents)
       quality = item.quality or "normal"
     }
 
-    -- This is a one-time migration fallback only: previous versions allowed
-    -- mixed items. New inserter deliveries are rejected by the inventory filters.
+    -- This is a one-time migration fallback only: the new inventory has
+    -- one filtered slot per kit type and cannot hold the old surplus.
     if inserted < item.count then
       spill_remainder(store, item, item.count - inserted)
     end
@@ -173,9 +173,9 @@ local function configure_record(record, constructions)
   local old_store = record.store
   local old_inv = get_inventory(old_store)
 
-  -- A previous version stored all six repair-kit types in six unfiltered
-  -- slots. Rebuild that hidden store because each type now needs six private
-  -- filtered slots (36 total), retaining and redistributing all valid kits.
+  -- Previous versions used six unfiltered slots or a 36-slot filtered
+  -- temporary layout. Rebuild the storage layout and retain every item that
+  -- fits the new six dedicated one-item-type slots.
   local needs_new_store = not old_inv or #old_inv < required_slots
   local target_store = old_store
 
