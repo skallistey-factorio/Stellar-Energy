@@ -73,11 +73,14 @@ local function update_part_widgets(frame, record, part, now)
 
   local progress_caption
   if part.repair_in_progress then
-    progress_caption = string.format("%d%%", math.floor(progress * 100))
+    progress_caption = string.format(
+      "Выполняется: %d%%",
+      math.floor(progress * 100 + 0.5)
+    )
   elseif wear >= common.repair_step_percent then
-    progress_caption = "Ожидание"
+    progress_caption = "Ожидание ремонта"
   else
-    progress_caption = "—"
+    progress_caption = "Не требуется"
   end
 
   set_caption_if_changed(repair_percent, progress_caption)
@@ -129,11 +132,21 @@ local function add_repair_inventory(frame, record)
   inventory_element.inventory = inventory
   inventory_element.slots_per_row = #record.constructions
 
-  local slot_width = 44 * #record.constructions
+  -- Keep the six native slots completely visible in one row. The widget
+  -- owns stack counts and cursor transfers; no Lua polling is needed.
+  inventory_element.handle_cursor_transfer = true
+  inventory_element.handle_cursor_split = true
+  inventory_element.handle_open_item = false
+  inventory_element.handle_open_mod_item = false
+  inventory_element.handle_send_stack_to_trash = false
+  inventory_element.handle_send_stacks_to_trash = false
+
+  local slot_width = 48 * #record.constructions
   inventory_element.style.minimal_width = slot_width
   inventory_element.style.maximal_width = slot_width
-  inventory_element.style.minimal_height = 44
-  inventory_element.style.maximal_height = 44
+  inventory_element.style.minimal_height = 52
+  inventory_element.style.maximal_height = 52
+  inventory_element.style.vertically_stretchable = false
 
   return true
 end
@@ -199,7 +212,7 @@ local function add_construction_row(frame, part)
     name = PREFIX .. "repair-percent-" .. part.id,
     caption = "—"
   }
-  repair_percent.style.width = 62
+  repair_percent.style.width = 112
 
   section.add{type = "line"}
 end
