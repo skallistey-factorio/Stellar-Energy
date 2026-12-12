@@ -41,53 +41,23 @@ local function destroy(player)
   get_gui_state()[player.index] = nil
 end
 
-local function get_part(record, part_id)
-  if not record then return nil end
-
-  for _, part in ipairs(record.constructions) do
-    if part.id == part_id then return part end
-  end
-
-  return nil
-end
-
-local function read_part_stock(inv, part)
-  if not (inv and inv.valid) then return 0 end
-
-  -- The inventory filter groups all slots belonging to this kit together.
-  -- This native count is cheaper than walking every physical slot on each
-  -- visible-GUI refresh and includes all qualities of the configured item.
-  return inv.get_item_count_filtered({name = part.kit})
-end
-
-local function set_number_if_changed(element, value)
-  if valid(element) and element.number ~= value then
-    element.number = value
-  end
-end
-
 local function set_caption_if_changed(element, value)
   if valid(element) and element.caption ~= value then
     element.caption = value
   end
 end
 
-local function update_part_widgets(frame, record, inv, part, now)
-  local slot = frame[PREFIX .. "slot-" .. part.id]
+local function update_part_widgets(frame, record, part, now)
   local condition = frame[PREFIX .. "condition-" .. part.id]
   local wear_label = frame[PREFIX .. "wear-" .. part.id]
   local repair = frame[PREFIX .. "repair-" .. part.id]
   local repair_percent = frame[PREFIX .. "repair-percent-" .. part.id]
 
-  -- Read only this building's six-slot group. No world-wide inventory scan.
-  local stock = read_part_stock(inv, part)
-  part.stock = stock
-  set_number_if_changed(slot, stock > 0 and stock or nil)
-
   local wear = manager.get_display_wear(record, part, now)
   local condition_value = math.max(0, math.min(1, 1 - wear / 100))
 
-  if valid(condition) and math.abs(condition.value - condition_value) > 0.00001 then
+  if valid(condition)
+      and math.abs(condition.value - condition_value) > 0.00001 then
     condition.value = condition_value
   end
 
@@ -120,22 +90,50 @@ local function refresh(player, entity)
   local frame = get_frame(player)
   if not (record and valid(frame)) then return false end
 
-  local inv
-  if valid(record.store) then
-    inv = record.store.get_inventory(defines.inventory.chest)
-  end
-
-  if not (inv and inv.valid) then return false end
-
   local now = game.tick
   for _, part in ipairs(record.constructions) do
-    update_part_widgets(frame, record, inv, part, now)
+    update_part_widgets(frame, record, part, now)
   end
 
   local efficiency = frame[PREFIX .. "efficiency"]
   local efficiency_caption = "Общая эффективность: "
     .. math.floor((record.performance or 1) * 100) .. "%"
   set_caption_if_changed(efficiency, efficiency_caption)
+
+  return true
+end
+
+local function add_repair_inventory(frame, record)
+  local inventory
+  if valid(record.store) then
+    inventory = record.store.get_inventory(defines.inventory.chest)
+  end
+
+  if not (inventory and inventory.valid) then
+    return false
+  end
+
+  local heading = frame.add{
+    type = "label",
+    caption = "Ремкомплекты — по одному типу в каждой ячейке"
+  }
+  heading.style.font = "default-bold"
+
+  -- This is the same native inventory widget used by the reactor fuel panel:
+  -- the game itself draws item icons/counts and handles cursor transfers.
+  -- Inventory filters ensure that each of the six slots accepts only its kit.
+  local inventory_element = frame.add{
+    type = "inventory",
+    name = PREFIX .. "kit-inventory"
+  }
+  inventory_element.inventory = inventory
+  inventory_element.slots_per_row = #record.constructions
+
+  local slot_width = 44 * #record.constructions
+  inventory_element.style.minimal_width = slot_width
+  inventory_element.style.maximal_width = slot_width
+  inventory_element.style.minimal_height = 44
+  inventory_element.style.maximal_height = 44
 
   return true
 end
@@ -158,21 +156,6 @@ local function add_construction_row(frame, part)
     direction = "horizontal"
   }
   condition_row.style.vertical_align = "center"
-
-  local slot = condition_row.add{
-    type = "sprite-button",
-    name = PREFIX .. "slot-" .. part.id,
-    sprite = "item/" .. part.kit,
-    style = "slot_button",
-    tags = {maintenance_part_id = part.id},
-    tooltip = {
-      "",
-      prototypes.item[part.kit].localised_name,
-      "\n",
-      "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
-    }
-  }
-  slot.number = part.stock > 0 and part.stock or nil
 
   local condition = condition_row.add{
     type = "progressbar",
@@ -228,7 +211,6 @@ function M.open(player, entity)
   local config = manager.get_config(entity.name)
   if not (record and config) then return false end
 
-  -- The maintenance panel stays independent of the building's native GUI.
   destroy(player)
 
   local frame = player.gui.screen.add{
@@ -243,8 +225,15 @@ function M.open(player, entity)
 
   frame.add{
     type = "label",
-    caption = "Состояние конструкций и ремонтные комплекты"
+    caption = "Состояние конструкций и обслуживание"
   }
+
+  if not add_repair_inventory(frame, record) then
+    frame.destroy()
+    return false
+  end
+
+  frame.add{type = "line"}
 
   for _, part in ipairs(record.constructions) do
     add_construction_row(frame, part)
@@ -312,69 +301,6 @@ local function find_clicked_entity(player, event)
   return nil
 end
 
-local function find_part_stack(inv, part)
-  local first = part.inventory_slot_start or 1
-  local last = first + (part.inventory_slot_count or #inv) - 1
-
-  for slot_index = first, math.min(last, #inv) do
-    local stack = inv[slot_index]
-    if stack.valid_for_read and stack.name == part.kit then
-      return stack
-    end
-  end
-
-  return nil
-end
-
-local function transfer_from_cursor(player, entity, part)
-  local record = manager.get_record(entity)
-  local cursor = player.cursor_stack
-
-  if not (
-    record
-    and valid(record.store)
-    and cursor
-    and cursor.valid
-  ) then
-    return
-  end
-
-  local inv = record.store.get_inventory(defines.inventory.chest)
-  if not (inv and inv.valid) then return end
-
-  if cursor.valid_for_read then
-    -- Inventory filters reject every item except the kit assigned to its
-    -- dedicated slot group. Keep the GUI-side exact-name check as well.
-    if cursor.name ~= part.kit then return end
-
-    local inserted = inv.insert{
-      name = cursor.name,
-      count = cursor.count,
-      quality = cursor.quality and cursor.quality.name or "normal"
-    }
-
-    if inserted > 0 then
-      cursor.count = cursor.count - inserted
-    end
-    return
-  end
-
-  local stored = find_part_stack(inv, part)
-  if not (stored and stored.valid_for_read) then return end
-
-  local prototype = prototypes.item[part.kit]
-  local count = math.min(stored.count, prototype.stack_size)
-  local quality_name = stored.quality and stored.quality.name or "normal"
-
-  cursor.set_stack{
-    name = part.kit,
-    count = count,
-    quality = quality_name
-  }
-
-  stored.count = stored.count - count
-end
-
 local function chain_event(event_id, callback)
   if not event_id then return end
 
@@ -401,26 +327,9 @@ function M.register()
     local player = game.get_player(event.player_index)
     local element = event.element
 
-    if not (valid(player) and valid(element)) then return end
-
-    if element.name == CLOSE_NAME then
+    if valid(player) and valid(element) and element.name == CLOSE_NAME then
       destroy(player)
-      return
     end
-
-    local tags = element.tags
-    local part_id = tags and tags.maintenance_part_id
-    if not part_id then return end
-
-    local gui_state = get_gui_state()[player.index]
-    local entity = gui_state and gui_state.entity
-    local record = valid(entity) and manager.get_record(entity) or nil
-    local part = get_part(record, part_id)
-
-    if not part then return end
-
-    transfer_from_cursor(player, entity, part)
-    refresh(player, entity)
   end)
 
   chain_event(CUSTOM_INPUT, function(event)
@@ -432,8 +341,8 @@ function M.register()
   end)
 end
 
--- Called by the single maintenance fast-tick scheduler. It only visits open
--- maintenance panels; closed buildings and their inventories are not scanned.
+-- The inventory widget updates itself inside the Factorio GUI. This function
+-- now updates only wear/repair bars, and only for panels currently on screen.
 function M.on_fast_tick()
   local gui_state = get_gui_state()
 
