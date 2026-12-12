@@ -8,8 +8,9 @@ function M.register()
   manager.register()
   gui.register()
 
-  -- One small fast-tick callback serves only active repair jobs and open
-  -- maintenance panels. It never scans all maintained buildings.
+  -- Active repair jobs and visible maintenance panels are refreshed here.
+  -- Building-state scans and repair scheduling stay on the separate 50-tick
+  -- manager handler; GUI refreshes must not repeat inventory scheduling.
   script.on_nth_tick(common.gui_refresh_ticks, function()
     manager.on_fast_tick()
     gui.on_fast_tick()
