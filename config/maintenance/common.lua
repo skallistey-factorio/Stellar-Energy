@@ -1,8 +1,9 @@
 -- Shared maintenance defaults. Tune all repair-kit recipes here.
 return {
   enabled = true,
-  -- Maintenance logic checks active machine wear at this interval.
-  tick_interval = 50,
+  -- Spread the global wear scan away from the 30-tick GUI refresh and
+  -- other periodic handlers to avoid recurring synchronized workload spikes.
+  tick_interval = 53,
   wear_per_working_hour = 1.0,
   repair_step_percent = 1,
   repair_kits_per_step = 1,
