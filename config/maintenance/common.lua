@@ -7,9 +7,9 @@ return {
   repair_step_percent = 1,
   repair_kits_per_step = 1,
   repair_duration_seconds = 10,
-  -- Each repair-kit type receives six physical slots (up to 600 items).
-  inventory_slots_per_kit = 6,
-  inventory_layout_version = 2,
+  -- Exactly one filtered slot for each of the six repair-kit types.
+  inventory_slots_per_kit = 1,
+  inventory_layout_version = 3,
   performance_floor = 0.10,
   -- One centralized fast handler refreshes active repairs and open panels.
   gui_refresh_ticks = 2,
