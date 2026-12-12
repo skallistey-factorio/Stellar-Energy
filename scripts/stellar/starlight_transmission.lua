@@ -70,6 +70,8 @@ local function build_route_graph()
 end
 
 local function route_distances_from_reference()
+  local s = state()
+  if s.route_distances then return s.route_distances end
   local graph = build_route_graph()
   local distances, visited = {[REFERENCE_LOCATION] = 0}, {}
   while true do
@@ -88,6 +90,7 @@ local function route_distances_from_reference()
       end
     end
   end
+  s.route_distances = distances
   return distances
 end
 
@@ -307,8 +310,8 @@ end
 
 function M.register()
   state()
-  -- Use a dedicated interval so this module does not replace the existing
-  -- 60-tick collector/docking handlers or the 61-tick station scan.
+  -- Only active saved links are processed at this interval. Endpoint lookup
+  -- is direct by unit number; no platform-wide entity scans are performed.
   script.on_nth_tick(59, function()
     refresh_and_transfer()
   end)
