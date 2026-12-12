@@ -20,11 +20,11 @@ end
 local function get_frame(player)
   if not valid(player) then return nil end
 
-  local screen_frame = player.gui.screen[FRAME_NAME]
-  if valid(screen_frame) then return screen_frame end
+  local frame = player.gui.screen[FRAME_NAME]
+  if valid(frame) then return frame end
 
-  local relative_frame = player.gui.relative[FRAME_NAME]
-  if valid(relative_frame) then return relative_frame end
+  frame = player.gui.relative[FRAME_NAME]
+  if valid(frame) then return frame end
 
   return nil
 end
@@ -51,50 +51,75 @@ local function get_part(record, part_id)
   return nil
 end
 
-local function update_part_widgets(frame, part)
+local function read_part_stock(inv, part)
+  if not (inv and inv.valid) then return 0 end
+
+  local first = part.inventory_slot_start or 1
+  local count = part.inventory_slot_count or #inv
+  local last = math.min(#inv, first + count - 1)
+  local total = 0
+
+  for slot_index = first, last do
+    local stack = inv[slot_index]
+    if stack.valid_for_read and stack.name == part.kit then
+      total = total + stack.count
+    end
+  end
+
+  return total
+end
+
+local function set_number_if_changed(element, value)
+  if valid(element) and element.number ~= value then
+    element.number = value
+  end
+end
+
+local function set_caption_if_changed(element, value)
+  if valid(element) and element.caption ~= value then
+    element.caption = value
+  end
+end
+
+local function update_part_widgets(frame, record, inv, part, now)
   local slot = frame[PREFIX .. "slot-" .. part.id]
   local condition = frame[PREFIX .. "condition-" .. part.id]
   local wear_label = frame[PREFIX .. "wear-" .. part.id]
   local repair = frame[PREFIX .. "repair-" .. part.id]
   local repair_percent = frame[PREFIX .. "repair-percent-" .. part.id]
 
-  if valid(slot) then
-    slot.sprite = "item/" .. part.kit
-    slot.number = part.stock > 0 and part.stock or nil
-    slot.tooltip = {
-      "",
-      prototypes.item[part.kit].localised_name,
-      "\n",
-      "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
-    }
+  -- Read only this building's six-slot group. No world-wide inventory scan.
+  local stock = read_part_stock(inv, part)
+  part.stock = stock
+  set_number_if_changed(slot, stock > 0 and stock or nil)
+
+  local wear = manager.get_display_wear(record, part, now)
+  local condition_value = math.max(0, math.min(1, 1 - wear / 100))
+
+  if valid(condition) and math.abs(condition.value - condition_value) > 0.00001 then
+    condition.value = condition_value
   end
 
-  if valid(condition) then
-    condition.value = math.max(0, math.min(1, 1 - part.wear / 100))
+  set_caption_if_changed(
+    wear_label,
+    string.format("%d%% износ", math.floor(wear))
+  )
+
+  local progress = manager.get_repair_progress(part, now)
+  if valid(repair) and math.abs(repair.value - progress) > 0.00001 then
+    repair.value = progress
   end
 
-  if valid(wear_label) then
-    wear_label.caption = string.format("%d%% износ", math.floor(part.wear))
+  local progress_caption
+  if part.repair_in_progress then
+    progress_caption = string.format("%d%%", math.floor(progress * 100))
+  elseif wear >= common.repair_step_percent then
+    progress_caption = "Ожидание"
+  else
+    progress_caption = "—"
   end
 
-  if valid(repair) then
-    repair.value = part.repair_in_progress
-      and math.max(0, math.min(1, part.repair_progress or 0))
-      or 0
-  end
-
-  if valid(repair_percent) then
-    if part.repair_in_progress then
-      repair_percent.caption = string.format(
-        "%d%%",
-        math.floor((part.repair_progress or 0) * 100)
-      )
-    elseif part.wear >= common.repair_step_percent then
-      repair_percent.caption = "Ожидание"
-    else
-      repair_percent.caption = "—"
-    end
-  end
+  set_caption_if_changed(repair_percent, progress_caption)
 end
 
 local function refresh(player, entity)
@@ -104,15 +129,22 @@ local function refresh(player, entity)
   local frame = get_frame(player)
   if not (record and valid(frame)) then return false end
 
+  local inv
+  if valid(record.store) then
+    inv = record.store.get_inventory(defines.inventory.chest)
+  end
+
+  if not (inv and inv.valid) then return false end
+
+  local now = game.tick
   for _, part in ipairs(record.constructions) do
-    update_part_widgets(frame, part)
+    update_part_widgets(frame, record, inv, part, now)
   end
 
   local efficiency = frame[PREFIX .. "efficiency"]
-  if valid(efficiency) then
-    efficiency.caption = "Общая эффективность: "
-      .. math.floor((record.performance or 1) * 100) .. "%"
-  end
+  local efficiency_caption = "Общая эффективность: "
+    .. math.floor((record.performance or 1) * 100) .. "%"
+  set_caption_if_changed(efficiency, efficiency_caption)
 
   return true
 end
@@ -142,14 +174,19 @@ local function add_construction_row(frame, part)
     sprite = "item/" .. part.kit,
     style = "slot_button",
     tags = {maintenance_part_id = part.id},
-    tooltip = prototypes.item[part.kit].localised_name
+    tooltip = {
+      "",
+      prototypes.item[part.kit].localised_name,
+      "\n",
+      "ЛКМ: добавить комплект с курсора или забрать комплект в курсор"
+    }
   }
   slot.number = part.stock > 0 and part.stock or nil
 
   local condition = condition_row.add{
     type = "progressbar",
     name = PREFIX .. "condition-" .. part.id,
-    value = math.max(0, 1 - part.wear / 100)
+    value = math.max(0, 1 - (part.wear or 0) / 100)
   }
   condition.style.width = 205
   condition.style.height = 18
@@ -158,7 +195,7 @@ local function add_construction_row(frame, part)
   local wear = condition_row.add{
     type = "label",
     name = PREFIX .. "wear-" .. part.id,
-    caption = string.format("%d%% износ", math.floor(part.wear))
+    caption = string.format("%d%% износ", math.floor(part.wear or 0))
   }
   wear.style.width = 76
 
@@ -177,7 +214,7 @@ local function add_construction_row(frame, part)
   local repair = repair_row.add{
     type = "progressbar",
     name = PREFIX .. "repair-" .. part.id,
-    value = part.repair_in_progress and (part.repair_progress or 0) or 0
+    value = 0
   }
   repair.style.width = 255
   repair.style.height = 12
@@ -186,9 +223,7 @@ local function add_construction_row(frame, part)
   local repair_percent = repair_row.add{
     type = "label",
     name = PREFIX .. "repair-percent-" .. part.id,
-    caption = part.repair_in_progress
-      and string.format("%d%%", math.floor((part.repair_progress or 0) * 100))
-      or "—"
+    caption = "—"
   }
   repair_percent.style.width = 62
 
@@ -202,8 +237,7 @@ function M.open(player, entity)
   local config = manager.get_config(entity.name)
   if not (record and config) then return false end
 
-  -- Maintenance is a standalone screen panel, not attached to the machine's
-  -- native GUI. Closing the native window therefore does not hide this panel.
+  -- The maintenance panel stays independent of the building's native GUI.
   destroy(player)
 
   local frame = player.gui.screen.add{
@@ -239,6 +273,7 @@ function M.open(player, entity)
   }
 
   get_gui_state()[player.index] = {entity = entity}
+  refresh(player, entity)
   return true
 end
 
@@ -286,6 +321,20 @@ local function find_clicked_entity(player, event)
   return nil
 end
 
+local function find_part_stack(inv, part)
+  local first = part.inventory_slot_start or 1
+  local last = first + (part.inventory_slot_count or #inv) - 1
+
+  for slot_index = first, math.min(last, #inv) do
+    local stack = inv[slot_index]
+    if stack.valid_for_read and stack.name == part.kit then
+      return stack
+    end
+  end
+
+  return nil
+end
+
 local function transfer_from_cursor(player, entity, part)
   local record = manager.get_record(entity)
   local cursor = player.cursor_stack
@@ -303,7 +352,8 @@ local function transfer_from_cursor(player, entity, part)
   if not (inv and inv.valid) then return end
 
   if cursor.valid_for_read then
-    -- Only the exact repair kit for the clicked construction is accepted.
+    -- Inventory filters reject every item except the kit assigned to its
+    -- dedicated slot group. Keep the GUI-side exact-name check as well.
     if cursor.name ~= part.kit then return end
 
     local inserted = inv.insert{
@@ -318,8 +368,7 @@ local function transfer_from_cursor(player, entity, part)
     return
   end
 
-  -- With an empty cursor, clicking the cell takes that construction's kit.
-  local stored = inv.find_item_stack(part.kit)
+  local stored = find_part_stack(inv, part)
   if not (stored and stored.valid_for_read) then return end
 
   local prototype = prototypes.item[part.kit]
@@ -380,19 +429,9 @@ function M.register()
     if not part then return end
 
     transfer_from_cursor(player, entity, part)
-
-    if record.store and record.store.valid then
-      local inv = record.store.get_inventory(defines.inventory.chest)
-      if inv and inv.valid then
-        part.stock = inv.get_item_count(part.kit)
-      end
-    end
-
     refresh(player, entity)
   end)
 
-  -- Docking owns the same custom input. Its handler runs first; maintenance
-  -- opens a separate screen panel without replacing the docking window.
   chain_event(CUSTOM_INPUT, function(event)
     local player = game.get_player(event.player_index)
     if not valid(player) or event.in_gui then return end
@@ -400,19 +439,23 @@ function M.register()
     local entity = find_clicked_entity(player, event)
     if entity then M.open(player, entity) end
   end)
+end
 
-  script.on_nth_tick(common.gui_refresh_ticks, function()
-    for player_index, gui_state in pairs(get_gui_state()) do
-      local player = game.get_player(player_index)
-      local entity = gui_state and gui_state.entity
+-- Called by the single maintenance fast-tick scheduler. It only visits open
+-- maintenance panels; closed buildings and their inventories are not scanned.
+function M.on_fast_tick()
+  local gui_state = get_gui_state()
 
-      if not (valid(player) and valid(entity)
-          and refresh(player, entity)) then
-        if valid(player) then destroy(player) end
-        get_gui_state()[player_index] = nil
-      end
+  for player_index, state in pairs(gui_state) do
+    local player = game.get_player(player_index)
+    local entity = state and state.entity
+
+    if not (valid(player) and valid(entity)
+        and refresh(player, entity)) then
+      if valid(player) then destroy(player) end
+      gui_state[player_index] = nil
     end
-  end)
+  end
 end
 
 return M
