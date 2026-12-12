@@ -1,4 +1,3 @@
-local common = require("config.maintenance.common")
 local manager = require("scripts.maintenance.manager")
 
 local M = {}
