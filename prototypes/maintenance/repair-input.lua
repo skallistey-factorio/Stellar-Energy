@@ -69,8 +69,8 @@ for _, name in ipairs(targets) do
     },
     icon = "__base__/graphics/icons/repair-pack.png",
     icon_size = 64,
-    -- The proxy covers the same target area as the building but has no
-    -- collision mask, so it neither blocks the building nor player movement.
+    -- The proxy collides with ground tiles only. This makes it selectable
+    -- as an inserter drop target without colliding with buildings or players.
     collision_box = table.deepcopy(
       source.collision_box or {{-0.45, -0.45}, {0.45, 0.45}}
     ),
