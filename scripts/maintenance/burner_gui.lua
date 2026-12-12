@@ -6,6 +6,11 @@ local FRAME_NAME = PREFIX .. "frame"
 local CLOSE_NAME = PREFIX .. "close"
 local CUSTOM_INPUT = "stellar-energy-open-docking-node"
 
+local function enabled()
+  local setting = settings.global["stellar-energy-maintenance-enabled"]
+  return not setting or setting.value
+end
+
 local function valid(object)
   return object and object.valid
 end
@@ -159,6 +164,7 @@ local function refresh(player, state)
 end
 
 function M.open(player, entity)
+  if not enabled() then return false end
   if not (valid(player) and valid(entity)) then return false end
 
   local record = manager.get_record(entity)
@@ -260,6 +266,7 @@ function M.register()
   gui_state()
 
   chain_event(defines.events.on_gui_opened, function(event)
+    if not enabled() then return end
     local player = game.get_player(event.player_index)
     local entity = event.entity
 
@@ -278,6 +285,7 @@ function M.register()
   end)
 
   chain_event(CUSTOM_INPUT, function(event)
+    if not enabled() then return end
     local player = game.get_player(event.player_index)
     if not valid(player) or event.in_gui then return end
 
@@ -289,6 +297,7 @@ end
 -- Only players with this compact panel open are updated. The burn itself is
 -- simulated continuously by Factorio; Lua only samples its native state.
 function M.on_fast_tick()
+  if not enabled() then return end
   local states = gui_state()
 
   for player_index, state in pairs(states) do
@@ -298,6 +307,16 @@ function M.on_fast_tick()
       if valid(player) then destroy(player) end
       states[player_index] = nil
     end
+  end
+end
+
+function M.set_enabled(value)
+  if value then return end
+  local states = gui_state()
+  for player_index in pairs(states) do
+    local player = game.get_player(player_index)
+    if valid(player) then destroy(player) end
+    states[player_index] = nil
   end
 end
 
