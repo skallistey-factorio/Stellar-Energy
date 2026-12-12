@@ -1,10 +1,13 @@
 -- Shared maintenance defaults. Tune all repair-kit recipes here.
 return {
   enabled = true,
-  tick_interval = 60,
+  -- Keep maintenance on its own scheduler interval. Other Stellar Energy
+  -- systems already use 58-61 tick handlers.
+  tick_interval = 50,
   wear_per_working_hour = 1.0,
   repair_step_percent = 1,
   repair_kits_per_step = 1,
+  repair_duration_seconds = 10,
   performance_floor = 0.10,
   gui_refresh_ticks = 30,
   default_recipe = {
