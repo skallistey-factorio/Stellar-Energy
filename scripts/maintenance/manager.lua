@@ -217,8 +217,14 @@ local function process_active_repairs(now)
 
       for _, part in ipairs(record.constructions) do
         if part.repair_in_progress then
-          local started = part.repair_started_tick or now
-          local elapsed = math.max(0, now - started)
+          -- Heal legacy/incomplete repair records once. Without persisting
+          -- this fallback tick, elapsed would remain zero forever.
+          if not part.repair_started_tick then
+            part.repair_started_tick =
+              now - math.floor((part.repair_progress or 0) * duration_ticks)
+          end
+
+          local elapsed = math.max(0, now - part.repair_started_tick)
           local progress = math.min(1, elapsed / duration_ticks)
 
           if progress >= 1 then
@@ -380,6 +386,18 @@ function M.get_record(entity)
     ensure_record_layout(record, game.tick)
   end
   return record
+end
+
+-- Start any repairs that are ready on this building. This is called when its
+-- maintenance panel opens and when that panel refreshes, so an inserted kit
+-- does not have to wait for the global wear scan.
+function M.check_repairs(entity)
+  local record = M.get_record(entity)
+  if not record then return false end
+
+  schedule_repairs(record, game.tick)
+  record.performance = performance(record)
+  return true
 end
 
 function M.get_config(name)
