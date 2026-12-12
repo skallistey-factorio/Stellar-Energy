@@ -452,6 +452,10 @@ local function get_burner_state(part)
   if not burner then return 0, "starting" end
 
   local currently_burning = burner.currently_burning
+  if currently_burning then
+    part.repair_burn_started = true
+  end
+
   if not currently_burning then
     if part.repair_burn_started then
       return 1, "finishing"
