@@ -64,7 +64,7 @@ for _, name in ipairs(targets) do
     flags = {
       "placeable-neutral",
       "not-deconstructable",
-      "not-automated-item-removal",
+      "no-automated-item-removal",
       "hide-alt-info"
     },
     icon = "__base__/graphics/icons/repair-pack.png",
