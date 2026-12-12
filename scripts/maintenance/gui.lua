@@ -68,8 +68,11 @@ local function update_part_widgets(frame, record, part, now)
   local wear = manager.get_display_wear(record, part, now)
   local condition_value = math.max(0, math.min(1, 1 - wear / 100))
 
+  -- Wear accumulates very slowly (1% per working hour). Avoid writing
+  -- this bar on tiny changes; 0.0001 keeps the display sufficiently precise
+  -- while reducing GUI invalidations by roughly 10x.
   if valid(condition)
-      and math.abs(condition.value - condition_value) > 0.00001 then
+      and math.abs(condition.value - condition_value) > 0.0001 then
     condition.value = condition_value
   end
 
@@ -381,10 +384,9 @@ function M.on_fast_tick()
     local player = game.get_player(player_index)
     local entity = state and state.entity
 
-    if valid(player) and valid(entity) then
-      -- Detect kits inserted by an inserter while this panel is open.
-      manager.check_repairs(entity)
-    end
+    -- Repair scheduling is already handled by the manager's global
+    -- 50-tick building scan. Do not rescan the inventory from every open
+    -- maintenance panel on each GUI refresh.
 
     if not (valid(player) and valid(entity)
         and refresh(player, entity)) then
