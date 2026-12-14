@@ -2,7 +2,7 @@
 -- Docking nodes remain simple-entity-with-owner so existing saves do not
 -- need an entity-type migration. Their custom GUI is opened by a world-click input.
 
-local function make_node(name, icon, graphics_file, width, height)
+local function make_node(name, icon, graphics_file, width, height, sprite_width, sprite_height)
   -- 32 pixels equal one Factorio tile. Use the complete PNG dimensions for
   -- the physical footprint as well as the visible drawing footprint.
   local half_width = width / 64
@@ -59,8 +59,10 @@ local function make_node(name, icon, graphics_file, width, height)
     picture = {
       filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
       priority = "extra-high",
-      width = width,
-      height = height,
+      -- The new clean artwork is cropped to its visible canvas. Keep the
+      -- established 24x24 / 20x20 collision and tile footprints unchanged.
+      width = sprite_width or width,
+      height = sprite_height or height,
       scale = 1.0,
       shift = {0, 0}
     },
@@ -172,13 +174,13 @@ data:extend({
     "stellar-station-docking-clamp",
     "__stellar-energy__/graphics/icons/Stellar-Station-Docking-Node-icon.png",
     "Stellar Station Docking Node.png",
-    768, 768
+    768, 768, 672, 512
   ),
   make_node(
     "stellar-ship-docking-clamp",
     "__stellar-energy__/graphics/icons/Stellar-Platform-Docking-Adapter-icon.png",
     "Stellar Platform Docking Adapter.png",
-    640, 640
+    640, 640, 544, 448
   ),
   make_reservation_blocker(),
   make_core_placement(),
