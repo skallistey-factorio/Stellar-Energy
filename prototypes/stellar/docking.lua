@@ -2,37 +2,18 @@
 -- Docking nodes remain simple-entity-with-owner so existing saves do not
 -- need an entity-type migration. Their custom GUI is opened by a world-click input.
 
-local function make_node(name, icon, graphics_file, width, height, sprite_width, sprite_height)
-  -- 32 pixels equal one Factorio tile. Use the complete PNG dimensions for
-  -- the physical footprint as well as the visible drawing footprint.
+local function make_node(name, icon, graphics_file, width, height)
+  -- The artwork canvas defines the exact visual and selection footprint.
+  -- 32 pixels equal one Factorio tile.
   local half_width = width / 64
   local half_height = height / 64
-  local collision_box = {
-    {-half_width, -half_height},
-    {half_width, half_height}
-  }
 
-  -- The station connector faces East. Keep its physical collision edge
-  -- 0.01 tile inside the visual 24-tile outline so the adjacent 25th
-  -- foundation column remains buildable. The selection/drawing boxes stay
-  -- at their exact PNG dimensions.
-  if name == "stellar-station-docking-clamp" then
-    -- Keep all four physical edges slightly inside the 24x24 outline.
-    -- The 0.01-tile clearance prevents Factorio's tile placement checks
-    -- from treating a touching boundary as occupying the neighbouring row
-    -- or column. The visible selection/drawing boxes remain exactly 24x24.
-    collision_box[1][1] = -half_width + 0.01
-    collision_box[2][1] = half_width - 0.01
-    collision_box[1][2] = -half_height + 0.01
-    collision_box[2][2] = half_height - 0.01
-  elseif name == "stellar-ship-docking-clamp" then
-    -- Apply the same clearance to every edge of the 20x20 ship adapter.
-    -- Its visual selection/drawing boxes remain exactly 20x20.
-    collision_box[1][1] = -half_width + 0.01
-    collision_box[2][1] = half_width - 0.01
-    collision_box[1][2] = -half_height + 0.01
-    collision_box[2][2] = half_height - 0.01
-  end
+  -- Keep a 0.01-tile physical clearance on every edge (0.32 px per edge).
+  -- Selection and drawing boxes remain exact to the supplied image canvas.
+  local collision_box = {
+    {-half_width + 0.01, -half_height + 0.01},
+    {half_width - 0.01, half_height - 0.01}
+  }
 
   return {
     type = "simple-entity-with-owner",
@@ -42,14 +23,11 @@ local function make_node(name, icon, graphics_file, width, height, sprite_width,
     flags = {"placeable-player", "player-creation"},
     max_health = 500,
     minable = {mining_time = 0.5, result = name},
-    -- Full physical footprints: 768px = 24x24 tiles; 640px = 20x20 tiles.
     collision_box = collision_box,
     selection_box = {
       {-half_width, -half_height},
       {half_width, half_height}
     },
-    -- Make the grid alignment explicit. Even dimensions are centered on
-    -- tile transitions, preventing an extra tile column at the east edge.
     tile_width = width / 32,
     tile_height = height / 32,
     drawing_box = {
@@ -57,12 +35,10 @@ local function make_node(name, icon, graphics_file, width, height, sprite_width,
       {half_width, half_height}
     },
     picture = {
-      filename = "__stellar-energy__/graphics/Stellar Energy/" .. graphics_file,
+      filename = "__stellar-energy__/graphics/entities/stellar/" .. graphics_file,
       priority = "extra-high",
-      -- The new clean artwork is cropped to its visible canvas. Keep the
-      -- established 24x24 / 20x20 collision and tile footprints unchanged.
-      width = sprite_width or width,
-      height = sprite_height or height,
+      width = width,
+      height = height,
       scale = 1.0,
       shift = {0, 0}
     },
@@ -173,15 +149,29 @@ data:extend({
   make_node(
     "stellar-station-docking-clamp",
     "__stellar-energy__/graphics/icons/Stellar-Station-Docking-Node-icon.png",
-    "Stellar Station Docking Node.png",
-    768, 768, 672, 512
+    "station-docking-node.png",
+    672, 512
   ),
   make_node(
     "stellar-ship-docking-clamp",
     "__stellar-energy__/graphics/icons/Stellar-Platform-Docking-Adapter-icon.png",
-    "Stellar Platform Docking Adapter.png",
-    640, 640, 544, 448
+    "platform-docking-adapter.png",
+    544, 448
   ),
+  {
+    type = "animation",
+    name = "stellar-station-docking-probes-animation",
+    filename = "__stellar-energy__/graphics/effects/stellar/station-docking-node-probes.png",
+    width = 416,
+    height = 512,
+    frame_count = 64,
+    line_length = 8,
+    animation_speed = 1,
+    max_advance = 1,
+    run_mode = "forward",
+    scale = 1.0,
+    shift = {0, 0}
+  },
   make_reservation_blocker(),
   make_core_placement(),
   station_core,

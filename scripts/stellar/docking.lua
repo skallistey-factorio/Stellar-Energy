@@ -20,6 +20,8 @@ local SHIP_HUB_PROXY = "stellar-ship-hub-proxy"
 local SHIP_CLAMP = "stellar-ship-docking-clamp"
 local BLOCKER = "stellar-docking-reservation-blocker"
 local FRAME_NAME = "stellar-energy-docking-node-gui"
+local PROBES_ANIMATION_NAME = "stellar-station-docking-probes-animation"
+local PROBES_TIMING = require("config.docking-animation-timing")
 
 local DIR = {
   [defines.direction.north] = {x = 0, y = -1, name = "north"},
@@ -55,6 +57,7 @@ local function get_state()
   state.nodes_by_id = state.nodes_by_id or {}
   state.reservations = state.reservations or {}
   state.gui = state.gui or {}
+  state.probes_animations_active = state.probes_animations_active or {}
   return state
 end
 
@@ -205,7 +208,7 @@ local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_l
     return false
   end
 
-  -- selection_box is the exact 24x24 / 20x20 visible placement outline.
+  -- selection_box is the exact 21x16 / 17x14 artwork placement outline.
   -- Compare that outline with the platform's tile boundary; the 0.01
   -- collision inset is intentionally ignored for this specific check.
   local selection_box = entity.selection_box
@@ -223,7 +226,7 @@ local function node_is_on_facing_edge(entity, bounds, selected_direction, tile_l
 end
 
 local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
-  if entry.placement_migration_version == 4 or entry.docked_copy_of
+  if entry.placement_migration_version == 5 or entry.docked_copy_of
     or entry.docked_platform_index then
     return
   end
@@ -238,7 +241,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
   end
 
   if node_is_on_facing_edge(entity, bounds, entry.direction, tile_lookup) then
-    entry.placement_migration_version = 4
+    entry.placement_migration_version = 5
     return
   end
 
@@ -319,6 +322,135 @@ local function destroy_render(id)
   if not id then return end
   local object = rendering.get_object_by_id(id)
   if valid(object) then object.destroy() end
+end
+
+local function set_probe_frame(entry, frame)
+  entry.probes_frame = math.max(1, math.min(PROBES_TIMING.frame_count, frame))
+  local object = entry.probes_render_id
+    and rendering.get_object_by_id(entry.probes_render_id)
+    or nil
+  if valid(object) then
+    -- animation_offset is compatible with Factorio 2.1 and can position a
+    -- paused render animation without relying on the newer animation_frame API.
+    object.animation_speed = 0
+    object.animation_offset = entry.probes_frame - 1
+  end
+end
+
+local function ensure_probe_visual(entry)
+  if not entry or entry.kind ~= "station" or not valid(entry.entity) then return end
+
+  if entry.probes_animation_state == nil then
+    if entry.docked_platform_index then
+      entry.probes_animation_state = "docked"
+      entry.probes_frame = PROBES_TIMING.frame_count
+    else
+      entry.probes_animation_state = "idle"
+      entry.probes_frame = 1
+    end
+  end
+  entry.probes_frame = entry.probes_frame or 1
+
+  local object = entry.probes_render_id
+    and rendering.get_object_by_id(entry.probes_render_id)
+    or nil
+
+  if not valid(object) then
+    -- Pure visual overlay: it is not an entity and has no collision or
+    -- selection box. It follows the station node and is drawn above buildings.
+    object = rendering.draw_animation{
+      animation = PROBES_ANIMATION_NAME,
+      target = {
+        entity = entry.entity,
+        offset = {x = 9.8125, y = 0.03125}
+      },
+      surface = entry.entity.surface,
+      animation_speed = 0,
+      animation_offset = entry.probes_frame - 1,
+      x_scale = 1,
+      y_scale = 1,
+      render_layer = "higher-object-above"
+    }
+    entry.probes_render_id = object and object.id or nil
+  else
+    object.animation_speed = 0
+    object.animation_offset = entry.probes_frame - 1
+  end
+
+  if entry.probes_animation_state == "docking"
+    or entry.probes_animation_state == "undocking" then
+    get_state().probes_animations_active[entry.entity.unit_number] = entry
+  end
+end
+
+local function advance_probe_animations()
+  local active = get_state().probes_animations_active
+  if not next(active) then return end
+
+  for unit_number, entry in pairs(active) do
+    if not entry or not valid(entry.entity) then
+      active[unit_number] = nil
+    else
+      local mode = entry.probes_animation_state
+      local frame = entry.probes_frame or 1
+      local next_frame
+      local duration_frame
+
+      if mode == "docking" then
+        if frame >= PROBES_TIMING.frame_count then
+          entry.probes_animation_state = "docked"
+          active[unit_number] = nil
+        else
+          next_frame = frame + 1
+          duration_frame = frame
+        end
+      elseif mode == "undocking" then
+        if frame <= 1 then
+          entry.probes_animation_state = "idle"
+          active[unit_number] = nil
+        else
+          next_frame = frame - 1
+          -- Reverse playback uses the same duration as the matching forward step.
+          duration_frame = frame - 1
+        end
+      else
+        active[unit_number] = nil
+      end
+
+      if next_frame then
+        local last_tick = entry.probes_last_tick or game.tick
+        local duration = PROBES_TIMING.frame_duration_ticks[duration_frame] or 1
+        if game.tick - last_tick >= duration then
+          entry.probes_last_tick = last_tick + duration
+          set_probe_frame(entry, next_frame)
+          if (mode == "docking" and next_frame >= PROBES_TIMING.frame_count)
+            or (mode == "undocking" and next_frame <= 1) then
+            entry.probes_animation_state = mode == "docking" and "docked" or "idle"
+            active[unit_number] = nil
+          end
+        end
+      end
+    end
+  end
+end
+
+local function start_probe_animation(entry, direction)
+  if not entry or entry.kind ~= "station" or not valid(entry.entity) then return end
+
+  ensure_probe_visual(entry)
+  if direction == "docking" then
+    entry.probes_animation_state = "docking"
+    entry.probes_frame = 1
+  elseif direction == "undocking" then
+    entry.probes_animation_state = "undocking"
+    entry.probes_frame = PROBES_TIMING.frame_count
+  else
+    return
+  end
+
+  entry.probes_last_tick = game.tick
+  set_probe_frame(entry, entry.probes_frame)
+  get_state().probes_animations_active[entry.entity.unit_number] = entry
 end
 
 local function remove_reservation_blockers(surface, reservation)
@@ -493,8 +625,8 @@ local function create_reservation(station_node, ship_entry)
   local direction = DIR[station_entry.direction]
   -- Use the visible placement outlines for grid-to-grid spacing. The
   -- physical collision boxes are intentionally inset by 0.01 tile on each
-  -- side, so using them here would produce a fractional 21.98-tile offset
-  -- instead of the exact 22-tile centre distance (12 + 10).
+  -- side, so using them here would produce a fractional 18.98-tile offset
+  -- instead of the exact 19-tile centre distance (10.5 + 8.5).
   local station_box = station_node.selection_box
   local ship_box = ship_node.selection_box
 
@@ -514,7 +646,7 @@ local function create_reservation(station_node, ship_entry)
     ship_extent = ship_box.right_bottom.y - ship_node.position.y
   end
 
-  -- The visible outlines meet exactly on the tile grid; the small physical
+  -- The visible 21x16 and 17x14 outlines meet exactly on the tile grid; the small physical
   -- collision inset remains a clearance gap and is not part of this offset.
   local connector_distance = station_extent + ship_extent
   local destination_ship_node = {
@@ -1513,6 +1645,7 @@ local function perform_docking(player, station_node)
 
   station_entry.docked_platform_index = ship_platform.index
   station_entry.target_id = ship_entry.id
+  start_probe_animation(station_entry, "docking")
   ship_entry.docked = true
   ship_entry.docked_platform_index = ship_platform.index
 
@@ -1639,6 +1772,7 @@ local function perform_undocking(station_node)
   station_entry.docked_platform_index = nil
   station_entry.reservation = nil
   state.docks[ship_index] = nil
+  start_probe_animation(station_entry, "undocking")
 
   if original_ship_entry then
     local reservation_ok, reservation_message =
@@ -1682,6 +1816,8 @@ local function cleanup_stale_nodes()
         end
       end
       destroy_render(entry.direction_render_id)
+      destroy_render(entry.probes_render_id)
+      state.probes_animations_active[unit_number] = nil
       state.nodes_by_unit[unit_number] = nil
       state.nodes_by_id[entry.id] = nil
     end
@@ -1819,6 +1955,7 @@ local function scan_nodes()
                 )
               end
               ensure_direction_visual(entry)
+              ensure_probe_visual(entry)
             end
           end
         end
@@ -1986,7 +2123,10 @@ local function handle_built_entity(event)
   if node_kind(entity) then
     entity.rotatable = false
     local entry = ensure_node(entity)
-    if entry then ensure_direction_visual(entry) end
+    if entry then
+      ensure_direction_visual(entry)
+      ensure_probe_visual(entry)
+    end
   end
 
   local intersects_reservation = false
@@ -2085,6 +2225,18 @@ function M.refresh_all()
 
   scan_nodes()
 
+  -- Rebuild the transient animation index from persistent per-node state.
+  state.probes_animations_active = {}
+  for unit_number, entry in pairs(state.nodes_by_unit) do
+    if entry.kind == "station" and valid(entry.entity) then
+      ensure_probe_visual(entry)
+      if entry.probes_animation_state == "docking"
+        or entry.probes_animation_state == "undocking" then
+        state.probes_animations_active[unit_number] = entry
+      end
+    end
+  end
+
   -- Saved reservations were calculated for the former 1x1 anchors. Rebuild
   -- every undocked station berth with the new full-size node geometry.
   for station_unit, station_entry in pairs(state.nodes_by_unit) do
@@ -2108,6 +2260,9 @@ end
 function M.register()
   local state = get_state()
   state.docks = state.docks or {}
+  -- This handler is cheap while idle: it returns immediately when the active
+  -- animation set is empty, and only updates nodes during a docking transition.
+  script.on_nth_tick(1, advance_probe_animations)
 
   local previous_cloned_handler = script.get_event_handler(defines.events.on_entity_cloned)
   script.on_event(defines.events.on_entity_cloned, function(event)
