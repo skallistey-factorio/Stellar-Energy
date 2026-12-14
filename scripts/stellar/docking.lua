@@ -263,7 +263,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
     end
     target_x = expected_left - (box.left_top.x - entity.position.x)
   else
-    entry.placement_migration_version = 4
+    entry.placement_migration_version = 5
     return
   end
 
@@ -273,7 +273,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
   local min_y = math.ceil(bounds.top + half_height - GEOMETRY_EPSILON)
   local max_y = math.floor(bounds.bottom - half_height + GEOMETRY_EPSILON)
   if min_y > max_y then
-    entry.placement_migration_version = 4
+    entry.placement_migration_version = 5
     return
   end
 
@@ -293,7 +293,7 @@ local function migrate_legacy_node_position(entity, entry, bounds, tile_lookup)
           {x = target_x, y = y}, half_width, half_height, tile_lookup
         ) then
         if entity.teleport({x = target_x, y = y}, nil, false, false) then
-          entry.placement_migration_version = 4
+          entry.placement_migration_version = 5
           return
         end
       end
