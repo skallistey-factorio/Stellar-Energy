@@ -11,6 +11,15 @@
 -- Undocking uses the same per-frame durations in reverse order.
 -- Edit any number below to tune the duration of that individual sprite frame.
 return {
+  reference_gif = {
+    frame_count = 111,
+    default_frame_duration_ms = 30,
+    frame_duration_overrides_ms = {
+      [1] = 160,
+      [56] = 660,
+      [111] = 490
+    }
+  },
   frame_count = 64,
   frame_width = 416,
   frame_height = 512,
