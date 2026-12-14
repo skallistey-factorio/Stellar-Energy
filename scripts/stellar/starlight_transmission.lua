@@ -172,9 +172,10 @@ function M.assign(transmitter, receiver_id)
     return false, {"stellar-energy.transmitter-invalid"}
   end
   local force = transmitter.force
-  local transmitter_found, transmitter_platform =
-      find_entity_with_platform(transmitter.unit_number, force, TRANSMITTER)
-  if not (transmitter_found and is_station_platform(transmitter_platform, force)) then
+  -- The GUI already passes the live transmitter entity. Resolve its platform
+  -- directly instead of looking the same entity up again by unit number.
+  local transmitter_platform = get_platform_for_entity(transmitter)
+  if not is_station_platform(transmitter_platform, force) then
     return false, {"stellar-energy.transmitter-must-be-on-station"}
   end
   local receiver, receiver_platform =
