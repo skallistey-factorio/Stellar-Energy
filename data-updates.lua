@@ -39,3 +39,49 @@ for _, recipe_name in ipairs({"stellar-station-construction-kit", "stellar-stati
     table.insert(platform_technology.effects, {type = "unlock-recipe", recipe = recipe_name})
   end
 end
+
+
+-- Keep only the intended linear Space Age route network:
+-- Stellar Orbit -> Vulcanus -> Nauvis -> Gleba -> Fulgora -> Aquilo
+-- -> Solar System Edge -> Shattered Planet.
+-- Space connections are bidirectional; each retained prototype provides
+-- travel in both directions.
+local removed_space_connections = {
+  "nauvis-fulgora",
+  "vulcanus-gleba",
+  "gleba-aquilo"
+}
+for _, connection_name in ipairs(removed_space_connections) do
+  if data.raw["space-connection"] then
+    data.raw["space-connection"][connection_name] = nil
+  end
+end
+
+-- Optionally force the inner-planet discovery order:
+-- Vulcanus -> Gleba -> Fulgora.
+-- This is a startup setting because technology prerequisites are data-stage
+-- prototypes. Turning it off restores the vanilla independent discovery
+-- prerequisites; the linear travel routes remain unchanged.
+local linear_progression_setting =
+  settings.startup["stellar-energy-linear-planet-progression"]
+
+if linear_progression_setting and linear_progression_setting.value then
+  local function add_technology_prerequisite(technology_name, prerequisite_name)
+    local technology = data.raw["technology"] and data.raw["technology"][technology_name]
+    if not technology then
+      error("Stellar Energy: required technology '" .. technology_name .. "' was not found")
+    end
+
+    technology.prerequisites = technology.prerequisites or {}
+    for _, existing in ipairs(technology.prerequisites) do
+      if existing == prerequisite_name then
+        return
+      end
+    end
+
+    table.insert(technology.prerequisites, prerequisite_name)
+  end
+
+  add_technology_prerequisite("planet-discovery-gleba", "planet-discovery-vulcanus")
+  add_technology_prerequisite("planet-discovery-fulgora", "planet-discovery-gleba")
+end

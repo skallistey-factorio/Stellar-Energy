@@ -19,6 +19,13 @@ data:extend({
     order = "se-maintenance-1"
   },
   {
+    type = "bool-setting",
+    name = "stellar-energy-linear-planet-progression",
+    setting_type = "startup",
+    default_value = true,
+    order = "se-progression-1"
+  },
+  {
     type = "string-setting",
     name = "stellar-energy-balance-mode",
     setting_type = "startup",

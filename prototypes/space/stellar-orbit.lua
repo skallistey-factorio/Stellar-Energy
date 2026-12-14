@@ -46,20 +46,7 @@ data:extend({
     -- No asteroid field in the first test. This keeps the test focused
     -- on route discovery, arrival and the platform's stop behavior.
     asteroid_spawn_influence = 0
-  },
-  {
-    type = "space-connection",
-    name = "nauvis-stellar-orbit",
-    subgroup = "planet-connections",
-    order = "z[stellar-orbit]",
-
-    from = "nauvis",
-    to = "stellar-orbit",
-    length = 10000,
-
-    -- Asteroid-free test corridor. Asteroid balance can be designed later.
-    asteroid_spawn_definitions = {}
-  },
+  }
   {
     type = "space-connection",
     name = "vulcanus-stellar-orbit",
