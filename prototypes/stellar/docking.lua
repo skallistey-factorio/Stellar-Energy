@@ -2,6 +2,8 @@
 -- Docking nodes remain simple-entity-with-owner so existing saves do not
 -- need an entity-type migration. Their custom GUI is opened by a world-click input.
 
+local PROBES_TIMING = require("config.docking-animation-timing")
+
 local function make_node(name, icon, graphics_file, width, height)
   -- The artwork canvas defines the exact visual and selection footprint.
   -- 32 pixels equal one Factorio tile.
