@@ -20,7 +20,6 @@ local SHIP_HUB_PROXY = "stellar-ship-hub-proxy"
 local SHIP_CLAMP = "stellar-ship-docking-clamp"
 local BLOCKER = "stellar-docking-reservation-blocker"
 local FRAME_NAME = "stellar-energy-docking-node-gui"
-local SCAN_INTERVAL = 60
 
 local DIR = {
   [defines.direction.north] = {x = 0, y = -1, name = "north"},
@@ -2132,14 +2131,39 @@ function M.register()
   end)
 
   script.on_event(defines.events.on_space_platform_built_tile, handle_built_tile)
-  script.on_event(defines.events.on_built_entity, handle_built_ghost)
-  script.on_event(defines.events.on_robot_built_entity, handle_built_ghost)
+  local function register_built_node(event)
+    local entity = event.created_entity or event.entity
+    if not valid(entity) or not node_kind(entity) then return end
+    entity.rotatable = false
+    local entry = ensure_node(entity)
+    if entry then ensure_direction_visual(entry) end
+  end
+
+  local function chain_event(event_id, callback)
+    local previous = script.get_event_handler(event_id)
+    script.on_event(event_id, function(event)
+      if previous then previous(event) end
+      callback(event)
+    end)
+  end
+
+  chain_event(defines.events.on_built_entity, function(event)
+    handle_built_ghost(event)
+    register_built_node(event)
+  end)
+  chain_event(defines.events.on_robot_built_entity, function(event)
+    handle_built_ghost(event)
+    register_built_node(event)
+  end)
+  chain_event(defines.events.on_entity_died, function() cleanup_stale_nodes() end)
+  chain_event(defines.events.on_player_mined_entity, function() cleanup_stale_nodes() end)
+  chain_event(defines.events.on_robot_mined_entity, function() cleanup_stale_nodes() end)
+  chain_event(defines.events.script_raised_destroy, function() cleanup_stale_nodes() end)
   script.on_event(defines.events.on_marked_for_deconstruction, handle_marked_for_deconstruction)
   script.on_event(defines.events.on_pre_ghost_deconstructed, handle_pre_ghost_deconstructed)
   script.on_event(defines.events.on_player_deconstructed_area, handle_player_deconstructed_area)
   script.on_event("stellar-energy-open-docking-node", M.on_custom_input)
 
-  script.on_nth_tick(SCAN_INTERVAL, scan_nodes)
 end
 
 return M
